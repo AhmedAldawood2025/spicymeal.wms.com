@@ -44,27 +44,27 @@ Settings (environment variables): `PORT` (default 3000), `DB_FILE` (default
 
 ## Logins
 
-Every account starts with the password **`SpicyMeal@2026`**. Change each one
+Every account starts with the password **`1234`**. Change each one
 after the first sign-in (sidebar → Password).
 
-| Role | Email |
+| Role | Username |
 |---|---|
-| Warehouse Manager | `warehouse@spicymeal.sa` |
-| Factory Manager | `factory@spicymeal.sa` |
-| Accountant | `accounts@spicymeal.sa` |
-| CFO (approves and pays supplier payment requests) | `cfo@spicymeal.sa` |
-| Maintenance Supervisor | `maintenance@spicymeal.sa` |
-| Technicians | `tech1@spicymeal.sa`, `tech2@spicymeal.sa` (the supervisor adds more under Technicians) |
-| Drivers | `driver1@spicymeal.sa`, `driver2@spicymeal.sa`, `driver3@spicymeal.sa` (new drivers get a login from Drivers → Add driver) |
-| Branch (one per branch) | `<branch>@spicymeal.sa`, e.g. `jish@spicymeal.sa`, `awjam@spicymeal.sa`, `dhahiyah@spicymeal.sa`, `citymall@spicymeal.sa` |
+| Warehouse Manager | `warehouse` |
+| Factory Manager | `factory` |
+| Accountant | `accounts` |
+| CFO (approves and pays supplier payment requests) | `cfo` |
+| Maintenance Supervisor | `maintenance` |
+| Technicians | `tech1`, `tech2` (the supervisor adds more under Technicians) |
+| Drivers | `driver1`, `driver2`, `driver3` (new drivers get a login from Drivers → Add driver) |
+| Branch (one per branch) | `<branch>`, e.g. `jish`, `awjam`, `dhahiyah`, `citymall` |
 
 To add users or reset passwords:
 
 ```bash
-npm run add-user -- --name "Ali" --email ali@spicymeal.sa --role WAREHOUSE_MANAGER --password "********"
-npm run add-user -- --name "Jish 2" --email jish2@spicymeal.sa --role BRANCH --branch Jish --password "********"
-npm run add-user -- --name "Sara" --email sara@spicymeal.sa --role CFO --password "********"
-npm run add-user -- --email jish@spicymeal.sa --password "new-password"
+npm run add-user -- --name "Ali" --email ali --role WAREHOUSE_MANAGER --password "****"
+npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish --password "****"
+npm run add-user -- --name "Sara" --email sara --role CFO --password "****"
+npm run add-user -- --email jish --password "new-password"
 ```
 
 ## Tests

@@ -13,7 +13,7 @@ function setup() {
   const item = (code) => db.prepare('SELECT id FROM items WHERE item_code=?').get(code).id;
   const branch = (name) => db.prepare('SELECT id FROM branches WHERE branch_name=?').get(name).id;
   const driver = (name) => db.prepare('SELECT id FROM drivers WHERE name=?').get(name).id;
-  return { db, mgr: user('warehouse@spicymeal.sa'), fmgr: user('factory@spicymeal.sa'), acc: user('accounts@spicymeal.sa'), cfo: user('cfo@spicymeal.sa'), sup: user('maintenance@spicymeal.sa'), tech: user('tech1@spicymeal.sa'), tech2: user('tech2@spicymeal.sa'), user, item, branch, driver };
+  return { db, mgr: user('warehouse'), fmgr: user('factory'), acc: user('accounts'), cfo: user('cfo'), sup: user('maintenance'), tech: user('tech1'), tech2: user('tech2'), user, item, branch, driver };
 }
 const D = S.today(); // tests run on the current business date
 
@@ -36,7 +36,7 @@ test('Section 24 — complete day', () => {
   S.confirmStockCount(db, mgr, { date: D, reason: 'Opening balance', lines: [{ item_id: FF, physical_quantity: 100 }] });
   assert.equal(S.stockOf(db, FF), 100);
 
-  const jish = user('jish@spicymeal.sa'), awjam = user('awjam@spicymeal.sa'), dha = user('dhahiyah@spicymeal.sa');
+  const jish = user('jish'), awjam = user('awjam'), dha = user('dhahiyah');
   const o1 = S.saveBranchOrder(db, jish, { date: D, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
   const o2 = S.saveBranchOrder(db, awjam, { date: D, submit: true, lines: [{ item_id: FF, quantity: 15 }] });
   const o3 = S.saveBranchOrder(db, dha, { date: D, submit: true, lines: [{ item_id: FF, quantity: 30 }] });
@@ -82,7 +82,7 @@ test('Rule 6 — revising an accepted order posts only the delta', () => {
   const { db, mgr, user, item } = setup();
   const FF = item('W0001');
   S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
-  const o = S.saveBranchOrder(db, user('jish@spicymeal.sa'), { date: D, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
+  const o = S.saveBranchOrder(db, user('jish'), { date: D, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
   S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 20 }] });
   assert.equal(S.stockOf(db, FF), 80);
   S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 15 }] });
@@ -97,7 +97,7 @@ test('Rule 6 — revising an accepted order posts only the delta', () => {
 test('Rule 5 / drafts, stock guard, supplier receipt, stock count variance', () => {
   const { db, mgr, user, item } = setup();
   const FF = item('W0001'), OIL = item('W0009');
-  const jish = user('jish@spicymeal.sa');
+  const jish = user('jish');
   S.saveBranchOrder(db, jish, { date: D, submit: false, lines: [{ item_id: FF, quantity: 5 }] });
   const draft = S.saveBranchOrder(db, jish, { date: D, submit: false, lines: [{ item_id: FF, quantity: 7 }, { item_id: OIL, quantity: 2 }] });
   assert.equal(draft.status, 'DRAFT');
@@ -129,7 +129,7 @@ test('Rule 5 / drafts, stock guard, supplier receipt, stock count variance', () 
 
 test('factory: separate orders, isolation between managers, production, accountant filter', () => {
   const { db, mgr, fmgr, acc, user, item, branch, driver } = setup();
-  const jish = user('jish@spicymeal.sa');
+  const jish = user('jish');
   const FF = item('W0001'), WINGS = item('F0006'), NUG = item('F0010'), RAW = item('FR001');
 
   // Branch: one order per source on the same day; items must match the source; raw is not orderable
@@ -216,7 +216,7 @@ test('migration from the warehouse-only database keeps data', () => {
     CREATE TRIGGER tx_no_delete BEFORE DELETE ON inventory_transactions BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
     INSERT INTO warehouses VALUES (1, 'Central Warehouse', 1);
     INSERT INTO branches (id, branch_code, branch_name) VALUES (1, 'B16', 'Jish');
-    INSERT INTO users VALUES (1, 'Warehouse Manager', 'warehouse@spicymeal.sa', 'x', 'WAREHOUSE_MANAGER', NULL, 1), (2, 'Jish Branch', 'jish@spicymeal.sa', 'x', 'BRANCH', 1, 1);
+    INSERT INTO users VALUES (1, 'Warehouse Manager', 'warehouse', 'x', 'WAREHOUSE_MANAGER', NULL, 1), (2, 'Jish Branch', 'jish', 'x', 'BRANCH', 1, 1);
     INSERT INTO items (id, item_code, item_name, category) VALUES (1, 'W0001', 'French fries', 'Frozen Items');
     INSERT INTO orders VALUES (7, 1, '${D}', 'ACCEPTED', 2, 'now', 'now', 1, 'now', NULL, NULL);
     INSERT INTO order_items VALUES (1, 7, 1, 20, 15);
@@ -224,7 +224,7 @@ test('migration from the warehouse-only database keeps data', () => {
   v1.close();
   const { db, migrated } = openDb(file);
   assert.equal(migrated, true);
-  const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse@spicymeal.sa'").get();
+  const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse'").get();
   assert.equal(mgr.warehouse_id, 1);
   assert.equal(S.stockOf(db, 1), 85);
   assert.equal(S.getOrder(db, mgr, 7).lines[0].accepted_quantity, 15);
@@ -232,7 +232,7 @@ test('migration from the warehouse-only database keeps data', () => {
   assert.equal(db.prepare('SELECT COUNT(*) n FROM items WHERE warehouse_id=2 AND active=1').get().n, 34);
   assert.throws(() => db.prepare('DELETE FROM inventory_transactions').run(), /append-only/);
   // Jish can now also order from the factory on the same date
-  const jish = db.prepare("SELECT * FROM users WHERE email='jish@spicymeal.sa'").get();
+  const jish = db.prepare("SELECT * FROM users WHERE email='jish'").get();
   const wings = db.prepare("SELECT id FROM items WHERE item_code='F0006'").get().id;
   S.saveBranchOrder(db, jish, { date: D, source: 2, submit: true, lines: [{ item_id: wings, quantity: 3 }] });
   assert.equal(db.prepare('SELECT COUNT(*) n FROM orders').get().n, 2);
@@ -242,7 +242,7 @@ test('migration from the warehouse-only database keeps data', () => {
 
 test('branch open-order rules: edit until accepted, one open order per source', () => {
   const { db, mgr, fmgr, user, item } = setup();
-  const jish = user('jish@spicymeal.sa');
+  const jish = user('jish');
   const FF = item('W0001'), OIL = item('W0009'), WINGS = item('F0006');
   const T = S.today();
   const next = (n) => { const x = new Date(T + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -273,7 +273,7 @@ test('branch open-order rules: edit until accepted, one open order per source', 
   assert.equal(S.newOrderInfo(db, jish, 2).open_order.id, f.id, 'a draft also counts as open');
 
   // Another branch's order cannot be edited
-  assert.throws(() => S.saveBranchOrder(db, user('awjam@spicymeal.sa'), { order_id: o.id, lines: [{ item_id: FF, quantity: 1 }] }), /not found/i);
+  assert.throws(() => S.saveBranchOrder(db, user('awjam'), { order_id: o.id, lines: [{ item_id: FF, quantity: 1 }] }), /not found/i);
 
   // After acceptance: locked, and a new warehouse order is allowed — today is taken, so tomorrow is suggested
   S.confirmStockCount(db, mgr, { date: T, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 50 }, { item_id: OIL, physical_quantity: 50 }] });
@@ -295,9 +295,9 @@ test('branch open-order rules: edit until accepted, one open order per source', 
 test('drivers: route, pickup, delivery, tasks, tracking', () => {
   const { db, mgr, fmgr, user, item, driver } = setup();
   const T = S.today();
-  const d1 = user('driver1@spicymeal.sa'), d2 = user('driver2@spicymeal.sa');
+  const d1 = user('driver1'), d2 = user('driver2');
   assert.equal(d1.driver_id, driver('Driver 1'));
-  const jish = user('jish@spicymeal.sa'), awjam = user('awjam@spicymeal.sa');
+  const jish = user('jish'), awjam = user('awjam');
   const FF = item('W0001'), WINGS = item('F0006');
   S.confirmStockCount(db, mgr, { date: T, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
   const a = S.saveBranchOrder(db, jish, { date: T, source: 1, submit: true, lines: [{ item_id: FF, quantity: 10 }] });
@@ -357,25 +357,25 @@ test('drivers: route, pickup, delivery, tasks, tracking', () => {
   assert.equal(st.diff_orders, 1);
   assert.equal(st.units_short, 2);
   assert.deepEqual([st.tasks_assigned, st.tasks_done, st.tasks_open, st.tasks_overdue], [2, 1, 1, 1]);
-  assert.equal(st.login, 'driver1@spicymeal.sa');
+  assert.equal(st.login, 'driver1');
   const prof = S.driverProfile(db, mgr, d1.driver_id, {});
   assert.equal(prof.deliveries.find((x) => x.id === a.id).net_short, 2);
   assert.equal(prof.tasks.find((x) => x.id === t2.id).overdue, 1);
   assert.throws(() => S.driverRoute(db, mgr), /Driver login required/);
 
   // add a driver with a login; rename keeps login in sync
-  const nd = S.addDriver(db, mgr, { name: 'Driver 4', phone: '0550000000', email: 'driver4@spicymeal.sa', password: 'Secret123' });
-  assert.equal(user('driver4@spicymeal.sa').driver_id, nd.id);
-  assert.throws(() => S.addDriver(db, mgr, { name: 'Driver 5', email: 'driver4@spicymeal.sa', password: 'Secret123' }), /already used/);
+  const nd = S.addDriver(db, mgr, { name: 'Driver 4', phone: '0550000000', email: 'driver4', password: 'Secret123' });
+  assert.equal(user('driver4').driver_id, nd.id);
+  assert.throws(() => S.addDriver(db, mgr, { name: 'Driver 5', email: 'driver4', password: 'Secret123' }), /already used/);
   S.updateDriver(db, mgr, nd.id, { name: 'Faisal', phone: '0551111111' });
-  assert.equal(user('driver4@spicymeal.sa').name, 'Faisal');
+  assert.equal(user('driver4').name, 'Faisal');
 });
 
 test('item master sync: renames by code, deactivates removed codes, keeps units and history', () => {
   const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wms-items-')), 'x.db');
   let { db } = openDb(file);
-  const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse@spicymeal.sa'").get();
+  const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse'").get();
   // simulate an older list: an extra code that no longer exists, an old name, a manager-set unit
   db.prepare("INSERT INTO items (item_code, item_name, category, warehouse_id) VALUES ('W0016','Mixed fruit juice','Beverages',1)").run();
   const oldId = db.prepare("SELECT id FROM items WHERE item_code='W0016'").get().id;
@@ -408,7 +408,7 @@ test('reorder level alerts', () => {
   assert.equal(h.counts.to_reorder, 1);
 
   // accepting an order takes fries from 100 to 25 → at/below 30 → REORDER
-  const o = S.saveBranchOrder(db, user('jish@spicymeal.sa'), { date: D, source: 1, submit: true, lines: [{ item_id: FF, quantity: 75 }] });
+  const o = S.saveBranchOrder(db, user('jish'), { date: D, source: 1, submit: true, lines: [{ item_id: FF, quantity: 75 }] });
   S.acceptOrder(db, mgr, o.id, { lines: [] });
   h = S.managerHome(db, mgr);
   assert.deepEqual(h.alerts.map((a) => [a.item_code, a.kind]), [['W0011', 'OUT'], ['W0001', 'REORDER']]);
@@ -435,7 +435,7 @@ test('reorder level alerts', () => {
 test('finance: costs, valued reports, statement, stock value, history of prices', () => {
   const { db, mgr, fmgr, acc, cfo, user, item, branch } = setup();
   const FF = item('W0001'), OIL = item('W0009'), WINGS = item('F0011');
-  const jish = user('jish@spicymeal.sa');
+  const jish = user('jish');
   const prev = S.addDays(D, -1);
   assert.equal(S.money('12.5'), 1250);
   assert.equal(S.money('1,234.05'), 123405);
@@ -574,7 +574,7 @@ test('finance: factory yield, month-end lock, change log', () => {
   // every quantity/stock/price change dated in that month is refused
   assert.throws(() => S.confirmStockCount(db, mgr, { date: inLast, reason: 'x', lines: [{ item_id: FF, physical_quantity: 1 }] }), /closed/);
   assert.throws(() => S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: inLast, lines: [{ item_id: FF, quantity: 1 }] }), /closed/);
-  assert.throws(() => S.saveBranchOrder(db, user('jish@spicymeal.sa'), { date: inLast, source: 1, submit: true, lines: [{ item_id: FF, quantity: 1 }] }), /closed/);
+  assert.throws(() => S.saveBranchOrder(db, user('jish'), { date: inLast, source: 1, submit: true, lines: [{ item_id: FF, quantity: 1 }] }), /closed/);
   assert.throws(() => S.recordProduction(db, fmgr, { date: inLast, outputs: [{ item_id: WINGS, quantity: 1 }] }), /closed/);
   assert.throws(() => F.setItemCosts(db, acc, { effective_from: inLast, lines: [{ item_id: FF, unit_cost: '1' }] }), /closed/);
   assert.throws(() => F.setItemCosts(db, acc, { effective_from: `${lastMonth}-01`, lines: [{ item_id: FF, unit_cost: '1' }] }), /closed/);
@@ -592,7 +592,7 @@ test('finance: factory yield, month-end lock, change log', () => {
   assert.throws(() => db.prepare('DELETE FROM audit_log').run(), /append-only/);
   assert.throws(() => F.listAudit(db, mgr, {}), /Accounts access/);
   // order revision is logged with before/after
-  const o = S.saveBranchOrder(db, user('jish@spicymeal.sa'), { date: D, source: 1, submit: true, lines: [{ item_id: FF, quantity: 5 }] });
+  const o = S.saveBranchOrder(db, user('jish'), { date: D, source: 1, submit: true, lines: [{ item_id: FF, quantity: 5 }] });
   S.acceptOrder(db, mgr, o.id, { lines: [] });
   S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 3 }] });
   const rev = F.listAudit(db, acc, { action: 'ORDER_REVISED' }).entries[0];
@@ -601,7 +601,7 @@ test('finance: factory yield, month-end lock, change log', () => {
 
 test('maintenance: requests, scoping, assignment, technician work, close', () => {
   const { db, mgr, fmgr, sup, tech, tech2, acc, user, branch, driver } = setup();
-  const jish = user('jish@spicymeal.sa'), awjam = user('awjam@spicymeal.sa'), drv1 = user('driver1@spicymeal.sa');
+  const jish = user('jish'), awjam = user('awjam'), drv1 = user('driver1');
   // branch request is pinned to its own branch whatever it sends
   const j1 = M.createJob(db, jish, { category: 'LIGHTING', priority: 'HIGH', title: 'Kitchen light flickering', location_type: 'WAREHOUSE', branch_id: branch('Awjam'), kind: 'MANDATORY' });
   assert.equal(j1.location_type, 'BRANCH');
@@ -739,7 +739,7 @@ test('status guards', () => {
   const { db, mgr, user, item, driver } = setup();
   const FF = item('W0001');
   S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 50 }] });
-  const jish = user('jish@spicymeal.sa'), awjam = user('awjam@spicymeal.sa');
+  const jish = user('jish'), awjam = user('awjam');
   const o = S.saveBranchOrder(db, jish, { date: D, submit: true, lines: [{ item_id: FF, quantity: 10 }] });
   assert.throws(() => S.dispatch(db, mgr, { order_ids: [o.id] }), /assigned/);
   assert.throws(() => S.confirmReceiving(db, jish, o.id, { lines: [{ item_id: FF, received_quantity: 10 }] }), /not been dispatched/);
@@ -764,17 +764,17 @@ test('HTTP role permissions', async () => {
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const login = async (email) => {
-    const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'SpicyMeal@2026' }) });
+    const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: '1234' }) });
     assert.equal(r.status, 200);
     return r.headers.get('set-cookie').split(';')[0];
   };
   const call = (c, method, p, body) => fetch(base + p, { method, headers: { cookie: c || '', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.status);
   try {
-    const br = await login('jish@spicymeal.sa');
-    const acc = await login('accounts@spicymeal.sa');
-    const mgr = await login('warehouse@spicymeal.sa');
+    const br = await login('jish');
+    const acc = await login('accounts');
+    const mgr = await login('warehouse');
     assert.equal(await call(null, 'GET', '/api/me'), 401);
-    assert.equal((await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"jish@spicymeal.sa","password":"x"}' })).status, 401);
+    assert.equal((await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"jish","password":"x"}' })).status, 401);
     assert.equal(await call(br, 'GET', '/api/inventory'), 403);
     assert.equal(await call(br, 'GET', '/api/reports/accepted?branch_id=1&from=2026-09-01&to=2026-09-15'), 403);
     assert.equal(await call(br, 'POST', '/api/supplier-receipts', {}), 403);
@@ -784,7 +784,7 @@ test('HTTP role permissions', async () => {
     assert.equal(await call(acc, 'POST', '/api/orders/1/accept', {}), 403);
     assert.equal(await call(acc, 'GET', '/api/reports/accepted?branch_id=1&from=2026-09-01&to=2026-09-15'), 200);
     assert.equal(await call(mgr, 'GET', '/api/inventory'), 200);
-    const fac = await login('factory@spicymeal.sa');
+    const fac = await login('factory');
     assert.equal(await call(fac, 'GET', '/api/production'), 200);
     assert.equal(await call(br, 'GET', '/api/production'), 403);
     assert.equal(await call(acc, 'POST', '/api/production', { date: '2026-09-15', outputs: [] }), 403);
@@ -795,7 +795,7 @@ test('HTTP role permissions', async () => {
     assert.equal(await call(br, 'PUT', '/api/items/1/unit', { unit: 'box' }), 403);
     assert.equal(await call(acc, 'PUT', '/api/items/1/unit', { unit: 'box' }), 403);
     assert.equal(await call(mgr, 'PUT', '/api/items/1/unit', { unit: 'carton' }), 200);
-    const drv = await login('driver1@spicymeal.sa');
+    const drv = await login('driver1');
     assert.equal(await call(drv, 'GET', '/api/driver/route'), 200);
     assert.equal(await call(drv, 'GET', '/api/orders'), 403);
     assert.equal(await call(drv, 'GET', '/api/inventory'), 403);
@@ -805,7 +805,7 @@ test('HTTP role permissions', async () => {
     assert.equal(await call(mgr, 'GET', '/api/drivers/stats'), 200);
     assert.equal(await call(fac, 'GET', '/api/drivers/stats'), 403);
     assert.equal(await call(acc, 'GET', '/api/drivers/stats'), 403);
-    const cfo = await login('cfo@spicymeal.sa');
+    const cfo = await login('cfo');
     assert.equal(await call(cfo, 'GET', '/api/finance/home'), 200);
     assert.equal(await call(cfo, 'GET', '/api/finance/requests'), 200);
     assert.equal(await call(cfo, 'POST', '/api/finance/costs', { lines: [] }), 403);
@@ -818,8 +818,8 @@ test('HTTP role permissions', async () => {
     assert.equal(await call(br, 'GET', '/api/finance/summary?from=2026-09-01&to=2026-09-10'), 403);
     assert.equal(await call(drv, 'GET', '/api/finance/audit'), 403);
     // maintenance
-    const sup = await login('maintenance@spicymeal.sa');
-    const tec = await login('tech1@spicymeal.sa');
+    const sup = await login('maintenance');
+    const tec = await login('tech1');
     assert.equal(await call(br, 'POST', '/api/maint/jobs', { category: 'PLUMBING', title: 'Leak' }), 200);
     assert.equal(await call(br, 'GET', '/api/maint/jobs'), 200);
     assert.equal(await call(br, 'GET', '/api/maint/home'), 403);

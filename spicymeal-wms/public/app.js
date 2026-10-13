@@ -201,7 +201,7 @@ function renderLogin() {
     </div>
     <div class="login-form"><form id="lf" autocomplete="on">
       <div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
-      <label class="f">Email<input class="input" name="email" type="email" autocomplete="username" required autofocus></label>
+      <label class="f">Username<input class="input" name="email" type="text" autocomplete="username" required autofocus></label>
       <label class="f">Password<input class="input" name="password" type="password" autocomplete="current-password" required></label>
       <div id="lerr" class="note bad" hidden></div>
       <button class="btn primary lg">Sign in</button>
@@ -1198,7 +1198,7 @@ async function Drivers(main, _p, query) {
       <div class="card-b filters">
         <label class="f grow">Name<input class="input" name="name" required></label>
         <label class="f">Phone<input class="input" name="phone" inputmode="tel"></label>
-        <label class="f grow">Login email<input class="input" name="email" type="email" placeholder="driver4@spicymeal.sa"></label>
+        <label class="f grow">Login username<input class="input" name="email" type="text" placeholder="driver4"></label>
         <label class="f">Password<input class="input" name="password" type="text" minlength="8" placeholder="min 8 characters"></label>
         <button class="btn primary">Add driver</button></div></form></div>`;
   $('#df', main).onsubmit = (e) => { e.preventDefault(); location.hash = '#/drivers?' + qs(Object.fromEntries(new FormData(e.target))); };

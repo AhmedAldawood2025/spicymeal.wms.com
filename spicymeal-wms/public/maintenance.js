@@ -380,7 +380,7 @@ async function Technicians(main) {
       <div class="card-b muted">Outside contractors are added on a job ("new contractor"). Their bank details are kept by accounts under Company &amp; Suppliers.</div></div></div>`;
   $('#tadd', main).onclick = async () => {
     const v = await formModal({ title: 'Add technician', ok: 'Create login', fields: [
-      { name: 'name', label: 'Name', required: true }, { name: 'email', label: 'Login email', type: 'email', required: true, placeholder: 'name@spicymeal.sa' },
+      { name: 'name', label: 'Name', required: true }, { name: 'email', label: 'Login username', type: 'text', required: true, placeholder: 'tech3' },
       { name: 'password', label: 'First password (min 8)', required: true, value: 'SpicyMeal@2026' }] });
     if (v) { try { await api('POST', '/api/maint/technicians', v); state.mmeta = null; toast('Technician added'); router(); } catch (err) { toast(err.message, true); } }
   };

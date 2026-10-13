@@ -23,7 +23,7 @@ function route(method, pattern, roles, handler) {
 // Public
 route('POST', '/api/login', null, ({ db, body, res }) => {
   const u = db.prepare('SELECT * FROM users WHERE email=? AND active=1').get(String(body.email || '').trim());
-  if (!u || !verifyPassword(body.password || '', u.password_hash)) throw new S.AppError(401, 'Wrong email or password');
+  if (!u || !verifyPassword(body.password || '', u.password_hash)) throw new S.AppError(401, 'Wrong username or password');
   const token = newToken();
   const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
@@ -41,7 +41,7 @@ route('POST', '/api/me/password', [], ({ db, user, body }) => {
   const u = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id);
   if (!verifyPassword(body.current_password || '', u.password_hash)) throw new S.AppError(400, 'Current password is wrong');
   const pw = String(body.new_password || '');
-  if (pw.length < 8) throw new S.AppError(400, 'New password must be at least 8 characters');
+  if (pw.length < 4) throw new S.AppError(400, 'New password must be at least 4 characters');
   db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), user.id);
   return { ok: true };
 });

@@ -233,7 +233,7 @@ An accepted order where every accepted qty is 0 cannot be accepted — reject it
   One order per branch per day **per source** (unique branch + date + source).
 * **Managers:** `users.warehouse_id` ties each manager to one source. Every manager query and
   action is filtered by it; another source's orders and items return "not found".
-  Factory manager: `factory@spicymeal.sa`.
+  Factory manager: `factory`.
 * **Factory stock in:** *Purchases* (supplier receipt of raw chicken, etc.) and *Production*
   (used items go out as `PRODUCTION_INPUT`, cut/produced items come in as `PRODUCTION_OUTPUT`, in one
   confirmed step, stored in `production_batches` / `production_lines`). Stock count works as before.
@@ -304,7 +304,7 @@ Money is stored as whole halalas (1 SAR = 100). All values use the **standard co
   numbered PR-YYYY-NNNN. VAT is optional and uses the company rate, and the due date follows the supplier's payment
   terms. The request is a printable document with company and supplier details (CR, VAT, bank, IBAN), every product with
   its received quantity, unit price and amount, the subtotal, VAT and total, and signature blocks.
-  **CFO** (`cfo@spicymeal.sa`): Approve → Mark as paid (**paid from** which company bank account — picked from the accounts saved under Company & Suppliers — plus payment date and transfer reference), or Return with a reason,
+  **CFO** (`cfo`): Approve → Mark as paid (**paid from** which company bank account — picked from the accounts saved under Company & Suppliers — plus payment date and transfer reference), or Return with a reason,
   which frees the invoices. Accounts can cancel a request while the CFO has not acted on it.
   An invoice can only be in one active request.
 * **Factory yield**: raw chicken used versus portions produced (per raw unit), per batch and in total, with values.
@@ -325,7 +325,7 @@ Money is stored as whole halalas (1 SAR = 100). All values use the **standard co
 * **Anyone in the field** (branches, the warehouse and factory managers, drivers) can *Report a problem* and follow it
   under **Maintenance**. A branch always reports for its own branch, a manager for the warehouse or factory (or a
   vehicle), and a driver for a vehicle.
-* The **Maintenance Supervisor** (`maintenance@spicymeal.sa`, new role) sees everything, assigns work, creates
+* The **Maintenance Supervisor** (`maintenance`, new role) sees everything, assigns work, creates
   **mandatory** jobs, closes finished work, and manages schedules, documents, vehicles and equipment, and technicians.
 * **Technicians** (`tech1@`, `tech2@`, new role) see only their own jobs. They can start a job, add notes and mark it done
   with a description of the work.

@@ -13,8 +13,8 @@ if (db.prepare('SELECT COUNT(*) n FROM inventory_transactions').get().n > 0) {
   process.exit(1);
 }
 
-const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse@spicymeal.sa'").get();
-const fmgr = db.prepare("SELECT * FROM users WHERE email='factory@spicymeal.sa'").get();
+const mgr = db.prepare("SELECT * FROM users WHERE email='warehouse'").get();
+const fmgr = db.prepare("SELECT * FROM users WHERE email='factory'").get();
 const branchUser = (name) => db.prepare('SELECT u.* FROM users u JOIN branches b ON b.id=u.branch_id WHERE b.branch_name=?').get(name);
 const items = S.listItems(db, { warehouse_id: 1 });
 const fItems = S.listItems(db, { warehouse_id: 2 });
@@ -153,8 +153,8 @@ S.createTask(db, mgr, { driver_id: drivers['Driver 3'], title: 'Fuel the truck',
 [['F0011', 150], ['F0006', 30], ['F0015', 25], ['FR001', 100], ['F0019', 20]]
   .forEach(([c, n]) => S.setReorderLevel(db, fmgr, byCode[c], { reorder_level: n }));
 // ───── Accounts (finance) ─────
-const acc = db.prepare("SELECT * FROM users WHERE email='accounts@spicymeal.sa'").get();
-const cfo = db.prepare("SELECT * FROM users WHERE email='cfo@spicymeal.sa'").get();
+const acc = db.prepare("SELECT * FROM users WHERE email='accounts'").get();
+const cfo = db.prepare("SELECT * FROM users WHERE email='cfo'").get();
 const base = { 'Frozen Items': [40, 120], 'Dry Items & Cheese': [25, 140], Beverages: [8, 30], Bags: [15, 60], 'Paper Products': [20, 90],
   'Canned / Packaging Items': [12, 70], Cleaning: [10, 55], 'Plastics & Gloves': [12, 45], Miscellaneous: [5, 40],
   Chicken: [16, 32], 'Burgers, Seafood & Prepared': [20, 60], 'Dips & Salads': [6, 25], Flour: [30, 70], 'Staff Meals': [8, 20], Vegetables: [4, 15] };
@@ -182,9 +182,9 @@ const lastMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slic
 if (start.slice(0, 7) > lastMonth) F.lockPeriod(db, acc, { month: lastMonth });
 // ───── Maintenance ─────
 const M = require('../src/maintenance');
-const sup = db.prepare("SELECT * FROM users WHERE email='maintenance@spicymeal.sa'").get();
-const tech1 = db.prepare("SELECT * FROM users WHERE email='tech1@spicymeal.sa'").get();
-const tech2 = db.prepare("SELECT * FROM users WHERE email='tech2@spicymeal.sa'").get();
+const sup = db.prepare("SELECT * FROM users WHERE email='maintenance'").get();
+const tech1 = db.prepare("SELECT * FROM users WHERE email='tech1'").get();
+const tech2 = db.prepare("SELECT * FROM users WHERE email='tech2'").get();
 const bid = (n) => db.prepare('SELECT id FROM branches WHERE branch_name=?').get(n).id;
 const vans = ['Driver 1', 'Driver 2', 'Driver 3'].map((d, k) => M.saveAsset(db, sup, null, { name: `Van ${k + 1}`, kind: 'VEHICLE', tag: `DEMO ${1000 + k}`, location_type: 'COMPANY', driver_id: drivers[d] }).id);
 const freezer = M.saveAsset(db, sup, null, { name: 'Walk-in freezer', kind: 'EQUIPMENT', tag: 'WF-01', location_type: 'WAREHOUSE' }).id;

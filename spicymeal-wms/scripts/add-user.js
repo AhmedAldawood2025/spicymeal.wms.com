@@ -1,9 +1,9 @@
 'use strict';
 // Add a user or reset a password.
-//   node scripts/add-user.js --name "Ali" --email ali@spicymeal.sa --role WAREHOUSE_MANAGER --password "..."
-//   node scripts/add-user.js --name "Omar" --email omar@spicymeal.sa --role WAREHOUSE_MANAGER --source factory --password "..."
-//   node scripts/add-user.js --name "Jish 2" --email jish2@spicymeal.sa --role BRANCH --branch Jish --password "..."
-//   node scripts/add-user.js --email jish@spicymeal.sa --password "new-password"      (reset)
+//   node scripts/add-user.js --name "Ali" --email ali --role WAREHOUSE_MANAGER --password "..."
+//   node scripts/add-user.js --name "Omar" --email omar --role WAREHOUSE_MANAGER --source factory --password "..."
+//   node scripts/add-user.js --name "Jish 2" --email jish2 --role BRANCH --branch Jish --password "..."
+//   node scripts/add-user.js --email jish --password "new-password"      (reset)
 const path = require('node:path');
 const { openDb } = require('../src/db');
 const { hashPassword } = require('../src/crypto');
@@ -12,8 +12,8 @@ const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 const { db } = openDb(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db'));
 
-if (!args.email || !args.password || args.password.length < 8) {
-  console.error('Required: --email and --password (min 8 characters)');
+if (!args.email || !args.password || args.password.length < 4) {
+  console.error('Required: --email (username) and --password (min 4 characters)');
   process.exit(1);
 }
 const existing = db.prepare('SELECT id FROM users WHERE email=?').get(args.email);

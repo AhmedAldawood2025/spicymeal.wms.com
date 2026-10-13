@@ -412,11 +412,11 @@ function addDriver(db, user, { name, phone, email, password }) {
   const n = String(name || '').trim();
   if (!n) throw bad('Driver name is required');
   const em = String(email || '').trim().toLowerCase();
-  if (em && !/^[^\s@]+@[^\s@]+$/.test(em)) throw bad('Invalid email');
-  if (em && String(password || '').length < 8) throw bad('Password must be at least 8 characters');
+  if (em && !em) throw bad('Username is required');
+  if (em && String(password || '').length < 4) throw bad('Password must be at least 4 characters');
   return db.tx(() => {
     if (db.prepare('SELECT 1 FROM drivers WHERE name=?').get(n)) throw conflict('A driver with that name already exists');
-    if (em && db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That email is already used');
+    if (em && db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That username is already used');
     const did = Number(db.prepare('INSERT INTO drivers (name, phone) VALUES (?,?)').run(n.slice(0, 80), phone ? String(phone).slice(0, 30) : null).lastInsertRowid);
     if (em) {
       const { hashPassword } = require('./crypto');

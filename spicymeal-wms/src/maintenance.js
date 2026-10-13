@@ -558,10 +558,10 @@ function addTechnician(db, user, { name, email, password }) {
   const n = str(name, 80);
   const em = String(email || '').trim().toLowerCase();
   if (!n) throw bad('Name is required');
-  if (!/^[^\s@]+@[^\s@]+$/.test(em)) throw bad('Invalid email');
-  if (String(password || '').length < 8) throw bad('Password must be at least 8 characters');
+  if (!em) throw bad('Username is required');
+  if (String(password || '').length < 4) throw bad('Password must be at least 4 characters');
   return db.tx(() => {
-    if (db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That email is already used');
+    if (db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That username is already used');
     const { hashPassword } = require('./crypto');
     const uid = Number(db.prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?,?,?,'TECHNICIAN')").run(n, em, hashPassword(String(password))).lastInsertRowid);
     audit(db, user, 'TECHNICIAN_ADDED', 'user', uid, `Technician ${n} added (login ${em})`);

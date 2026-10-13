@@ -360,7 +360,7 @@ CREATE TRIGGER IF NOT EXISTS tx_no_delete BEFORE DELETE ON inventory_transaction
 BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
 `;
 
-const DEFAULT_PASSWORD = 'SpicyMeal@2026';
+const DEFAULT_PASSWORD = '1234';
 
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
@@ -385,11 +385,11 @@ function seedMasterData(db) {
       const code = 'B' + String(i + 1).padStart(2, '0');
       const r = driverOf[name] || {};
       const id = Number(insBranch.run(code, name, r.id ?? null, r.seq ?? null).lastInsertRowid);
-      insUser.run(`${name} Branch`, `${slug(name)}@spicymeal.sa`, pw, 'BRANCH', id);
+      insUser.run(`${name} Branch`, slug(name), pw, 'BRANCH', id);
     });
-    insUser.run('Warehouse Manager', 'warehouse@spicymeal.sa', pw, 'WAREHOUSE_MANAGER', null);
-    db.prepare("UPDATE users SET warehouse_id=1 WHERE email='warehouse@spicymeal.sa'").run();
-    insUser.run('Accountant', 'accounts@spicymeal.sa', pw, 'ACCOUNTANT', null);
+    insUser.run('Warehouse Manager', 'warehouse', pw, 'WAREHOUSE_MANAGER', null);
+    db.prepare("UPDATE users SET warehouse_id=1 WHERE email='warehouse'").run();
+    insUser.run('Accountant', 'accounts', pw, 'ACCOUNTANT', null);
     db.prepare('INSERT INTO suppliers (supplier_name) VALUES (?)').run('ABC Food');
   });
   return true;
@@ -403,9 +403,9 @@ function seedFactory(db) {
     if (!db.prepare('SELECT 1 FROM warehouses WHERE id=?').get(FACTORY_ID)) {
       db.prepare("INSERT INTO warehouses (id, name, code) VALUES (?, 'Factory', 'FAC')").run(FACTORY_ID);
     }
-    if (!db.prepare("SELECT 1 FROM users WHERE email='factory@spicymeal.sa'").get()) {
+    if (!db.prepare("SELECT 1 FROM users WHERE email='factory'").get()) {
       db.prepare(`INSERT INTO users (name, email, password_hash, role, branch_id, warehouse_id)
-        VALUES ('Factory Manager', 'factory@spicymeal.sa', ?, 'WAREHOUSE_MANAGER', NULL, ?)`).run(hashPassword(DEFAULT_PASSWORD), FACTORY_ID);
+        VALUES ('Factory Manager', 'factory', ?, 'WAREHOUSE_MANAGER', NULL, ?)`).run(hashPassword(DEFAULT_PASSWORD), FACTORY_ID);
     }
   });
 }
@@ -537,7 +537,7 @@ function seedDriverLogins(db) {
     const pw = hashPassword(DEFAULT_PASSWORD);
     const ins = db.prepare("INSERT OR IGNORE INTO users (name, email, password_hash, role, driver_id) VALUES (?,?,?,'DRIVER',?)");
     for (const d of db.prepare('SELECT id, name FROM drivers').all()) {
-      if (!db.prepare("SELECT 1 FROM users WHERE role='DRIVER' AND driver_id=?").get(d.id)) ins.run(d.name, `${slug(d.name)}@spicymeal.sa`, pw, d.id);
+      if (!db.prepare("SELECT 1 FROM users WHERE role='DRIVER' AND driver_id=?").get(d.id)) ins.run(d.name, slug(d.name), pw, d.id);
     }
   });
 }
@@ -613,10 +613,10 @@ function seedV5(db) {
   transaction(db)(() => {
     const ins = db.prepare('INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
     const pw = hashPassword(DEFAULT_PASSWORD);
-    if (!db.prepare("SELECT 1 FROM users WHERE role='MAINT_SUPERVISOR'").get()) ins.run('Maintenance Supervisor', 'maintenance@spicymeal.sa', pw, 'MAINT_SUPERVISOR');
+    if (!db.prepare("SELECT 1 FROM users WHERE role='MAINT_SUPERVISOR'").get()) ins.run('Maintenance Supervisor', 'maintenance', pw, 'MAINT_SUPERVISOR');
     if (!db.prepare("SELECT 1 FROM users WHERE role='TECHNICIAN'").get()) {
-      ins.run('Technician 1', 'tech1@spicymeal.sa', pw, 'TECHNICIAN');
-      ins.run('Technician 2', 'tech2@spicymeal.sa', pw, 'TECHNICIAN');
+      ins.run('Technician 1', 'tech1', pw, 'TECHNICIAN');
+      ins.run('Technician 2', 'tech2', pw, 'TECHNICIAN');
     }
   });
 }
@@ -630,7 +630,7 @@ function seedV4(db) {
     const ins = db.prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)');
     for (const [k, v] of Object.entries(COMPANY_DEFAULTS)) ins.run('company.' + k, v);
     if (!db.prepare("SELECT 1 FROM users WHERE role='CFO'").get()) {
-      db.prepare("INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES ('CFO', 'cfo@spicymeal.sa', ?, 'CFO')").run(hashPassword(DEFAULT_PASSWORD));
+      db.prepare("INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES ('CFO', 'cfo', ?, 'CFO')").run(hashPassword(DEFAULT_PASSWORD));
     }
   });
 }
