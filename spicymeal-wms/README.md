@@ -67,6 +67,13 @@ npm run add-user -- --name "Sara" --email sara --role CFO --password "****"
 npm run add-user -- --email jish --password "new-password"
 ```
 
+## Arabic / English
+
+Every screen is available in Arabic (right-to-left) and English. Each user picks a language with the
+**العربية / English** button (sign-in page, sidebar, or the top bar on phones). The choice is saved
+for that user, so it follows them to any device. The translations are in `public/i18n.js`; item,
+branch and people names are shown as entered.
+
 ## Tests
 
 ```bash

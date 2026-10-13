@@ -172,11 +172,11 @@ function renderShell(path) {
         <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : 'Accounts')}</small></div></div>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
-          <div class="links"><a href="#/account">Password</a><button id="logout">Sign out</button></div></div>
+          <div class="links"><a href="#/account">Password</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
       </aside>
       <div>
         <header class="topbar"><img src="/logo.png" alt="SpicyMeal"><b>SpicyMeal</b>
-          <div class="who">${esc(me.branch_name || roleLabel(me))}</div><button id="logout2">Sign out</button></header>
+          <div class="who">${esc(me.branch_name || roleLabel(me))}</div>${langSwitch()}<button id="logout2">Sign out</button></header>
         <main class="main" id="main"></main>
       </div>
       <nav class="tabbar" id="tabbar"></nav>
@@ -199,7 +199,7 @@ function renderLogin() {
       <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>Warehouse Management</h1><p>Daily branch orders, picking, deliveries and stock — in one place.</p>
       <div class="ar-line">نظام إدارة مستودع سبايسي ميل</div></div>
     </div>
-    <div class="login-form"><form id="lf" autocomplete="on">
+    <div class="login-form">${langSwitch()}<form id="lf" autocomplete="on">
       <div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
       <label class="f">Username<input class="input" name="email" type="text" autocomplete="username" required autofocus></label>
       <label class="f">Password<input class="input" name="password" type="password" autocomplete="current-password" required></label>
@@ -215,6 +215,9 @@ function renderLogin() {
       await api('POST', '/api/login', { email: f.get('email'), password: f.get('password') });
       state.me = await GET('/api/me');
       if (!location.hash || location.hash === '#/') location.hash = '#/home';
+      // No saved choice yet: keep the language picked on the sign-in page.
+      if (!state.me.lang) await api('PUT', '/api/me/lang', { lang: LANG }).catch(() => {});
+      else if (state.me.lang !== LANG) return setLang(state.me.lang, false);
       router();
     } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; btn.disabled = false; }
   };
@@ -223,7 +226,9 @@ function renderLogin() {
 window.addEventListener('hashchange', router);
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 (async function boot() {
-  try { state.me = await GET('/api/me'); router(); } catch { renderLogin(); }
+  try { state.me = await GET('/api/me'); } catch { return renderLogin(); }
+  if (state.me.lang && state.me.lang !== LANG) return setLang(state.me.lang, false);
+  router();
 })();
 
 const head = (title, sub = '', actions = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;

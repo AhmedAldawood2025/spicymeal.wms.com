@@ -795,6 +795,12 @@ test('HTTP role permissions', async () => {
     assert.equal(await call(br, 'PUT', '/api/items/1/unit', { unit: 'box' }), 403);
     assert.equal(await call(acc, 'PUT', '/api/items/1/unit', { unit: 'box' }), 403);
     assert.equal(await call(mgr, 'PUT', '/api/items/1/unit', { unit: 'carton' }), 200);
+    // screen language is saved per user
+    assert.equal((await fetch(base + '/api/me', { headers: { cookie: br } }).then((r) => r.json())).lang, null);
+    assert.equal(await call(br, 'PUT', '/api/me/lang', { lang: 'ar' }), 200);
+    assert.equal((await fetch(base + '/api/me', { headers: { cookie: br } }).then((r) => r.json())).lang, 'ar');
+    assert.equal((await fetch(base + '/api/me', { headers: { cookie: mgr } }).then((r) => r.json())).lang, null);
+    assert.equal(await call(null, 'PUT', '/api/me/lang', { lang: 'ar' }), 401);
     const drv = await login('driver1');
     assert.equal(await call(drv, 'GET', '/api/driver/route'), 200);
     assert.equal(await call(drv, 'GET', '/api/orders'), 403);

@@ -37,6 +37,12 @@ route('POST', '/api/logout', [], ({ db, token, res }) => {
   return { ok: true };
 });
 route('GET', '/api/me', [], ({ db, user }) => ({ ...publicUser(db, user), today: S.today() }));
+// Each user's screen language (en / ar), kept in app_meta so the users table is unchanged.
+route('PUT', '/api/me/lang', [], ({ db, user, body }) => {
+  const lang = body.lang === 'ar' ? 'ar' : 'en';
+  db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(`lang.user.${user.id}`, lang);
+  return { lang };
+});
 route('POST', '/api/me/password', [], ({ db, user, body }) => {
   const u = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id);
   if (!verifyPassword(body.current_password || '', u.password_hash)) throw new S.AppError(400, 'Current password is wrong');
@@ -187,7 +193,8 @@ function publicUser(db, u) {
   const b = u.branch_id ? db.prepare('SELECT branch_code, branch_name FROM branches WHERE id=?').get(u.branch_id) : null;
   const w = u.role === MGR ? db.prepare('SELECT id, name, code FROM warehouses WHERE id=?').get(u.warehouse_id || 1) : null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branch_id: u.branch_id, branch_name: b?.branch_name ?? null,
-    warehouse_id: w?.id ?? null, warehouse_name: w?.name ?? null, warehouse_code: w?.code ?? null, driver_id: u.driver_id ?? null };
+    warehouse_id: w?.id ?? null, warehouse_name: w?.name ?? null, warehouse_code: w?.code ?? null, driver_id: u.driver_id ?? null,
+    lang: db.prepare('SELECT value FROM app_meta WHERE key=?').get(`lang.user.${u.id}`)?.value || null };
 }
 
 function cookie(req, name) {
