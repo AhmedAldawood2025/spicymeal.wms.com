@@ -16,6 +16,10 @@ flow, sample data, open assumptions, and recommendations that were not built.
 
 ## Run
 
+**On Windows:** double-click **`Start SpicyMeal (Windows).bat`** in this folder. It installs Node.js the first time if needed, starts the system and opens http://localhost:3000. Keep its window open while you use the system.
+
+**Other computers:**
+
 ```bash
 npm start                  # http://localhost:3000
 ```
