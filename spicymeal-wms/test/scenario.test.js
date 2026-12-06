@@ -850,3 +850,20 @@ test('HTTP role permissions', async () => {
     assert.equal(r.status, 415);
   } finally { server.close(); }
 });
+
+test('HTTP hardening: bad addresses, folder escape, password guessing', async () => {
+  const { server } = createServer({ dbFile: ':memory:' });
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const try_ = (email, password) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then((r) => r.status);
+  try {
+    assert.equal((await fetch(base + '/%E0%A4%A')).status, 400, 'malformed %-escape answers 400');
+    assert.equal((await fetch(base + '/api/orders/%E0%A4%A')).status, 400);
+    assert.equal((await fetch(base + '/')).status, 200, 'server still up after a malformed address');
+    assert.equal((await fetch(base + '/..%2f..%2fsrc%2fserver.js')).status, 403, 'cannot read files outside public/');
+    assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /script-src 'self'/);
+    for (let i = 0; i < 10; i++) assert.equal(await try_('cfo', 'wrong'), 401);
+    assert.equal(await try_('cfo', '1234'), 429, 'locked after 10 wrong passwords, even with the right one');
+    assert.equal(await try_('accounts', '1234'), 200, 'other usernames are not affected');
+  } finally { server.close(); }
+});

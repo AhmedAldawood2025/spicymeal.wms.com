@@ -21,9 +21,22 @@ function route(method, pattern, roles, handler) {
 }
 
 // Public
-route('POST', '/api/login', null, ({ db, body, res }) => {
-  const u = db.prepare('SELECT * FROM users WHERE email=? AND active=1').get(String(body.email || '').trim());
-  if (!u || !verifyPassword(body.password || '', u.password_hash)) throw new S.AppError(401, 'Wrong username or password');
+// Failed sign-ins per username + address; 10 failures lock that pair out for 15 minutes.
+const LOGIN_MAX = 10, LOGIN_WINDOW_MS = 15 * 60e3;
+const failedLogins = new Map();
+route('POST', '/api/login', null, ({ db, body, req, res }) => {
+  const email = String(body.email || '').trim();
+  const key = `${req.socket.remoteAddress}|${email.toLowerCase()}`;
+  const t = Date.now();
+  for (const [k, v] of failedLogins) if (t - v.first > LOGIN_WINDOW_MS) failedLogins.delete(k);
+  const f = failedLogins.get(key);
+  if (f && f.count >= LOGIN_MAX) throw new S.AppError(429, `Too many wrong attempts. Try again in ${Math.ceil((f.first + LOGIN_WINDOW_MS - t) / 60e3)} minutes.`);
+  const u = db.prepare('SELECT * FROM users WHERE email=? AND active=1').get(email);
+  if (!u || !verifyPassword(body.password || '', u.password_hash)) {
+    failedLogins.set(key, { first: f?.first ?? t, count: (f?.count ?? 0) + 1 });
+    throw new S.AppError(401, 'Wrong username or password');
+  }
+  failedLogins.delete(key);
   const token = newToken();
   const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
@@ -216,11 +229,13 @@ function readBody(req) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 function serveStatic(req, res, pathname) {
-  let file = path.normalize(path.join(PUBLIC, decodeURIComponent(pathname)));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { res.writeHead(400); return res.end(); } // malformed %-escape
+  let file = path.normalize(path.join(PUBLIC, decoded));
+  if (file !== PUBLIC && !file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html'); // SPA fallback
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }
 
 function createServer({ dbFile }) {
@@ -233,10 +248,13 @@ function createServer({ dbFile }) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'same-origin');
-    const url = new URL(req.url, 'http://x');
+    // Only the app's own files may run; inline style attributes are used by the screens.
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); }
     if (!url.pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-      return serveStatic(req, res, url.pathname);
+      try { return serveStatic(req, res, url.pathname); } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(500); return res.end(); }
     }
     const send = (status, data) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -266,7 +284,7 @@ function createServer({ dbFile }) {
       send(200, out ?? { ok: true });
     } catch (e) {
       if (e instanceof S.AppError) return send(e.status, { error: e.message });
-      if (/CHECK constraint|FOREIGN KEY/.test(e.message)) return send(400, { error: 'Invalid data' });
+      if (e instanceof URIError || /CHECK constraint|FOREIGN KEY/.test(e.message)) return send(400, { error: 'Invalid data' });
       console.error(e);
       send(500, { error: 'Unexpected server error' });
     }
@@ -282,7 +300,7 @@ if (require.main === module) {
   const { server, seeded, migrated } = createServer({ dbFile });
   server.listen(port, () => {
     console.log(`SpicyMeal WMS running on http://localhost:${port}`);
-    if (seeded) console.log('Database created and master data loaded (warehouse: 83 items, factory: 36 items, 17 branches). See README for logins.');
+    if (seeded) console.log('Database created and master data loaded (warehouse: 87 items, factory: 34 items, 17 branches). See README for logins.');
     if (migrated) console.log('Database upgraded: factory added. Existing data kept.');
   });
 }

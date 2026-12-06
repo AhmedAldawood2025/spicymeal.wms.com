@@ -357,7 +357,7 @@ async function Requests(main, _p, query) {
       ${list.length ? `<tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${sar(list.reduce((a, p) => a + p.total_h, 0))}</td><td></td><td></td></tr></tfoot>` : ''}</table></div></div></div>`;
   clickRows(main);
   wireExport(main, `payment-requests-${state.me.today}`, () => [{ name: 'Payment requests', header: ['Request', 'Supplier', 'Status', 'Invoices', 'Subtotal', 'VAT', 'Total', 'Due', 'Sent', 'Paid on', 'Paid from', 'Payment ref'],
-    rows: list.map((p) => [p.number, p.supplier_name, PR_STATE[p.status]?.[0] || p.status, p.invoices, sarNum(p.subtotal_h), sarNum(p.vat_h), sarNum(p.total_h), p.due_date || '', p.created_at.slice(0, 10), p.paid_date || '', p.paid_from || '', p.payment_ref || '']) }]);
+    rows: list.map((p) => [p.number, p.supplier_name, PR_STATE[p.status]?.[0] || p.status, p.invoices, sarNum(p.subtotal_h), sarNum(p.vat_h), sarNum(p.total_h), p.due_date || '', dayOf(p.created_at), p.paid_date || '', p.paid_from || '', p.payment_ref || '']) }]);
 }
 
 async function NewRequest(main, _p, query) {
@@ -383,7 +383,7 @@ async function NewRequest(main, _p, query) {
     ${jobs.length ? `<div class="card"><div class="card-h"><h2>Maintenance bills (contractor)</h2></div><div class="tbl-wrap"><table class="t">
       <thead><tr><th></th><th>Job</th><th>Invoice no.</th><th>Work</th><th>Status</th><th class="num">Amount SAR</th></tr></thead>
       <tbody>${jobs.map((j) => `<tr><td><input type="checkbox" class="pick" data-kind="j" value="${j.id}" data-amt="${j.cost_h || 0}" ${j.ready ? '' : 'disabled'}></td>
-        <td><a href="#/maintenance/${j.id}">${esc(j.number)}</a><div class="muted">${j.done_at ? fmtDate(j.done_at.slice(0, 10)) : ''}</div></td><td>${esc(j.invoice_no || '—')}</td>
+        <td><a href="#/maintenance/${j.id}">${esc(j.number)}</a><div class="muted">${j.done_at ? fmtDate(dayOf(j.done_at)) : ''}</div></td><td>${esc(j.invoice_no || '—')}</td>
         <td>${esc(j.title)}<div class="muted">${esc(j.location_name)}</div></td><td><a href="#/maintenance/${j.id}">${billBadge(j.bill_state)}</a></td><td class="num"><b>${sar(j.cost_h)}</b></td></tr>`).join('')}</tbody></table></div></div>` : ''}
     <div class="card card-b filters">
       <label class="f row" style="align-self:end"><input type="checkbox" id="pvat" checked> Add VAT ${rate}%</label>
@@ -424,7 +424,7 @@ async function RequestDetail(main, { id }) {
     ${p.status === 'REJECTED' ? `<div class="note bad">Returned by ${esc(p.rejected_by_name)} on ${fmtTime(p.rejected_at)}: ${esc(p.reject_reason)}. The invoices are free to be requested again.</div>` : ''}
     ${acts.length ? `<div class="card card-b row no-print"><div class="grow">${isCfo() ? (p.status === 'SUBMITTED' ? 'Review the invoices below, then approve or return.' : 'Approved. After the bank transfer, record the payment reference.') : 'Waiting for the CFO.'}</div>${acts.join('')}</div>` : ''}
     <div class="card card-b doc">
-      ${docHead(c, 'Payment Request', `<div><b>${esc(p.number)}</b></div><div>Date ${fmtDate(p.created_at.slice(0, 10))}</div>${p.due_date ? `<div>Due ${fmtDate(p.due_date)}</div>` : ''}<div>${prBadge(p.status)}</div>`)}
+      ${docHead(c, 'Payment Request', `<div><b>${esc(p.number)}</b></div><div>Date ${fmtDate(dayOf(p.created_at))}</div>${p.due_date ? `<div>Due ${fmtDate(p.due_date)}</div>` : ''}<div>${prBadge(p.status)}</div>`)}
       <div class="grid2 doc-parties">
         <div><div class="k">Pay to</div><b>${esc(s.supplier_name)}</b>
           ${s.contact_name ? `<div>${esc(s.contact_name)}</div>` : ''}${s.address ? `<div>${esc(s.address)}</div>` : ''}
@@ -435,11 +435,11 @@ async function RequestDetail(main, { id }) {
           ${s.payment_terms_days != null ? `<div class="muted">Terms: ${s.payment_terms_days} days</div>` : ''}</div></div>
       <table class="t compact" style="margin-top:14px"><thead><tr><th>Received</th><th>Supplier invoice</th><th>Reference</th><th>For</th><th class="num">Amount SAR</th></tr></thead><tbody>
         ${p.receipts.map((r) => `<tr><td>${fmtDate(r.received_date)}</td><td><b>${esc(r.invoice_no || '—')}</b></td><td>#${r.id} · ${esc(r.received_by_name)}</td><td>${srcTag(r.source_code, r.source_name)}</td><td class="num">${sar(r.amount_h)}</td></tr>`).join('')}
-        ${p.jobs.map((j) => `<tr><td>${j.done_at ? fmtDate(j.done_at.slice(0, 10)) : '—'}</td><td><b>${esc(j.invoice_no || '—')}</b></td><td><a href="#/maintenance/${j.id}">${esc(j.number)}</a> · maintenance</td><td>${esc(j.location_name)}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
+        ${p.jobs.map((j) => `<tr><td>${j.done_at ? fmtDate(dayOf(j.done_at)) : '—'}</td><td><b>${esc(j.invoice_no || '—')}</b></td><td><a href="#/maintenance/${j.id}">${esc(j.number)}</a> · maintenance</td><td>${esc(j.location_name)}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
       </tbody></table>
       ${p.jobs.length ? `<h3 style="margin:18px 0 6px">Maintenance work</h3><table class="t compact"><thead><tr><th>Job</th><th>Work</th><th>Where</th><th>Done</th><th class="num">Amount</th></tr></thead><tbody>
         ${p.jobs.map((j) => `<tr><td><b>${esc(j.number)}</b><div class="muted">Invoice ${esc(j.invoice_no || '—')}</div></td><td>${esc(j.title)}<div class="muted">${esc(j.category_label)}${j.work_note ? ` · ${esc(j.work_note)}` : ''}</div></td>
-          <td>${esc(j.location_name)}${j.asset_name ? `<div class="muted">${esc(j.asset_name)}${j.asset_tag ? ` · ${esc(j.asset_tag)}` : ''}</div>` : ''}</td><td>${j.done_at ? fmtDate(j.done_at.slice(0, 10)) : '—'}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
+          <td>${esc(j.location_name)}${j.asset_name ? `<div class="muted">${esc(j.asset_name)}${j.asset_tag ? ` · ${esc(j.asset_tag)}` : ''}</div>` : ''}</td><td>${j.done_at ? fmtDate(dayOf(j.done_at)) : '—'}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
       </tbody></table>` : ''}
       ${p.receipts.length ? '<h3 style="margin:18px 0 6px">Products received</h3>' : ''}
       ${p.receipts.map((r) => `<div class="doc-sec"><div class="muted">Invoice <b>${esc(r.invoice_no || '—')}</b> · received ${fmtDate(r.received_date)}</div>
@@ -481,7 +481,7 @@ async function RequestDetail(main, { id }) {
     name: p.number, title: `${c.company_name} — Payment request ${p.number} — ${s.supplier_name}${s.iban ? ` — IBAN ${s.iban}` : ''}`,
     header: ['Received', 'Invoice no.', 'Code', 'Item', 'Item (AR)', 'Unit', 'Qty received', 'Unit price', 'Amount'],
     rows: [...p.receipts.flatMap((r) => r.lines.map((l) => [r.received_date, r.invoice_no || '', l.item_code, l.item_name, l.item_name_ar || '', l.unit || '', l.quantity, sarNum(l.unit_cost_h), sarNum(l.amount_h)])),
-      ...p.jobs.map((j) => [j.done_at ? j.done_at.slice(0, 10) : '', j.invoice_no || '', j.number, `Maintenance: ${j.title}`, j.location_name, '', '', '', sarNum(j.amount_h)])],
+      ...p.jobs.map((j) => [j.done_at ? dayOf(j.done_at) : '', j.invoice_no || '', j.number, `Maintenance: ${j.title}`, j.location_name, '', '', '', sarNum(j.amount_h)])],
     footer: [['Subtotal', '', '', '', '', '', qtyTotal, '', sarNum(p.subtotal_h)], ['VAT', '', '', '', '', '', '', '', sarNum(p.vat_h)], ['Total', '', '', '', '', '', '', '', sarNum(p.total_h)],
       ...(p.status === 'PAID' ? [[`Paid ${p.paid_date} from ${p.paid_from || '—'} · ref ${p.payment_ref}`]] : [])],
   }]);

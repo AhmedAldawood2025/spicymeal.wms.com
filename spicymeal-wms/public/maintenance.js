@@ -22,7 +22,7 @@ const whereCell = (j) => `${esc(j.location_name || LOC_LABEL[j.location_type])}$
 
 function jobRow(j, opts = {}) {
   return `<tr class="click" data-href="#/maintenance/${j.id}">
-    <td><b>${esc(j.number)}</b><div class="muted">${fmtDate(j.requested_at.slice(0, 10))}</div></td>
+    <td><b>${esc(j.number)}</b><div class="muted">${fmtDate(dayOf(j.requested_at))}</div></td>
     <td><div class="iname">${CAT_ICON[j.category] || ''} ${esc(j.title)}</div><div class="muted">${esc(j.category_label)} ${kindTag(j.kind)}</div></td>
     ${opts.noWhere ? '' : `<td>${whereCell(j)}</td>`}
     <td>${mBadge(j.status)} ${pBadge(j.priority)}</td>
@@ -238,7 +238,7 @@ async function Jobs(main, _p, query) {
   onFilter(main, 'jf', '#/jobs');
   clickRows(main);
   wireExport(main, `maintenance-jobs-${state.me.today}`, () => [{ name: 'Jobs', header: ['Job', 'Reported', 'Kind', 'Type', 'Problem', 'Where', 'Vehicle / equipment', 'Priority', 'Status', 'Due', 'Technician', 'Contractor', 'Done', 'Cost SAR', 'Invoice'],
-    rows: list.map((j) => [j.number, j.requested_at.slice(0, 10), j.kind, j.category_label, j.title, j.location_name, j.asset_name || '', j.priority, M_STATE[j.status]?.[0] || j.status, j.due_date || '', j.tech_name || '', j.contractor_name || '', j.done_at ? j.done_at.slice(0, 10) : '', sarNum(j.cost_h), j.invoice_no || '']) }]);
+    rows: list.map((j) => [j.number, dayOf(j.requested_at), j.kind, j.category_label, j.title, j.location_name, j.asset_name || '', j.priority, M_STATE[j.status]?.[0] || j.status, j.due_date || '', j.tech_name || '', j.contractor_name || '', j.done_at ? dayOf(j.done_at) : '', sarNum(j.cost_h), j.invoice_no || '']) }]);
 }
 
 function locFields(m, v = {}) {
@@ -408,7 +408,7 @@ async function MaintCosts(main, _p, query) {
   clickRows(main);
   wireExport(main, `maintenance-costs-${r.from}-to-${r.to}`, () => [
     { name: 'Jobs', title: `Maintenance costs ${r.from} to ${r.to} (SAR excl. VAT)`, header: ['Job', 'Done', 'Type', 'Problem', 'Where', 'Vehicle / equipment', 'Technician', 'Contractor', 'Invoice', 'Cost'],
-      rows: r.jobs.map((j) => [j.number, j.done_at.slice(0, 10), j.category_label, j.title, j.location_name, j.asset_name || '', j.tech_name || '', j.contractor_name || '', j.invoice_no || '', sarNum(j.cost_h)]),
+      rows: r.jobs.map((j) => [j.number, dayOf(j.done_at), j.category_label, j.title, j.location_name, j.asset_name || '', j.tech_name || '', j.contractor_name || '', j.invoice_no || '', sarNum(j.cost_h)]),
       footer: [['Total', '', '', '', '', '', '', '', '', sarNum(r.total_h)]] },
     { name: 'By type', header: ['Type', 'Jobs', 'Cost'], rows: r.by_category.map((g) => [g.label, g.jobs, sarNum(g.cost_h)]) },
     { name: 'By place', header: ['Place', 'Jobs', 'Cost'], rows: r.by_location.map((g) => [g.label, g.jobs, sarNum(g.cost_h)]) },
@@ -425,11 +425,11 @@ async function MaintBills(main, _p, query) {
     <div class="seg no-print">${tabs.map(([v, l]) => `<a href="#/maint-bills?status=${v}" class="${v === st ? 'on' : ''}">${l}</a>`).join('')}</div>
     <div class="card"><div class="tbl-wrap"><table class="t">
       <thead><tr><th>Job</th><th>Contractor</th><th>Work</th><th>Where</th><th>Invoice no.</th><th>Status</th><th class="num">Amount SAR</th></tr></thead><tbody>
-      ${list.map((j) => `<tr class="click" data-href="#/maintenance/${j.id}"><td><b>${esc(j.number)}</b><div class="muted">${j.done_at ? 'done ' + fmtDate(j.done_at.slice(0, 10)) : M_STATE[j.status][0]}</div></td>
+      ${list.map((j) => `<tr class="click" data-href="#/maintenance/${j.id}"><td><b>${esc(j.number)}</b><div class="muted">${j.done_at ? 'done ' + fmtDate(dayOf(j.done_at)) : M_STATE[j.status][0]}</div></td>
         <td><b>${esc(j.contractor_name)}</b></td><td>${esc(j.title)}<div class="muted">${esc(j.category_label)}</div></td><td>${whereCell(j)}</td>
         <td>${j.invoice_no ? esc(j.invoice_no) : '<span class="neg">missing</span>'}</td><td>${billBadge(j.bill_state)}${j.request_number ? `<div><a href="#/requests/${j.request_id}">${esc(j.request_number)}</a></div>` : ''}</td>
         <td class="num"><b>${sar(j.cost_h)}</b></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No bills here.</td></tr>'}</tbody></table></div></div></div>`;
   clickRows(main);
   wireExport(main, `maintenance-bills-${state.me.today}`, () => [{ name: 'Bills', header: ['Job', 'Done', 'Contractor', 'Work', 'Type', 'Where', 'Invoice', 'Status', 'Amount', 'Payment request'],
-    rows: list.map((j) => [j.number, j.done_at ? j.done_at.slice(0, 10) : '', j.contractor_name, j.title, j.category_label, j.location_name, j.invoice_no || '', BILL_STATE[j.bill_state]?.[0] || '', sarNum(j.cost_h), j.request_number || '']) }]);
+    rows: list.map((j) => [j.number, j.done_at ? dayOf(j.done_at) : '', j.contractor_name, j.title, j.category_label, j.location_name, j.invoice_no || '', BILL_STATE[j.bill_state]?.[0] || '', sarNum(j.cost_h), j.request_number || '']) }]);
 }

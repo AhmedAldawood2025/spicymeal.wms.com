@@ -7,6 +7,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n0 = (v) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const fmtDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
+// Riyadh calendar date (UTC+3, no daylight saving) of a stored UTC timestamp.
+const dayOf = (iso) => (iso ? new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 10) : '');
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const STATUS_LABEL = { DRAFT: 'Draft', SUBMITTED: 'Submitted', ACCEPTED: 'Accepted', ASSIGNED: 'Assigned', DISPATCHED: 'Dispatched', RECEIVED: 'Received', REJECTED: 'Rejected' };
 const badge = (s, diffs = 0) => (!s ? '<span class="badge">Not started</span>'
@@ -217,7 +219,7 @@ function renderLogin() {
       if (!location.hash || location.hash === '#/') location.hash = '#/home';
       // No saved choice yet: keep the language picked on the sign-in page.
       if (!state.me.lang) await api('PUT', '/api/me/lang', { lang: LANG }).catch(() => {});
-      else if (state.me.lang !== LANG) return setLang(state.me.lang, false);
+      else if (state.me.lang !== LANG && await setLang(state.me.lang, false)) return;
       router();
     } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; btn.disabled = false; }
   };
@@ -227,7 +229,7 @@ window.addEventListener('hashchange', router);
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 (async function boot() {
   try { state.me = await GET('/api/me'); } catch { return renderLogin(); }
-  if (state.me.lang && state.me.lang !== LANG) return setLang(state.me.lang, false);
+  if (state.me.lang && state.me.lang !== LANG && await setLang(state.me.lang, false)) return;
   router();
 })();
 

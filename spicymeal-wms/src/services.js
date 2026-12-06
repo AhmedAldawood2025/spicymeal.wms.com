@@ -8,7 +8,7 @@ const bad = (m) => new AppError(400, m);
 const notFound = (m = 'Not found') => new AppError(404, m);
 const conflict = (m) => new AppError(409, m);
 
-const TZ = 'Asia/Riyadh';
+const TZ = 'Asia/Riyadh'; // UTC+3 all year (no daylight saving); SQL turns stored UTC times into Riyadh dates with date(x, '+3 hours')
 const DEFAULT_WH = 1;
 const COMMITTED = ['ACCEPTED', 'ASSIGNED', 'DISPATCHED', 'RECEIVED'];
 const MAX_QTY = 1_000_000;
@@ -804,7 +804,7 @@ function driverRoute(db, user) {
     JOIN branches b ON b.id=o.branch_id JOIN warehouses w ON w.id=o.warehouse_id
     WHERE da.driver_id=? AND (
       (o.status IN ('ASSIGNED','DISPATCHED') AND o.delivered_at IS NULL)
-      OR substr(o.delivered_at,1,10) = ? OR (o.delivered_at IS NULL AND o.status='RECEIVED' AND o.order_date = ?))
+      OR date(o.delivered_at, '+3 hours') = ? OR (o.delivered_at IS NULL AND o.status='RECEIVED' AND o.order_date = ?))
     ORDER BY o.order_date, da.sequence, b.branch_name, o.warehouse_id`).all(did, t, t);
   const lineStmt = db.prepare(`SELECT i.item_code, i.item_name, i.item_name_ar, i.unit, oi.accepted_quantity AS quantity
     FROM order_items oi JOIN items i ON i.id=oi.item_id WHERE oi.order_id=? AND oi.accepted_quantity>0 ORDER BY i.sort_order`);
@@ -918,9 +918,9 @@ function driverStats(db, user, { from, to } = {}) {
       SUM(CASE WHEN status='DONE' THEN 1 ELSE 0 END) done,
       SUM(CASE WHEN status='OPEN' THEN 1 ELSE 0 END) open,
       SUM(CASE WHEN status='OPEN' AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) overdue,
-      SUM(CASE WHEN status='DONE' AND due_date IS NOT NULL AND substr(done_at,1,10) > due_date THEN 1 ELSE 0 END) done_late,
+      SUM(CASE WHEN status='DONE' AND due_date IS NOT NULL AND date(done_at, '+3 hours') > due_date THEN 1 ELSE 0 END) done_late,
       AVG(CASE WHEN status='DONE' THEN (julianday(done_at) - julianday(created_at)) * 24 END) avg_hours
-    FROM driver_tasks WHERE driver_id=? AND substr(created_at,1,10) BETWEEN ? AND ?`);
+    FROM driver_tasks WHERE driver_id=? AND date(created_at, '+3 hours') BETWEEN ? AND ?`);
   return {
     from: f, to: e,
     drivers: drivers.map((d) => {

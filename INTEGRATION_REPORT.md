@@ -119,7 +119,7 @@ On Windows you can instead double-click `spicymeal-wms/Start SpicyMeal (Windows)
 
 - **Sign-in:** username and password on the app's own login page. The `users.email` column holds the username, which is now a plain name such as `cfo` or `jish`. Passwords are hashed with scrypt.
 - **Sessions:** a random token is stored in the `sessions` table and sent as an `HttpOnly; SameSite=Strict` cookie (`wms_session`), valid 12 hours. `Secure` is added when `COOKIE_SECURE=1`.
-- **Accounts:** 27 now, and **all of them currently use the password `1234`**. There is no single sign-on, no login rate limit and no admin screen for users (users are added with `npm run add-user`).
+- **Accounts:** 27 now, and **all of them currently use the password `1234`**. There is no single sign-on and no admin screen for users (users are added with `npm run add-user`). Since Dec 2026, 10 wrong passwords lock that username for 15 minutes from that address.
 - **Permissions:** every API route lists the roles allowed. Branch users are limited to their own branch on the server; managers to their own source (warehouse or factory).
 
 | Role (in database) | Users now | Can do |
@@ -253,7 +253,7 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
   - `main`: only the original upload, `f6be6fa`
   - `development`: all later work, latest commit `03bd876 Add a double-click Windows launcher`
 - **History:** 5 commits; the first is a single upload of all files.
-- **Uncommitted changes:** none apart from this report file. The SQLite temporary files (`wms.db-shm`, `wms.db-wal`) exist locally but are ignored. Note: the WAL file can hold recent database changes that are not yet in the committed `wms.db`.
+- **Uncommitted changes:** none. The SQLite temporary files (`wms.db-shm`, `wms.db-wal`) exist locally but are ignored. Note: the WAL file can hold recent database changes that are not yet in the committed `wms.db`.
 
 ## 13. Status
 
@@ -261,8 +261,11 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - All modules described in section 1 are built: branch ordering, review and acceptance, drivers, receiving, inventory ledger, stock counts, reorder alerts, factory production and yield, accounts, CFO approvals, month-end lock, change log, maintenance, and the Arabic/English interface.
 - The server starts and the login works (checked 17 Nov 2026).
 
-**Broken:**
-- **1 of 17 automated tests fails today:** "drivers: route, pickup, delivery, tasks, tracking". A delivered stop is missing from the driver's route. The same test passed on 13 Oct 2026, and no code it uses has changed since. It may depend on the date or time of day: not sure. Not investigated or fixed, as requested.
+**Fixed after this report (Dec 2026 audit):**
+- The failing drivers test was a real time-zone bug: between midnight and 3 a.m. Riyadh time, delivered stops vanished from the driver's route. Fixed; all 18 tests now pass at any time of day.
+- A malformed web address could crash the server; now answered with an error.
+- Password guessing is limited (see section 6), and a browser security policy blocks injected scripts.
+- The language switch no longer reloads endlessly in browsers that block site storage.
 
 **Unfinished or not built:**
 - No admin screen for users, branches, drivers or items
@@ -270,7 +273,7 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - No losses/waste report
 - No decimal (kg) quantities or expected cutting yields for the factory
 - No automated backup
-- No login rate limiting; no built-in HTTPS (needs a reverse proxy)
+- No built-in HTTPS (needs a reverse proxy)
 - Maintenance extras listed in `docs/DESIGN.md` §17 (photos, AC/refrigeration category, spare parts, alerts) are not built
 - Driver default routes are placeholders
 - Factory item English names are marked "to review"
@@ -279,13 +282,13 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - Every account uses the password `1234`, and that password appears in the code and README.
 - The database file is committed to GitHub.
 
-`docs/DESIGN.md` is partly out of date: it says 83 items and 3 roles in places.
+
 
 ## 14. Size
 
 - **Files:** 28 tracked in Git (excluding `.git`): 17 code files, 5 images, 1 database, 5 documentation and config files.
 - **Code:** about **6,900 lines** of JavaScript, CSS and HTML: server 3,357, browser 3,304 (including 496 lines of Arabic translations), scripts 269.
-- **Tests:** 852 lines.
+- **Tests:** about 870 lines (18 tests).
 - **Documentation:** about 490 lines.
 - **Total:** about 8,300 lines.
 - **Database:** about 0.5 MB.

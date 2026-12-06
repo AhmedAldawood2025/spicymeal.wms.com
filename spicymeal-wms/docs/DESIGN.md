@@ -52,9 +52,9 @@ Full DDL lives in `src/db.js`. Summary:
 | `warehouses` | id, name | One row today ("Central Warehouse"); ready for more. |
 | `branches` | id, branch_code, branch_name, default_driver_id, default_sequence, active | Default driver/sequence = the usual route; used to pre-fill assignment. |
 | `drivers` | id, name, phone, active | |
-| `users` | id, name, email, password_hash, role, branch_id, active | role ∈ BRANCH, WAREHOUSE_MANAGER, ACCOUNTANT. branch_id required for BRANCH. |
+| `users` | id, name, email (holds the username), password_hash, role, branch_id, active, warehouse_id, driver_id | role ∈ BRANCH, WAREHOUSE_MANAGER, ACCOUNTANT, DRIVER, CFO, MAINT_SUPERVISOR, TECHNICIAN (see §10–16). branch_id required for BRANCH. |
 | `sessions` | token, user_id, expires_at | |
-| `items` | id, item_code (unique), item_name, item_name_ar, category, unit, sort_order, active | W0001–W0083 seeded from the order sheet. |
+| `items` | id, item_code (unique), item_name, item_name_ar, category, unit, sort_order, active, warehouse_id, orderable, reorder_level | Seeded from the official item list (§13). |
 | `suppliers` | id, supplier_name (unique), active | Minimal. Created on first use. |
 | `orders` | id, branch_id, order_date, status, submitted_at, created_by, accepted_by, accepted_at, dispatched_at, reject_reason | Unique (branch_id, order_date). |
 | `order_items` | id, order_id, item_id, requested_quantity, accepted_quantity | `requested_quantity` is never changed after submission. |
@@ -193,7 +193,7 @@ An accepted order where every accepted qty is 0 cannot be accepted — reject it
 
 ## 8. Sample data
 
-* **83 items** W0001–W0083 exactly as on the SpicyMeal order sheet, with
+* **83 items** W0001–W0083 exactly as on the first SpicyMeal order sheet (now 87 warehouse + 34 factory items, see §13), with
   English and Arabic names and the sheet's nine categories.
 * **17 branches:** Safwa, Awamiyah, Qudaih, Nasserah, Shubailiy, Murooj,
   Taroot, CityMall, Majediyah, Jaroodiyah, Awjam, Qurtuba, Zuhoor, Malath,
@@ -368,6 +368,6 @@ checks the work).
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * Admin screen to add users/branches/drivers/items (today: `npm run add-user` script and SQL).
 * Order cut-off time for branches.
-* Login rate limiting and HTTPS termination (put behind nginx/Caddy in production).
+* HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.
 * Automated nightly backup of `data/wms.db`.
 * Maintenance: photos on requests, an *Air conditioning & refrigeration* category (very common in restaurants), spare-parts stock, and email/WhatsApp alerts for urgent jobs and expiring documents.

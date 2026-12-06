@@ -15,7 +15,9 @@ const AR = {
   'in one place.': 'في مكان واحد.',
   'Sign in': 'تسجيل الدخول', 'Sign out': 'تسجيل الخروج', 'Username': 'اسم المستخدم', 'Password': 'كلمة المرور',
   'Use the account provided by the warehouse.': 'استخدم الحساب الذي زوّدك به المستودع.',
-  'Wrong username or password': 'اسم المستخدم أو كلمة المرور غير صحيحة', 'Please sign in': 'يرجى تسجيل الدخول',
+  'Wrong username or password': 'اسم المستخدم أو كلمة المرور غير صحيحة',
+  'This browser blocks saved settings, so the language cannot be switched here.': 'هذا المتصفح يمنع حفظ الإعدادات، لذلك لا يمكن تغيير اللغة هنا.',
+  'Too many wrong attempts. Try again in {n} minutes.': 'محاولات خاطئة كثيرة. حاول مرة أخرى بعد {n} دقيقة.', 'Please sign in': 'يرجى تسجيل الدخول',
   'You do not have access to this': 'ليس لديك صلاحية لهذا', 'Not found': 'غير موجود', 'Invalid data': 'بيانات غير صحيحة',
   'Unexpected server error': 'خطأ غير متوقع في الخادم', 'Invalid JSON': 'بيانات غير صالحة', 'Request too large': 'الطلب كبير جدًا',
   'Content-Type must be application/json': 'نوع المحتوى يجب أن يكون JSON',
@@ -470,10 +472,17 @@ function translateNode(root) {
   }
 }
 
+// Returns true when the page reloads into the new language. If the browser blocks site storage the
+// choice cannot survive a reload, so the page stays as it is (reloading would loop forever).
 async function setLang(lang, save = true) {
-  try { localStorage.setItem(LANG_KEY, lang); } catch { /* private mode */ }
+  try { localStorage.setItem(LANG_KEY, lang); } catch { /* storage blocked */ }
   if (save) { try { await fetch('/api/me/lang', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) }); } catch { /* not signed in */ } }
+  if (getLang() !== lang) {
+    if (save && typeof toast === 'function') toast('This browser blocks saved settings, so the language cannot be switched here.', true);
+    return false;
+  }
   location.reload();
+  return true;
 }
 const langSwitch = () => `<button type="button" class="lang-btn" data-lang-switch data-noi18n>${LANG === 'ar' ? 'English' : 'العربية'}</button>`;
 document.addEventListener('click', (e) => { if (e.target.closest('[data-lang-switch]')) setLang(LANG === 'ar' ? 'en' : 'ar'); });
