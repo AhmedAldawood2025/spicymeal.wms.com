@@ -867,3 +867,46 @@ test('HTTP hardening: bad addresses, folder escape, password guessing', async ()
     assert.equal(await try_('accounts', '1234'), 200, 'other usernames are not affected');
   } finally { server.close(); }
 });
+
+test('temporary passwords: issued once, must be changed before anything else', async () => {
+  const A = require('../src/accounts');
+  const { server, db } = createServer({ dbFile: ':memory:' });
+  const issued = A.issueTempPasswords(db);
+  assert.equal(issued.length, db.prepare('SELECT COUNT(*) n FROM users WHERE active=1').get().n, 'every default-password account gets one');
+  assert.equal(new Set(issued.map((x) => x.password)).size, issued.length, 'all different');
+  assert.equal(A.issueTempPasswords(db).length, 0, 'second start issues nothing');
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (p, body, cookie) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: cookie || '' }, body: JSON.stringify(body) });
+  try {
+    const temp = issued.find((x) => x.username === 'cfo').password;
+    assert.equal((await post('/api/login', { email: 'cfo', password: '1234' })).status, 401, 'old shared password no longer works');
+    const r = await post('/api/login', { email: 'cfo', password: temp });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).must_change_password, true);
+    const c = r.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(base + '/api/finance/requests', { headers: { cookie: c } })).status, 403, 'blocked until the password is changed');
+    assert.equal((await post('/api/me/password', { current_password: temp, new_password: 'short' }, c)).status, 400);
+    assert.equal((await post('/api/me/password', { current_password: temp, new_password: temp }, c)).status, 400, 'must differ');
+    assert.equal((await post('/api/me/password', { current_password: temp, new_password: 'Riyadh-2027' }, c)).status, 200);
+    assert.equal((await fetch(base + '/api/finance/requests', { headers: { cookie: c } })).status, 200, 'works after the change');
+    assert.equal((await post('/api/login', { email: 'cfo', password: 'Riyadh-2027' })).status, 200);
+  } finally { server.close(); }
+});
+
+test('daily backup: one complete copy per day, old ones pruned', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { backupNow, KEEP } = require('../src/backup');
+  const { db } = setup();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-bak-'));
+  try {
+    for (let i = 0; i < KEEP + 3; i++) fs.writeFileSync(path.join(dir, `wms-2020-01-${String(i + 1).padStart(2, '0')}.db`), '');
+    const f = backupNow(db, dir);
+    assert.ok(f && fs.statSync(f).size > 0);
+    assert.equal(backupNow(db, dir), null, 'only one per day');
+    const copy = new (require('node:sqlite').DatabaseSync)(f);
+    assert.equal(copy.prepare('SELECT COUNT(*) n FROM items').get().n, db.prepare('SELECT COUNT(*) n FROM items').get().n, 'copy is complete');
+    copy.close();
+    assert.equal(fs.readdirSync(dir).length, KEEP, `keeps the newest ${KEEP}`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

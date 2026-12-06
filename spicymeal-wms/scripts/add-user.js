@@ -1,28 +1,24 @@
 'use strict';
-// Add a user or reset a password.
-//   node scripts/add-user.js --name "Ali" --email ali --role WAREHOUSE_MANAGER --password "..."
-//   node scripts/add-user.js --name "Omar" --email omar --role WAREHOUSE_MANAGER --source factory --password "..."
-//   node scripts/add-user.js --name "Jish 2" --email jish2 --role BRANCH --branch Jish --password "..."
-//   node scripts/add-user.js --email jish --password "new-password"      (reset)
+// Add a user. The password is temporary: the person must choose their own at first sign-in.
+// Leave out --password to have one generated.
+//   npm run add-user -- --name "Ali" --email ali --role WAREHOUSE_MANAGER
+//   npm run add-user -- --name "Omar" --email omar --role WAREHOUSE_MANAGER --source factory
+//   npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish
+// Forgotten password: npm run reset-password -- jish
 const path = require('node:path');
 const { openDb } = require('../src/db');
 const { hashPassword } = require('../src/crypto');
+const { tempPassword } = require('../src/accounts');
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 const { db } = openDb(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db'));
 
-if (!args.email || !args.password || args.password.length < 4) {
-  console.error('Required: --email (username) and --password (min 4 characters)');
+if (!args.email) { console.error('Required: --email (the username)'); process.exit(1); }
+if (db.prepare('SELECT id FROM users WHERE email=?').get(args.email)) {
+  console.error('That username already exists. To give it a new password: npm run reset-password -- ' + args.email);
   process.exit(1);
 }
-const existing = db.prepare('SELECT id FROM users WHERE email=?').get(args.email);
-if (existing && !args.role) {
-  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(args.password), existing.id);
-  console.log('Password updated.');
-  process.exit(0);
-}
-if (existing) { console.error('A user with that email already exists.'); process.exit(1); }
 if (!['BRANCH', 'WAREHOUSE_MANAGER', 'ACCOUNTANT', 'CFO', 'MAINT_SUPERVISOR', 'TECHNICIAN'].includes(args.role) || !args.name) {
   console.error('Required for new users: --name and --role (BRANCH | WAREHOUSE_MANAGER | ACCOUNTANT | CFO | MAINT_SUPERVISOR | TECHNICIAN)');
   process.exit(1);
@@ -35,6 +31,8 @@ if (args.role === 'BRANCH') {
 }
 // Managers: --source warehouse (default) or --source factory
 const whId = args.role === 'WAREHOUSE_MANAGER' ? (String(args.source || 'warehouse').toLowerCase().startsWith('f') ? 2 : 1) : null;
-db.prepare('INSERT INTO users (name, email, password_hash, role, branch_id, warehouse_id) VALUES (?,?,?,?,?,?)')
-  .run(args.name, args.email, hashPassword(args.password), args.role, branchId, whId);
-console.log('User created.');
+const password = args.password || tempPassword();
+db.prepare('INSERT INTO users (name, email, password_hash, role, branch_id, warehouse_id, must_change_password) VALUES (?,?,?,?,?,?,1)')
+  .run(args.name, args.email, hashPassword(password), args.role, branchId, whId);
+console.log(`User created. Username: ${args.email}   Temporary password: ${password}`);
+console.log('They will be asked to choose their own password at first sign-in.');

@@ -563,7 +563,7 @@ function addTechnician(db, user, { name, email, password }) {
   return db.tx(() => {
     if (db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That username is already used');
     const { hashPassword } = require('./crypto');
-    const uid = Number(db.prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?,?,?,'TECHNICIAN')").run(n, em, hashPassword(String(password))).lastInsertRowid);
+    const uid = Number(db.prepare("INSERT INTO users (name, email, password_hash, role, must_change_password) VALUES (?,?,?,'TECHNICIAN',1)").run(n, em, hashPassword(String(password))).lastInsertRowid);
     audit(db, user, 'TECHNICIAN_ADDED', 'user', uid, `Technician ${n} added (login ${em})`);
     return { id: uid };
   });

@@ -16,6 +16,13 @@ const AR = {
   'Sign in': 'تسجيل الدخول', 'Sign out': 'تسجيل الخروج', 'Username': 'اسم المستخدم', 'Password': 'كلمة المرور',
   'Use the account provided by the warehouse.': 'استخدم الحساب الذي زوّدك به المستودع.',
   'Wrong username or password': 'اسم المستخدم أو كلمة المرور غير صحيحة',
+  'Choose your password': 'اختر كلمة المرور', 'Save and continue': 'حفظ ومتابعة', 'Temporary password': 'كلمة المرور المؤقتة',
+  'New password': 'كلمة المرور الجديدة', 'Type the new password again': 'أعد كتابة كلمة المرور الجديدة', 'Password saved': 'تم حفظ كلمة المرور',
+  'At least 8 characters. Don’t share it with anyone.': '8 أحرف على الأقل. لا تشاركها مع أحد.',
+  'You signed in with a temporary password. Choose your own to continue.': 'دخلت بكلمة مرور مؤقتة. اختر كلمة مرورك للمتابعة.',
+  'The two new passwords are not the same': 'كلمتا المرور الجديدتان غير متطابقتين',
+  'Please choose a new password first': 'يرجى اختيار كلمة مرور جديدة أولًا',
+  'Choose a password different from the current one': 'اختر كلمة مرور مختلفة عن الحالية', 'That password is too easy to guess': 'كلمة المرور هذه سهلة التخمين',
   'This browser blocks saved settings, so the language cannot be switched here.': 'هذا المتصفح يمنع حفظ الإعدادات، لذلك لا يمكن تغيير اللغة هنا.',
   'Too many wrong attempts. Try again in {n} minutes.': 'محاولات خاطئة كثيرة. حاول مرة أخرى بعد {n} دقيقة.', 'Please sign in': 'يرجى تسجيل الدخول',
   'You do not have access to this': 'ليس لديك صلاحية لهذا', 'Not found': 'غير موجود', 'Invalid data': 'بيانات غير صحيحة',
@@ -401,6 +408,7 @@ const AR = {
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  [/^Welcome, (.+)\.$/, (m) => `مرحبًا، ${m[1]}.`],
   [/^(.+) \((optional|required)\)$/, (m) => { const v = look(m[1]); return v == null ? null : `${v} (${m[2] === 'optional' ? 'اختياري' : 'مطلوب'})`; }],
   [/^(.+) \(SAR\)$/, (m) => { const v = look(m[1]); return v == null ? null : `${v} (ريال)`; }],
   [/^(.+) \((CFO|Accounts|supervisor)\)$/, (m) => { const v = look(m[1]); return v == null ? null : `${v} (${look(m[2]) || m[2]})`; }],

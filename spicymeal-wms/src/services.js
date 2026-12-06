@@ -419,7 +419,7 @@ function addDriver(db, user, { name, phone, email, password }) {
     const did = Number(db.prepare('INSERT INTO drivers (name, phone) VALUES (?,?)').run(n.slice(0, 80), phone ? String(phone).slice(0, 30) : null).lastInsertRowid);
     if (em) {
       const { hashPassword } = require('./crypto');
-      db.prepare("INSERT INTO users (name, email, password_hash, role, driver_id) VALUES (?,?,?,'DRIVER',?)").run(n.slice(0, 80), em, hashPassword(String(password)), did);
+      db.prepare("INSERT INTO users (name, email, password_hash, role, driver_id, must_change_password) VALUES (?,?,?,'DRIVER',?,1)").run(n.slice(0, 80), em, hashPassword(String(password)), did);
     }
     audit(db, user, 'DRIVER_ADDED', 'driver', did, `Added driver ${n}${em ? ` (login ${em})` : ''}`);
     return { id: did, name: n, login: em || null };

@@ -1,2 +1,2 @@
-spicymeal-wms/data/*.db-shm
-spicymeal-wms/data/*.db-wal
+# Business data, backups and password lists stay on the computer running the system, never in Git.
+spicymeal-wms/data/

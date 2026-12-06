@@ -568,6 +568,7 @@ const LATE_COLUMNS = {
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT'],
   supplier_receipt_items: ['unit_cost_h INTEGER'],
   payment_requests: ['paid_from TEXT'],
+  users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
 };
 function ensureLateColumns(db) {
   let changed = false;

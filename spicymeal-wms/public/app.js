@@ -138,6 +138,7 @@ function parseHash() {
 
 async function router() {
   if (!state.me) return;
+  if (state.me.must_change_password) return renderFirstPassword();
   const { path, query } = parseHash();
   const table = ROUTES[state.me.role];
   let page = null, params = {};
@@ -222,6 +223,40 @@ function renderLogin() {
       else if (state.me.lang !== LANG && await setLang(state.me.lang, false)) return;
       router();
     } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; btn.disabled = false; }
+  };
+}
+
+// First sign-in with a temporary password: the person must choose their own before anything else.
+function renderFirstPassword() {
+  $('#app').innerHTML = `<div class="login">
+    <div class="login-art">
+      <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
+      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>Choose your password</h1><p>Welcome, ${esc(state.me.name)}. You signed in with a temporary password. Choose your own to continue.</p></div>
+    </div>
+    <div class="login-form">${langSwitch()}<form id="fp" autocomplete="on">
+      <div><h2 style="margin:0 0 4px">Choose your password</h2><div class="muted">At least 8 characters. Don’t share it with anyone.</div></div>
+      <input type="text" name="username" value="${esc(state.me.email)}" autocomplete="username" hidden>
+      <label class="f">Temporary password<input class="input" name="current_password" type="password" autocomplete="current-password" required></label>
+      <label class="f">New password<input class="input" name="new_password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label class="f">Type the new password again<input class="input" name="confirm" type="password" minlength="8" autocomplete="new-password" required></label>
+      <div id="ferr" class="note bad" hidden></div>
+      <button class="btn primary lg">Save and continue</button>
+      <button type="button" class="btn" id="fout">Sign out</button>
+    </form></div></div>`;
+  $('#fout').onclick = async () => { await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; renderLogin(); };
+  $('#fp').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const err = (m) => { $('#ferr').hidden = false; $('#ferr').textContent = m; };
+    if (f.new_password !== f.confirm) return err('The two new passwords are not the same');
+    const btn = $('button.primary', e.target); btn.disabled = true;
+    try {
+      await api('POST', '/api/me/password', { current_password: f.current_password, new_password: f.new_password });
+      state.me = await GET('/api/me');
+      toast('Password saved');
+      if (!location.hash || location.hash === '#/') location.hash = '#/home';
+      router();
+    } catch (x) { err(x.message); btn.disabled = false; }
   };
 }
 

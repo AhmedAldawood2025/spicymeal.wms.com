@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { openDb } = require('./db');
 const { verifyPassword, hashPassword, newToken } = require('./crypto');
+const A = require('./accounts');
+const { backupNow } = require('./backup');
 const S = require('./services');
 const F = require('./finance');
 const M = require('./maintenance');
@@ -17,14 +19,16 @@ const routes = [];
 function route(method, pattern, roles, handler) {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  routes.push({ method, re, keys, roles, handler });
+  routes.push({ method, pattern, re, keys, roles, handler });
 }
+
+// Until a temporary password is replaced, only these routes answer.
+const FIRST_LOGIN_ROUTES = new Set(['GET /api/me', 'POST /api/me/password', 'PUT /api/me/lang', 'POST /api/logout']);
 
 // Public
 // Failed sign-ins per username + address; 10 failures lock that pair out for 15 minutes.
 const LOGIN_MAX = 10, LOGIN_WINDOW_MS = 15 * 60e3;
-const failedLogins = new Map();
-route('POST', '/api/login', null, ({ db, body, req, res }) => {
+route('POST', '/api/login', null, ({ db, body, req, res, failedLogins }) => {
   const email = String(body.email || '').trim();
   const key = `${req.socket.remoteAddress}|${email.toLowerCase()}`;
   const t = Date.now();
@@ -56,12 +60,16 @@ route('PUT', '/api/me/lang', [], ({ db, user, body }) => {
   db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(`lang.user.${user.id}`, lang);
   return { lang };
 });
-route('POST', '/api/me/password', [], ({ db, user, body }) => {
+route('POST', '/api/me/password', [], ({ db, user, body, token }) => {
   const u = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id);
   if (!verifyPassword(body.current_password || '', u.password_hash)) throw new S.AppError(400, 'Current password is wrong');
   const pw = String(body.new_password || '');
-  if (pw.length < 4) throw new S.AppError(400, 'New password must be at least 4 characters');
-  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(pw), user.id);
+  if (pw.length < A.MIN_PASSWORD) throw new S.AppError(400, `New password must be at least ${A.MIN_PASSWORD} characters`);
+  if (pw === String(body.current_password)) throw new S.AppError(400, 'Choose a password different from the current one');
+  if (A.WEAK_DEFAULTS.includes(pw)) throw new S.AppError(400, 'That password is too easy to guess');
+  db.prepare('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?').run(hashPassword(pw), user.id);
+  // sign out this user's other devices
+  db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, token);
   return { ok: true };
 });
 
@@ -207,6 +215,7 @@ function publicUser(db, u) {
   const w = u.role === MGR ? db.prepare('SELECT id, name, code FROM warehouses WHERE id=?').get(u.warehouse_id || 1) : null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branch_id: u.branch_id, branch_name: b?.branch_name ?? null,
     warehouse_id: w?.id ?? null, warehouse_name: w?.name ?? null, warehouse_code: w?.code ?? null, driver_id: u.driver_id ?? null,
+    must_change_password: !!u.must_change_password,
     lang: db.prepare('SELECT value FROM app_meta WHERE key=?').get(`lang.user.${u.id}`)?.value || null };
 }
 
@@ -240,6 +249,7 @@ function serveStatic(req, res, pathname) {
 
 function createServer({ dbFile }) {
   const { db, seeded, migrated } = openDb(dbFile);
+  const failedLogins = new Map(); // per server: see /api/login
   const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); } };
   tick();
   const timer = setInterval(tick, 3600e3);
@@ -275,12 +285,13 @@ function createServer({ dbFile }) {
         const s = token && db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
           WHERE s.token=? AND s.expires_at > ? AND u.active=1`).get(token, new Date().toISOString());
         if (!s) throw new S.AppError(401, 'Please sign in');
+        if (s.must_change_password && !FIRST_LOGIN_ROUTES.has(`${r.method} ${r.pattern}`)) throw new S.AppError(403, 'Please choose a new password first');
         if (r.roles.length && !r.roles.includes(s.role)) throw new S.AppError(403, 'You do not have access to this');
         user = s;
       }
       const body = req.method === 'GET' ? {} : await readBody(req);
       const query = Object.fromEntries(url.searchParams);
-      const out = r.handler({ db, user, body, query, params, token, req, res });
+      const out = r.handler({ db, user, body, query, params, token, req, res, failedLogins });
       send(200, out ?? { ok: true });
     } catch (e) {
       if (e instanceof S.AppError) return send(e.status, { error: e.message });
@@ -297,10 +308,19 @@ module.exports = { createServer };
 if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
   const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db');
-  const { server, seeded, migrated } = createServer({ dbFile });
+  const { server, db, seeded, migrated } = createServer({ dbFile });
+  // Accounts still on a shared default password get their own temporary password.
+  const issued = A.issueTempPasswords(db);
+  const sheet = issued.length ? A.writePasswordSheet(path.dirname(dbFile), issued) : null;
+  // Daily backup: at start, then checked every hour (one copy per day).
+  const backupDir = process.env.BACKUP_DIR || path.join(path.dirname(dbFile), 'backups');
+  const backup = () => { try { const f = backupNow(db, backupDir); if (f) console.log(`Backup saved: ${f}`); } catch (e) { console.error('Backup failed:', e.message); } };
+  backup();
+  setInterval(backup, 3600e3).unref();
   server.listen(port, () => {
     console.log(`SpicyMeal WMS running on http://localhost:${port}`);
     if (seeded) console.log('Database created and master data loaded (warehouse: 87 items, factory: 34 items, 17 branches). See README for logins.');
-    if (migrated) console.log('Database upgraded: factory added. Existing data kept.');
+    if (migrated) console.log('Database upgraded. Existing data kept.');
+    if (sheet) console.log(`\n${issued.length} account(s) were given new temporary passwords. Open this file to see them:\n  ${sheet}\nEach person must choose their own password at their first sign-in.\n`);
   });
 }

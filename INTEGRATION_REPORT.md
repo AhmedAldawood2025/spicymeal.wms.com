@@ -73,7 +73,8 @@ On Windows you can instead double-click `spicymeal-wms/Start SpicyMeal (Windows)
 ## 5. Database
 
 - **Type:** SQLite, one file.
-- **Where:** `spicymeal-wms/data/wms.db`, next to the code. It is **committed to the Git repository**. It is not hosted on any database server. The path can be changed with the `DB_FILE` variable.
+- **Where:** `spicymeal-wms/data/wms.db`, on the computer running the system. Since Dec 2026 it is **no longer in Git** (the whole `data/` folder is ignored); older commits still contain the September demo copy. It is not hosted on any database server. The path can be changed with the `DB_FILE` variable.
+- **Backups:** automatic, one complete copy per day in `data/backups/` (or `BACKUP_DIR`), newest 30 kept.
 - **Schema version:** `PRAGMA user_version = 5`. Older databases are upgraded automatically on start.
 - **Current contents:** demo/test data (orders dated 7–17 Sep 2026). Whether any of it is real business data: not sure.
 - **Money** is stored as whole halalas (columns ending `_h`; 1 SAR = 100).
@@ -119,7 +120,7 @@ On Windows you can instead double-click `spicymeal-wms/Start SpicyMeal (Windows)
 
 - **Sign-in:** username and password on the app's own login page. The `users.email` column holds the username, which is now a plain name such as `cfo` or `jish`. Passwords are hashed with scrypt.
 - **Sessions:** a random token is stored in the `sessions` table and sent as an `HttpOnly; SameSite=Strict` cookie (`wms_session`), valid 12 hours. `Secure` is added when `COOKIE_SECURE=1`.
-- **Accounts:** 27 now, and **all of them currently use the password `1234`**. There is no single sign-on and no admin screen for users (users are added with `npm run add-user`). Since Dec 2026, 10 wrong passwords lock that username for 15 minutes from that address.
+- **Accounts:** 27. Each gets its own random temporary password (written to `data/new-passwords.txt`, never to Git) and must choose a password of at least 8 characters at first sign-in. `npm run reset-password` issues new temporary passwords. There is no single sign-on and no admin screen for users. 10 wrong passwords lock that username for 15 minutes from that address.
 - **Permissions:** every API route lists the roles allowed. Branch users are limited to their own branch on the server; managers to their own source (warehouse or factory).
 
 | Role (in database) | Users now | Can do |
@@ -220,6 +221,7 @@ All optional:
 - `PORT`: web port, default 3000
 - `DB_FILE`: database path, default `spicymeal-wms/data/wms.db`
 - `COOKIE_SECURE`: set to `1` behind HTTPS so the login cookie is marked Secure
+- `BACKUP_DIR`: where daily backups go, default `spicymeal-wms/data/backups`
 
 There are no secret keys or API tokens.
 
@@ -272,15 +274,12 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - No order cut-off time
 - No losses/waste report
 - No decimal (kg) quantities or expected cutting yields for the factory
-- No automated backup
 - No built-in HTTPS (needs a reverse proxy)
 - Maintenance extras listed in `docs/DESIGN.md` §17 (photos, AC/refrigeration category, spare parts, alerts) are not built
 - Driver default routes are placeholders
 - Factory item English names are marked "to review"
 
-**Security risks:**
-- Every account uses the password `1234`, and that password appears in the code and README.
-- The database file is committed to GitHub.
+**Security (fixed Dec 2026):** shared passwords replaced by personal ones; the database is no longer committed to GitHub; daily backups added. Remaining: older Git commits still contain the September demo database.
 
 
 
@@ -288,7 +287,7 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 
 - **Files:** 28 tracked in Git (excluding `.git`): 17 code files, 5 images, 1 database, 5 documentation and config files.
 - **Code:** about **6,900 lines** of JavaScript, CSS and HTML: server 3,357, browser 3,304 (including 496 lines of Arabic translations), scripts 269.
-- **Tests:** about 870 lines (18 tests).
+- **Tests:** about 920 lines (20 tests).
 - **Documentation:** about 490 lines.
 - **Total:** about 8,300 lines.
 - **Database:** about 0.5 MB.

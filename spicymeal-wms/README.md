@@ -31,9 +31,14 @@ user accounts. The item list lives in `src/seed-data.js`; when it changes, every
 database is updated on the next start (matched by code; removed codes are
 switched off, never deleted).
 
+**Your data is not in Git.** The whole `data/` folder (database, backups and
+password lists) stays on the computer that runs the system. A fresh download
+from GitHub starts with an empty database. To move the system to another
+computer, copy the `data` folder across.
+
 **Upgrading from an earlier version:** copy your old `data` folder into the new
-project and run `npm start`. The database is upgraded automatically (factory,
-driver logins and tasks are added) and all existing orders and stock are kept.
+project and run `npm start`. The database is upgraded automatically and all
+existing orders and stock are kept.
 
 To see a working example, load the demo data **into a new database** before
 the first start:
@@ -44,12 +49,31 @@ npm start
 ```
 
 Settings (environment variables): `PORT` (default 3000), `DB_FILE` (default
-`data/wms.db`), and `COOKIE_SECURE=1` when the app is served over HTTPS.
+`data/wms.db`), `BACKUP_DIR` (default `data/backups`), and `COOKIE_SECURE=1`
+when the app is served over HTTPS.
+
+## Backups
+
+The system saves a complete copy of the database by itself: once when it
+starts and then once a day, as `data/backups/wms-YYYY-MM-DD.db`. The newest 30
+copies are kept.
+
+* **Keep a copy off this computer.** Set `BACKUP_DIR` to a OneDrive, Google
+  Drive or USB folder, or copy the `backups` folder there now and then. A backup
+  on the same computer does not help if the computer is lost.
+* **Back up now:** `npm run backup`.
+* **Restore:** stop the system, replace `data/wms.db` with the backup file
+  (renamed to `wms.db`), and start it again.
 
 ## Logins
 
-Every account starts with the password **`1234`**. Change each one
-after the first sign-in (sidebar → Password).
+There are no shared passwords. The first time the system starts, every account
+gets its **own temporary password**, written to **`data/new-passwords.txt`**
+(the window also shows where). Give each person their line. When they sign in
+they must choose their own password (at least 8 characters) before they can do
+anything else. Delete the file once everyone has signed in.
+
+After 10 wrong passwords, that username is blocked for 15 minutes.
 
 | Role | Username |
 |---|---|
@@ -62,14 +86,16 @@ after the first sign-in (sidebar → Password).
 | Drivers | `driver1`, `driver2`, `driver3` (new drivers get a login from Drivers → Add driver) |
 | Branch (one per branch) | `<branch>`, e.g. `jish`, `awjam`, `dhahiyah`, `citymall` |
 
-To add users or reset passwords:
+Forgotten passwords and new users:
 
 ```bash
-npm run add-user -- --name "Ali" --email ali --role WAREHOUSE_MANAGER --password "****"
-npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish --password "****"
-npm run add-user -- --name "Sara" --email sara --role CFO --password "****"
-npm run add-user -- --email jish --password "new-password"
+npm run reset-password -- jish                     # new temporary password for one person
+npm run reset-password -- --all                    # everyone
+npm run add-user -- --name "Ali" --email ali --role WAREHOUSE_MANAGER
+npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish
 ```
+
+Both show the temporary password and add it to `data/new-passwords.txt`.
 
 ## Arabic / English
 
@@ -99,9 +125,11 @@ src/services.js   business rules (orders, ledger, picking, receiving, counts, re
 src/finance.js    accounts & CFO: costs, valued reports, invoices, payment requests, month-end, change log
 src/maintenance.js  maintenance: requests, mandatory schedules, licenses & documents, technicians, contractor bills
 src/db.js         schema and master-data seed
+src/accounts.js   temporary passwords and the first-sign-in rule
+src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet
 public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, xlsx.js = Excel export)
-scripts/          demo data and user admin
+scripts/          demo data, users, password reset, backup now
 test/             automated scenario and permission tests
 docs/DESIGN.md    design document
 ```
@@ -110,4 +138,4 @@ docs/DESIGN.md    design document
 
 * Put the app behind a reverse proxy (nginx or Caddy) with HTTPS, and set `COOKIE_SECURE=1`.
 * Keep it running with systemd or pm2 (`node --disable-warning=ExperimentalWarning src/server.js`).
-* Back up `data/wms.db` every day. It is a single file; use `sqlite3 data/wms.db ".backup backup.db"`.
+* Daily backups are automatic (see Backups); point `BACKUP_DIR` at storage outside the server.
