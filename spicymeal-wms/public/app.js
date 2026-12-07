@@ -106,29 +106,29 @@ const isFactoryMgr = () => state.me?.role === 'WAREHOUSE_MANAGER' && state.me.wa
 const roleLabel = (me) => (me.role === 'WAREHOUSE_MANAGER' ? `${srcLabel(me.warehouse_code, me.warehouse_name)} Manager` : ROLE_LABEL[me.role]);
 
 const NAV = {
-  BRANCH: [['#/home', 'Home', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/maintenance', 'Maintenance', 'tool']],
-  WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
-  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
-  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  BRANCH: [['#/home', 'Home', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/stock', 'Stock & Waste', 'box'], ['#/maintenance', 'Maintenance', 'tool']],
+  WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/expiry', 'Expiry Dates', 'clock'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
+  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
   DRIVER: [['#/home', 'Today', 'truck'], ['#/tasks', 'My Tasks', 'check'], ['#/maintenance', 'Maintenance', 'tool']],
   MAINT_SUPERVISOR: [['#/home', 'Home', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
   TECHNICIAN: [['#/home', 'My Jobs', 'tool']],
-  ADMIN: [['#/home', 'Home', 'home'], ['#/po', 'Purchase Orders', 'file'], ['#/losses', 'Losses', 'cut'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
+  ADMIN: [['#/home', 'Home', 'home'], ['#/po', 'Purchase Orders', 'file'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
 };
 
 const ROUTES = {
-  BRANCH: { home: BranchHome, order: BranchOrder, 'order/new': OrderEditor, 'order/:id': OrderEditor, orders: BranchOrders, 'orders/:id': OrderDetail, receiving: BranchReceivingList, 'receive/:id': BranchReceive, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
-  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, po: PurchaseOrders, 'po/new': POEditor, 'po/:id/edit': POEditor, 'po/:id/receive': POReceive, 'po/:id': PODetail, adjust: StockAdjustments, losses: LossesReport, production: Production, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
+  BRANCH: { home: BranchHome, order: BranchOrder, 'order/new': OrderEditor, 'order/:id': OrderEditor, orders: BranchOrders, 'orders/:id': OrderDetail, receiving: BranchReceivingList, 'receive/:id': BranchReceive, stock: BranchStock, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
+  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, po: PurchaseOrders, 'po/new': POEditor, 'po/:id/edit': POEditor, 'po/:id/receive': POReceive, 'po/:id': PODetail, adjust: StockAdjustments, losses: LossesReport, expiry: ExpiryList, 'branch-stock': BranchStockReport, production: Production, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   ACCOUNTANT: null, CFO: null,
   DRIVER: { home: DriverToday, tasks: DriverTasks, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   MAINT_SUPERVISOR: { home: SupHome, jobs: Jobs, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, schedules: Schedules, documents: Documents, assets: Assets, technicians: Technicians, 'maint-costs': MaintCosts, account: Account },
   TECHNICIAN: { home: TechHome, 'maintenance/:id': MaintJob, account: Account },
-  ADMIN: { home: AdminHome, po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
+  ADMIN: { home: AdminHome, po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
 };
 
 const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetail, summary: BranchSummary, statement: Statement, 'stock-value': StockValue, costs: ItemCosts,
   invoices: Invoices, 'invoices/:id': InvoiceDetail, requests: Requests, 'requests/new': NewRequest, 'requests/:id': RequestDetail, yield: Yield, periods: Periods, audit: AuditLog, settings: Settings,
-  po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
+  po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = FIN_ROUTES;
 const isFin = () => ['ACCOUNTANT', 'CFO'].includes(state.me?.role);
@@ -294,6 +294,9 @@ async function OrderDetail(main, { id }) {
 
   if (o.discrepancies) {
     $('.stack', main).insertAdjacentHTML('afterbegin', `<div class="note bad"><b>${o.discrepancies} receiving difference${o.discrepancies > 1 ? 's' : ''}</b> — ${role === 'BRANCH' ? 'reported to the warehouse.' : 'the branch received a different quantity than was sent. Accepted quantities and stock are unchanged.'}${o.receiving_notes ? ` Branch note: “${esc(o.receiving_notes)}”` : ''}</div>`);
+  }
+  if (o.status === 'RECEIVED') {
+    GET(`/api/photos?kind=RECEIVING&ref_id=${o.id}`).then((ph) => { if (ph.length && $('.stack', main)) $('.stack', main).insertAdjacentHTML('beforeend', `<div class="card card-b"><div class="k">Photos from the branch</div>${photoStrip(ph.map((p) => p.id))}</div>`); }).catch(() => {});
   }
   const showAcc = o.status !== 'DRAFT' && o.status !== 'SUBMITTED' && o.status !== 'REJECTED';
   const showRec = o.status === 'RECEIVED';
@@ -656,6 +659,7 @@ async function BranchReceive(main, { id }) {
   const o = await GET(`/api/orders/${id}`);
   if (o.status !== 'DISPATCHED') { location.replace(`#/orders/${id}`); return; }
   const lines = o.lines.filter((l) => l.accepted_quantity > 0);
+  const rpick = photoPicker('Add photo');
   main.innerHTML = head(`Receive ${esc(srcLabel(o.source_code, o.source_name).toLowerCase())} delivery — ${fmtDate(o.order_date)}`, `${o.driver_name ? 'Driver: ' + esc(o.driver_name) + ' · ' : ''}Enter what you physically received`) + `
     <div class="note" style="margin-bottom:14px">Received quantities are pre-filled with what the warehouse sent. Change only what's different.</div>
     <div class="card"><div class="tbl-wrap"><table class="t"><thead><tr><th>Item</th><th class="num">Sent</th><th class="num">Received</th><th class="num">Diff</th></tr></thead>
@@ -663,7 +667,8 @@ async function BranchReceive(main, { id }) {
       <td class="num"><b>${l.accepted_quantity}</b></td>
       <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" value="${l.accepted_quantity}" aria-label="Received ${esc(l.item_name)}"></td>
       <td class="num diff">—</td></tr>`).join('')}</tbody></table></div>
-      <div class="card-b"><label class="f">Note (optional)<textarea class="input" id="notes" rows="2" placeholder="e.g. 1 oil carton damaged"></textarea></label></div></div>
+      <div class="card-b"><label class="f">Note (optional)<textarea class="input" id="notes" rows="2" placeholder="e.g. 1 oil carton damaged"></textarea></label></div>
+      <div class="card-b">${rpick.html}<div class="muted" style="margin-top:6px">Something damaged or missing? Add a photo so the warehouse can see it.</div></div></div>
     <div class="actionbar"><div class="grow" id="sum"></div><button class="btn primary lg" id="confirm">Confirm receiving</button></div>`;
   const read = () => {
     let bad = 0; const diffs = []; const out = [];
@@ -686,6 +691,7 @@ async function BranchReceive(main, { id }) {
     $('#confirm', main).disabled = !!bad;
     return { out, diffs };
   };
+  rpick.wire(main);
   main.addEventListener('input', (e) => { if (e.target.matches('.qty')) { state.dirty = true; read(); } });
   $('#confirm', main).onclick = async (e) => {
     const { out, diffs } = read();
@@ -694,6 +700,7 @@ async function BranchReceive(main, { id }) {
     if (!ok) return;
     await busy(e.target, async () => {
       await api('POST', `/api/branch/orders/${o.id}/receive`, { lines: out, notes: $('#notes', main).value });
+      await uploadPhotos('RECEIVING', o.id, rpick.get());
       state.dirty = false;
       toast(diffs.length ? `Receiving confirmed — ${diffs.length} difference${diffs.length > 1 ? 's' : ''} reported to the warehouse` : 'Receiving confirmed');
       location.hash = `#/orders/${o.id}`;
@@ -721,6 +728,7 @@ async function ManagerHome(main) {
       ${tile(c.receiving_differences, 'Received with differences (14 days)', '#/orders?status=RECEIVED&diff=1', true)}
       ${tile(c.branches_not_submitted, 'Branches not ordered today', `#/orders?date=${h.today}`)}
       ${tile(c.to_reorder, 'Items to reorder', '#/inventory?filter=reorder', true)}
+      ${tile(c.expiring, 'Expired or expiring this week', '#/expiry', true)}
     </div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Stock alerts</h2><a class="btn sm" href="#/inventory">Set reorder levels</a></div>
@@ -861,7 +869,7 @@ async function SupplierReceiving(main) {
       <label class="f">Supplier invoice no.<input class="input" id="rinv" placeholder="If you have it"></label>
     </div>
     ${itemPicker(list)}
-    <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:50%">Item</th><th class="num">Quantity received</th><th class="num">Unit price SAR <span class="muted">(optional)</span></th><th></th></tr></thead><tbody id="rl"></tbody></table></div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:50%">Item</th><th class="num">Quantity received</th><th class="num">Unit price SAR <span class="muted">(optional)</span></th><th>Expiry date <span class="muted">(optional)</span></th><th></th></tr></thead><tbody id="rl"></tbody></table></div>
     <div class="card-b row"><button class="btn" id="addl">+ Add line</button><span class="grow"></span>
       <label class="f grow">Note (optional)<input class="input" id="rnote" placeholder="Delivery note number, remarks"></label></div></div>
     <div class="actionbar"><div class="grow" id="rsum"></div><button class="btn primary lg" id="rsave">Confirm receipt</button></div>
@@ -874,7 +882,7 @@ async function SupplierReceiving(main) {
   const addLine = () => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><input class="input it" list="items-dl" placeholder="Type code or name…" style="width:100%"><div class="muted it-ok"></div></td>
-      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td class="num"><input class="money price" inputmode="decimal" placeholder="0.00"></td><td><button class="btn sm ghost rm">Remove</button></td>`;
+      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td class="num"><input class="money price" inputmode="decimal" placeholder="0.00"></td><td><input class="input exp" type="date" min="${state.me.today}" style="width:150px"></td><td><button class="btn sm ghost rm">Remove</button></td>`;
     $('#rl', main).appendChild(tr);
     $('.it', tr).focus();
   };
@@ -891,7 +899,7 @@ async function SupplierReceiving(main) {
       $('.it-ok', tr).innerHTML = it ? `<span class="ar">${esc(it.item_name_ar || '')}</span>` : ($('.it', tr).value.trim() ? '<span class="neg">Unknown item — pick from the list</span>' : '');
       const ok = empty || (it && Number.isInteger(q) && q > 0 && priceOk);
       $('.qty', tr).classList.toggle('err', !empty && !(Number.isInteger(q) && q > 0) && qv !== '');
-      if (!ok) bad++; else if (!empty) lines.push({ item: it, item_id: it.id, quantity: q, unit_price: pv || null });
+      if (!ok) bad++; else if (!empty) lines.push({ item: it, item_id: it.id, quantity: q, unit_price: pv || null, expiry_date: $('.exp', tr).value || null });
     }
     const supOk = $('#sup', main).value.trim();
     $('#rsum', main).innerHTML = bad ? '<span class="note bad">Complete or remove incomplete lines</span>' : `<b>${lines.length}</b> line${lines.length === 1 ? '' : 's'} · <b>${lines.reduce((s, l) => s + l.quantity, 0)}</b> units`;
@@ -910,7 +918,7 @@ async function SupplierReceiving(main) {
       body: `<table class="t"><tbody>${lines.map((l) => `<tr><td class="code">${esc(l.item.item_code)}</td><td>${esc(l.item.item_name)}</td><td class="num pos">+${l.quantity}</td><td class="num muted">${l.unit_price ? '× ' + esc(l.unit_price) : ''}</td></tr>`).join('')}</tbody></table>` });
     if (!ok) return;
     await busy(e.target, async () => {
-      await api('POST', '/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price }) => ({ item_id, quantity, unit_price })) });
+      await api('POST', '/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price, expiry_date }) => ({ item_id, quantity, unit_price, expiry_date })) });
       state.dirty = false; toast('Receipt recorded — stock increased'); router();
     });
   };
@@ -925,7 +933,8 @@ async function Production(main) {
     ${itemPicker(list)}
     <div class="card"><div class="card-b filters">
       <label class="f">Production date<input class="input" type="date" id="pdate" value="${state.me.today}"></label>
-      <label class="f grow">Note (optional)<input class="input" id="pnote" placeholder="e.g. Morning cut — batch 1"></label></div></div>
+      <label class="f grow">Note (optional)<input class="input" id="pnote" placeholder="e.g. Morning cut — batch 1"></label>
+      <label class="f">Expiry date of what is produced (optional)<input class="input" type="date" id="pexpiry" min="${state.me.today}"></label></div></div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Used <span class="muted">(stock goes down)</span></h2></div>
         <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:65%">Item</th><th class="num">Qty</th><th></th></tr></thead><tbody id="in"></tbody></table></div>
@@ -989,7 +998,7 @@ async function Production(main) {
     if (!ok) return;
     await busy(e.target, async () => {
       await api('POST', '/api/production', { date: $('#pdate', main).value, notes: $('#pnote', main).value,
-        inputs: i.lines.map(({ item_id, quantity }) => ({ item_id, quantity })), outputs: o.lines.map(({ item_id, quantity }) => ({ item_id, quantity })) });
+        inputs: i.lines.map(({ item_id, quantity }) => ({ item_id, quantity })), outputs: o.lines.map(({ item_id, quantity }) => ({ item_id, quantity, expiry_date: $('#pexpiry', main).value || null })) });
       state.dirty = false; toast('Production recorded — stock updated'); router();
     });
   };
@@ -1068,7 +1077,8 @@ async function ItemLedger(main, { id }) {
 }
 
 async function StockCount(main) {
-  const [rows, history] = await Promise.all([GET('/api/inventory'), GET('/api/stock-counts')]);
+  const [rows, history, sugg] = await Promise.all([GET('/api/inventory'), GET('/api/stock-counts'), GET('/api/stock-counts/suggest?n=10')]);
+  const todays = new Set(sugg.map((x) => x.item_id)); let onlyTodays = false;
   main.innerHTML = head('Stock Count', 'Enter physical counts — adjustments are posted only when you confirm') + `<div class="stack">
     <div class="card"><div class="card-b filters">
       <label class="f">Count date<input class="input" type="date" id="cdate" value="${state.me.today}"></label>
@@ -1077,7 +1087,8 @@ async function StockCount(main) {
     </div>
     <div class="card-h no-print" style="border-top:1px solid var(--line)"><input class="input grow" id="s" placeholder="Search code or name…">
       <select class="input" id="cat"><option value="">All categories</option>${categoriesOf(rows).map((c) => `<option>${esc(c)}</option>`).join('')}</select>
-      <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" id="only"> Only counted</label></div>
+      <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" id="only"> Only counted</label>
+      <button class="btn" id="todays" type="button">Today’s list (${sugg.length})</button></div>
     <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th class="num">System</th><th class="num">Physical</th><th class="num">Variance</th></tr></thead>
     <tbody>${rows.map((r) => `<tr data-id="${r.id}" data-sys="${r.stock}" data-cat="${esc(r.category)}" data-s="${esc((r.item_code + ' ' + r.item_name + ' ' + (r.item_name_ar || '')).toLowerCase())}">
       <td class="code">${esc(r.item_code)}</td><td>${itemCell(r)}</td><td class="num">${n0(r.stock)}</td>
@@ -1109,8 +1120,10 @@ async function StockCount(main) {
   };
   const filter = () => {
     const s = $('#s', main).value.trim().toLowerCase(); const c = $('#cat', main).value; const only = $('#only', main).checked;
-    $$('tbody tr[data-id]', main).forEach((tr) => { tr.hidden = (s && !tr.dataset.s.includes(s)) || (c && tr.dataset.cat !== c) || (only && $('.qty', tr).value.trim() === ''); });
+    $$('tbody tr[data-id]', main).forEach((tr) => { tr.hidden = (s && !tr.dataset.s.includes(s)) || (c && tr.dataset.cat !== c) || (only && $('.qty', tr).value.trim() === '') || (onlyTodays && !todays.has(Number(tr.dataset.id))); });
   };
+  // Daily count: the items that have gone longest without a count.
+  $('#todays', main).onclick = (e) => { onlyTodays = !onlyTodays; e.target.classList.toggle('primary', onlyTodays); if (onlyTodays && !$('#reason', main).value) $('#reason', main).value = 'Daily count'; filter(); };
   main.addEventListener('input', (e) => { if (e.target.matches('.qty')) { state.dirty = true; read(); } if (e.target.id === 's') filter(); });
   $('#cat', main).onchange = filter; $('#only', main).onchange = filter;
   $('#csave', main).onclick = async (e) => {

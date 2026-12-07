@@ -11,6 +11,7 @@ const F = require('./finance');
 const M = require('./maintenance');
 const AD = require('./admin');
 const P = require('./purchasing');
+const BS = require('./branchstock');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -18,10 +19,10 @@ const MGR = 'WAREHOUSE_MANAGER', BR = 'BRANCH', ACC = 'ACCOUNTANT', DRV = 'DRIVE
 
 // ───── tiny router ─────
 const routes = [];
-function route(method, pattern, roles, handler) {
+function route(method, pattern, roles, handler, opts = {}) {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  routes.push({ method, pattern, re, keys, roles, handler });
+  routes.push({ method, pattern, re, keys, roles, handler, maxBody: opts.maxBody || 1e6 });
 }
 
 // Until a temporary password is replaced, only these routes answer.
@@ -139,6 +140,25 @@ route('POST', '/api/adjustments', [MGR], ({ db, user, body }) => P.addAdjustment
 route('GET', '/api/reports/losses', [MGR, ADM, ACC, CFO], ({ db, user, query }) => P.lossesReport(db, user, query));
 route('GET', '/api/admin/purchasing', [ADM], ({ db }) => P.settings(db));
 route('PUT', '/api/admin/purchasing', [ADM], ({ db, user, body }) => P.setSettings(db, user, body));
+
+// Branch stock: counts, waste, transfers, usage, photos (a branch sees its own; managers, accounts, CFO and administrator see all)
+const BSEE = [BR, MGR, ACC, CFO, ADM];
+route('GET', '/api/branch-stock/counts', BSEE, ({ db, user, query }) => BS.listCounts(db, user, query));
+route('GET', '/api/branch-stock/counts/:id', BSEE, ({ db, user, params }) => BS.getCount(db, user, params.id));
+route('POST', '/api/branch-stock/counts', [BR], ({ db, user, body }) => BS.saveCount(db, user, body));
+route('GET', '/api/branch-stock/waste', BSEE, ({ db, user, query }) => BS.listWaste(db, user, query));
+route('POST', '/api/branch-stock/waste', [BR], ({ db, user, body }) => BS.addWaste(db, user, body));
+route('GET', '/api/branch-stock/transfers', BSEE, ({ db, user, query }) => BS.listTransfers(db, user, query));
+route('POST', '/api/branch-stock/transfers', [BR], ({ db, user, body }) => BS.createTransfer(db, user, body));
+route('POST', '/api/branch-stock/transfers/:id', [BR], ({ db, user, params, body }) => BS.decideTransfer(db, user, params.id, body));
+route('GET', '/api/branch-stock/usage', BSEE, ({ db, user, query }) => BS.usage(db, user, query));
+route('GET', '/api/reports/branch-waste', [MGR, ACC, CFO, ADM], ({ db, user, query }) => BS.wasteReport(db, user, query));
+route('GET', '/api/branch-list', BSEE, ({ db }) => S.listBranches(db));
+route('GET', '/api/photos', BSEE, ({ db, user, query }) => BS.listPhotos(db, user, query));
+route('POST', '/api/photos', [BR], ({ db, user, body }) => BS.addPhoto(db, user, body), { maxBody: 2.5e6 });
+route('GET', '/api/photos/:id', BSEE, ({ db, user, params }) => BS.getPhoto(db, user, params.id));
+route('GET', '/api/expiring', [MGR], ({ db, user, query }) => S.expiringStock(db, user, query));
+route('GET', '/api/stock-counts/suggest', [MGR], ({ db, user, query }) => S.countSuggestions(db, user, query));
 
 // Warehouse manager
 route('GET', '/api/manager/home', [MGR], ({ db, user }) => S.managerHome(db, user));
@@ -265,10 +285,10 @@ function cookie(req, name) {
   return m ? m[1] : null;
 }
 
-function readBody(req) {
+function readBody(req, max = 1e6) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > 1e6) { reject(new S.AppError(413, 'Request too large')); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > max) { reject(new S.AppError(413, 'Request too large')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(new S.AppError(400, 'Invalid JSON')); }
@@ -291,6 +311,8 @@ function serveStatic(req, res, pathname) {
 function createServer({ dbFile }) {
   const { db, seeded, migrated } = openDb(dbFile);
   const failedLogins = new Map(); // per server: see /api/login
+  // photos live in an uploads folder next to the database (a temporary folder for an in-memory test database)
+  db.uploadsDir = dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
   const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); } };
   tick();
   const timer = setInterval(tick, 3600e3);
@@ -330,9 +352,13 @@ function createServer({ dbFile }) {
         if (r.roles.length && !r.roles.includes(s.role)) throw new S.AppError(403, 'You do not have access to this');
         user = s;
       }
-      const body = req.method === 'GET' ? {} : await readBody(req);
+      const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
       const query = Object.fromEntries(url.searchParams);
       const out = r.handler({ db, user, body, query, params, token, req, res, failedLogins });
+      if (out && out.file) { // a stored photo
+        res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline' });
+        return fs.createReadStream(out.file).on('error', () => res.destroy()).pipe(res);
+      }
       send(200, out ?? { ok: true });
     } catch (e) {
       if (e instanceof S.AppError) return send(e.status, { error: e.message });

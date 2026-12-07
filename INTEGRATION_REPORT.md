@@ -236,7 +236,7 @@ There are no secret keys or API tokens.
 | Customers | No | — |
 | Menu items | No. `items` holds 121 **warehouse/factory stock items** (W0001–W0088, F0001–F0036, FR001) with English and Arabic names, not sellable menu items | Seeded from the official item list in `src/seed-data.js`; re-synced by code whenever that list changes |
 | Orders / sales | **Internal supply orders only** (`orders`, `order_items`: branch → warehouse/factory). **No customer sales** | Entered by branches in this app |
-| Stock | Yes: warehouse and factory stock, calculated from `inventory_transactions`. **No branch-level stock** | Supplier receipts, accepted orders, stock counts and production, all entered in this app |
+| Stock | Yes: warehouse and factory stock, calculated from `inventory_transactions`. Since v8 branches also record stock counts, waste and transfers, which give usage between counts (not a live branch balance) | Supplier receipts, accepted orders, stock counts and production, all entered in this app |
 | Suppliers | Yes: `suppliers` (5), with VAT, CR, bank, IBAN and payment terms; also holds maintenance contractors | Created when goods are first received; details completed by accounts |
 
 Item costs (`item_costs`) and supplier invoice prices are also kept here, entered by accounts.

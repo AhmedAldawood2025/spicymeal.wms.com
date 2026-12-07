@@ -396,7 +396,23 @@ checks the work).
   back. Posted to the ledger as STOCK_ADJUSTMENT with the kind as reference type; the item's cost on that date is kept.
   The Losses report (managers, accounts, CFO, administrator) values write-offs by reason and by item.
 
-## 19. Recommendations — NOT built (flagged per brief)
+## 19. Branch stock, photos and expiry dates — v8.0
+
+* **Branch counts** (`branch_counts`, `branch_count_items`): one per branch per day (saving again replaces it); only the
+  items entered are counted. **Waste** (`branch_waste`): item, quantity, reason, note, cost on that date.
+  **Transfers** (`branch_transfers`): SENT → RECEIVED / REJECTED by the receiving branch, or CANCELLED by the sender.
+* **Usage** between two counts, for items in both: opening + received (branch receiving) + transfers in − transfers out
+  − waste − closing. A negative figure means a count or receipt is wrong. Costs are added for head office only.
+  This is the branch-side figure a later link to POS sales would be compared with.
+* **Photos** (`attachments`, files in `uploads/` next to the database): JPEG/PNG only (checked by file signature), at most
+  1.5 MB and 3 per record, added only by the owning branch; readable by that branch, managers, accounts, the CFO and the
+  administrator. Served through `/api/photos/:id` to signed-in users.
+* **Expiry dates** (`stock_lots`): optional on supplier receipts (including against a purchase order) and production
+  output. Stock is not tracked lot by lot: what is on the shelf is estimated by assuming the oldest stock leaves first,
+  so current stock is made up of the lots that expire last. `expiringStock` lists lots expired or expiring within N days.
+* **Daily count list** (`countSuggestions`): items with movements that have gone longest without a stock count.
+
+## 20. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

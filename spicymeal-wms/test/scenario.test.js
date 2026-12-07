@@ -1130,3 +1130,107 @@ test('write-offs and returns move stock and feed the losses report', () => {
   assert.deepEqual(rep.by_reason.map((r) => [r.key, r.quantity]), [['EXPIRED', 4]]);
   assert.throws(() => P.lossesReport(db, user('jish'), {}), /access/);
 });
+
+test('branch stock: counts, waste, transfers and the usage between two counts', () => {
+  const BS = require('../src/branchstock');
+  const { db, mgr, acc, user, item, branch } = setup();
+  const jish = user('jish'), awjam = user('awjam'), FF = item('W0001'), PW = item('W0002'), T = S.today();
+  const d2 = S.addDays(T, -2);
+  F.setItemCosts(db, acc, { effective_from: d2, lines: [{ item_id: FF, unit_cost: '50.00' }] });
+  // opening count two days ago: 10 fries, 4 wedges
+  BS.saveCount(db, jish, { date: d2, lines: [{ item_id: FF, quantity: 10 }, { item_id: PW, quantity: 4 }, { item_id: item('W0003'), quantity: '' }] });
+  assert.equal(BS.usage(db, jish, {}).ready, false, 'needs two counts');
+  // an order is delivered and received: +20 fries
+  S.confirmStockCount(db, mgr, { date: T, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
+  const o = S.saveBranchOrder(db, jish, { date: T, source: 1, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
+  S.acceptOrder(db, mgr, o.id, { lines: [] });
+  S.assignOrder(db, mgr, o.id, { driver_id: 1, sequence: 1 });
+  S.dispatch(db, mgr, { order_ids: [o.id] });
+  S.confirmReceiving(db, jish, o.id, { lines: [{ item_id: FF, received_quantity: 20 }] });
+  // waste 2, send 3 to Awjam (who confirms)
+  const w = BS.addWaste(db, jish, { date: T, item_id: FF, quantity: 2, reason: 'SPILLED' });
+  assert.throws(() => BS.addWaste(db, jish, { date: T, item_id: FF, quantity: 1, reason: 'OTHER' }), /short note/);
+  assert.throws(() => BS.addWaste(db, jish, { date: S.addDays(T, -30), item_id: FF, quantity: 1, reason: 'EXPIRED' }), /more than 7 days/);
+  assert.throws(() => BS.addWaste(db, mgr, { date: T, item_id: FF, quantity: 1, reason: 'EXPIRED' }), /branch/);
+  const tr = BS.createTransfer(db, jish, { to_branch_id: branch('Awjam'), lines: [{ item_id: FF, quantity: 3 }] });
+  assert.throws(() => BS.createTransfer(db, jish, { to_branch_id: branch('Jish'), lines: [{ item_id: FF, quantity: 1 }] }), /another branch/);
+  assert.throws(() => BS.decideTransfer(db, jish, tr.id, { action: 'receive' }), /receiving branch/);
+  assert.throws(() => BS.decideTransfer(db, user('safwa'), tr.id, { action: 'receive' }), /not found/i);
+  assert.equal(BS.decideTransfer(db, awjam, tr.id, { action: 'receive' }).status, 'RECEIVED');
+  assert.throws(() => BS.decideTransfer(db, awjam, tr.id, { action: 'refuse', note: 'x' }), /already closed/);
+  // closing count today: 9 fries left; wedges not counted this time
+  BS.saveCount(db, jish, { date: T, lines: [{ item_id: FF, quantity: 7 }] });
+  BS.saveCount(db, jish, { date: T, lines: [{ item_id: FF, quantity: 9 }] });
+  assert.equal(BS.listCounts(db, jish).length, 2, 'saving again for the same day replaces the count');
+  // used = 10 opening + 20 received − 3 sent out − 2 waste − 9 closing = 16
+  const u = BS.usage(db, acc, { branch_id: jish.branch_id });
+  assert.equal(u.lines.length, 1);
+  assert.deepEqual([u.lines[0].opening, u.lines[0].received, u.lines[0].transfers_out, u.lines[0].waste, u.lines[0].closing, u.lines[0].used], [10, 20, 3, 2, 9, 16]);
+  assert.equal(u.used_value_h, 16 * 5000);
+  assert.equal(u.waste_value_h, 2 * 5000);
+  // the branch sees quantities but never costs; other branches see nothing of it
+  const mine = BS.usage(db, jish, {});
+  assert.equal(mine.lines[0].used, 16);
+  assert.equal(mine.used_value_h, undefined);
+  assert.equal(BS.listWaste(db, jish)[0].unit_cost_h, undefined);
+  assert.equal(BS.listWaste(db, awjam).length, 0);
+  assert.equal(BS.listWaste(db, acc)[0].unit_cost_h, 5000);
+  const rep = BS.wasteReport(db, acc, { from: T, to: T });
+  assert.equal(rep.total_h, 2 * 5000);
+  assert.deepEqual(rep.by_branch.map((b) => [b.label, b.quantity]), [['Jish', 2]]);
+  assert.throws(() => BS.wasteReport(db, jish, {}), /access/);
+  assert.ok(w.id);
+});
+
+test('photos: only the owning branch can add them, and only real images', async () => {
+  const BS = require('../src/branchstock');
+  const { server, db } = createServer({ dbFile: ':memory:' });
+  const u = (e) => db.prepare('SELECT * FROM users WHERE email=?').get(e);
+  const jish = u('jish'), awjam = u('awjam'), acc = u('accounts');
+  const FF = db.prepare("SELECT id FROM items WHERE item_code='W0001'").get().id;
+  const w = BS.addWaste(db, jish, { date: S.today(), item_id: FF, quantity: 1, reason: 'DAMAGED' });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]).toString('base64');
+  try {
+    assert.throws(() => BS.addPhoto(db, jish, { kind: 'WASTE', ref_id: w.id, data: Buffer.from('<script>alert(1)</script>').toString('base64') }), /not a photo/);
+    assert.throws(() => BS.addPhoto(db, awjam, { kind: 'WASTE', ref_id: w.id, data: png }), /not found/i);
+    const p = BS.addPhoto(db, jish, { kind: 'WASTE', ref_id: w.id, data: 'data:image/png;base64,' + png });
+    assert.equal(BS.getPhoto(db, jish, p.id).mime, 'image/png');
+    assert.equal(BS.getPhoto(db, acc, p.id).mime, 'image/png', 'accounts can see it');
+    assert.throws(() => BS.getPhoto(db, awjam, p.id), /not found/i, 'another branch cannot');
+    assert.throws(() => BS.getPhoto(db, u('driver1'), p.id), /not found/i);
+    BS.addPhoto(db, jish, { kind: 'WASTE', ref_id: w.id, data: png }); BS.addPhoto(db, jish, { kind: 'WASTE', ref_id: w.id, data: png });
+    assert.throws(() => BS.addPhoto(db, jish, { kind: 'WASTE', ref_id: w.id, data: png }), /At most 3/);
+    assert.equal(BS.listWaste(db, jish)[0].photo_ids.length, 3);
+    // served over HTTP as an image, only when signed in
+    await new Promise((r) => server.listen(0, r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    assert.equal((await fetch(`${base}/api/photos/${p.id}`)).status, 401);
+    const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'jish', password: '1234' }) });
+    const res = await fetch(`${base}/api/photos/${p.id}`, { headers: { cookie: login.headers.get('set-cookie').split(';')[0] } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+  } finally { server.close(); require('node:fs').rmSync(db.uploadsDir, { recursive: true, force: true }); }
+});
+
+test('expiry dates: what is on the shelf is estimated oldest-first; daily count list', () => {
+  const { db, mgr, user, item } = setup();
+  const FF = item('W0001'), PW = item('W0002'), T = S.today();
+  // two deliveries of fries: 50 expiring in 3 days, then 50 expiring in 60 days
+  S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: T, lines: [{ item_id: FF, quantity: 50, expiry_date: S.addDays(T, 3) }] });
+  S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: T, lines: [{ item_id: FF, quantity: 50, expiry_date: S.addDays(T, 60) }, { item_id: PW, quantity: 10 }] });
+  assert.throws(() => S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: T, lines: [{ item_id: FF, quantity: 1, expiry_date: S.addDays(T, -1) }] }), /before the date received/);
+  let e = S.expiringStock(db, mgr);
+  assert.deepEqual(e.map((x) => [x.item_code, x.quantity, x.days_left, x.expired]), [['W0001', 50, 3, false]]);
+  // branches take 70 → the oldest 50 are assumed gone, nothing is expiring any more
+  const o = S.saveBranchOrder(db, user('jish'), { date: T, source: 1, submit: true, lines: [{ item_id: FF, quantity: 70 }] });
+  S.acceptOrder(db, mgr, o.id, { lines: [] });
+  assert.equal(S.expiringStock(db, mgr).length, 0);
+  assert.equal(S.expiringStock(db, mgr, { days: 90 })[0].quantity, 30, '30 of the later delivery are left');
+  assert.equal(S.managerHome(db, mgr).counts.expiring, 0);
+  // daily count list: never-counted items first; a counted item drops to the end
+  let list = S.countSuggestions(db, mgr, { n: 10 });
+  assert.deepEqual(list.map((x) => x.item_code).sort(), ['W0001', 'W0002']);
+  S.confirmStockCount(db, mgr, { date: T, reason: 'Daily count', lines: [{ item_id: FF, physical_quantity: 30 }] });
+  list = S.countSuggestions(db, mgr, { n: 10 });
+  assert.deepEqual(list.map((x) => x.item_code), ['W0002', 'W0001']);
+});

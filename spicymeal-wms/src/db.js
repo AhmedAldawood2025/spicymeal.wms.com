@@ -385,6 +385,79 @@ CREATE TABLE IF NOT EXISTS stock_adjustments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_adj_date ON stock_adjustments(adj_date);
+-- Branch stock, waste, transfers, photos and expiry dates (v8)
+CREATE TABLE IF NOT EXISTS branch_counts (
+  id INTEGER PRIMARY KEY,
+  branch_id INTEGER NOT NULL REFERENCES branches(id),
+  count_date TEXT NOT NULL,
+  note TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  UNIQUE (branch_id, count_date)
+);
+CREATE TABLE IF NOT EXISTS branch_count_items (
+  id INTEGER PRIMARY KEY,
+  count_id INTEGER NOT NULL REFERENCES branch_counts(id),
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL CHECK (quantity >= 0),
+  UNIQUE (count_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS branch_waste (
+  id INTEGER PRIMARY KEY,
+  branch_id INTEGER NOT NULL REFERENCES branches(id),
+  waste_date TEXT NOT NULL,
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  reason TEXT NOT NULL,
+  note TEXT,
+  unit_cost_h INTEGER,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_bwaste ON branch_waste(branch_id, waste_date);
+CREATE TABLE IF NOT EXISTS branch_transfers (
+  id INTEGER PRIMARY KEY,
+  from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+  to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+  status TEXT NOT NULL CHECK (status IN ('SENT','RECEIVED','REJECTED','CANCELLED')),
+  note TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT,
+  decide_note TEXT,
+  CHECK (from_branch_id <> to_branch_id)
+);
+CREATE TABLE IF NOT EXISTS branch_transfer_items (
+  id INTEGER PRIMARY KEY,
+  transfer_id INTEGER NOT NULL REFERENCES branch_transfers(id),
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  UNIQUE (transfer_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS attachments (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('RECEIVING','WASTE')),
+  ref_id INTEGER NOT NULL,                     -- order id (RECEIVING) or branch_waste id (WASTE)
+  file_name TEXT NOT NULL,                     -- inside the uploads folder next to the database
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_att_ref ON attachments(kind, ref_id);
+CREATE TABLE IF NOT EXISTS stock_lots (
+  id INTEGER PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  warehouse_id INTEGER NOT NULL REFERENCES warehouses(id),
+  source_type TEXT NOT NULL CHECK (source_type IN ('SUPPLIER_RECEIPT','PRODUCTION')),
+  source_id INTEGER NOT NULL,
+  lot_date TEXT NOT NULL,
+  expiry_date TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_lots_item ON stock_lots(item_id, expiry_date);
 CREATE TABLE IF NOT EXISTS inventory_transactions (
   id INTEGER PRIMARY KEY,
   item_id INTEGER NOT NULL REFERENCES items(id),

@@ -576,6 +576,49 @@ function confirmReceiving(db, user, orderId, { lines, notes }) {
   });
 }
 
+// ───────────────────────── expiry dates ─────────────────────────
+// An expiry date can be given when goods are received or produced. Stock is not tracked lot by lot;
+// what is on the shelf is ESTIMATED by assuming the oldest stock leaves first, so today's stock is
+// made up of the lots that expire last.
+function expiryDate(v, from) {
+  const d = reqDate(v, 'expiry date');
+  if (d < from) throw bad('The expiry date is before the date received');
+  return d;
+}
+function addLot(db, { itemId, wh, sourceType, sourceId, date, expiry, quantity }) {
+  db.prepare('INSERT INTO stock_lots (item_id, warehouse_id, source_type, source_id, lot_date, expiry_date, quantity, created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(itemId, wh, sourceType, sourceId, date, expiry, quantity, now());
+}
+// Lots still (estimated) in stock that have expired or expire within `days` days.
+function expiringStock(db, user, { days = 7 } = {}) {
+  const wh = whOf(user), t = today(), limit = addDays(t, Number(days) || 7);
+  const stock = stockMap(db, wh);
+  const lots = db.prepare(`SELECT l.item_id, l.expiry_date, l.lot_date, l.quantity, l.source_type, l.source_id, i.item_code, i.item_name, i.item_name_ar, i.unit
+    FROM stock_lots l JOIN items i ON i.id=l.item_id WHERE l.warehouse_id=? ORDER BY l.item_id, l.expiry_date DESC, l.id DESC`).all(wh);
+  const left = new Map();
+  const out = [];
+  for (const l of lots) {
+    if (!left.has(l.item_id)) left.set(l.item_id, Math.max(0, stock.get(l.item_id) || 0));
+    const here = Math.min(l.quantity, left.get(l.item_id));
+    left.set(l.item_id, left.get(l.item_id) - here);
+    if (here > 0 && l.expiry_date <= limit) {
+      out.push({ item_id: l.item_id, item_code: l.item_code, item_name: l.item_name, item_name_ar: l.item_name_ar, unit: l.unit, expiry_date: l.expiry_date, lot_date: l.lot_date,
+        quantity: here, expired: l.expiry_date < t, days_left: Math.round((Date.parse(l.expiry_date) - Date.parse(t)) / 864e5) });
+    }
+  }
+  return out.sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+}
+
+// Daily count list: the items that have gone longest without a count (never counted first), busiest first.
+function countSuggestions(db, user, { n = 10 } = {}) {
+  const wh = whOf(user);
+  return db.prepare(`SELECT i.id AS item_id, i.item_code, i.item_name,
+      (SELECT MAX(c.count_date) FROM stock_counts c WHERE c.item_id=i.id) AS last_count,
+      (SELECT COUNT(*) FROM inventory_transactions t WHERE t.item_id=i.id) AS moves
+    FROM items i WHERE i.warehouse_id=? AND i.active=1 AND EXISTS (SELECT 1 FROM inventory_transactions t WHERE t.item_id=i.id)
+    ORDER BY last_count IS NOT NULL, last_count, moves DESC, i.sort_order LIMIT ?`).all(wh, Math.min(50, Math.max(1, Number(n) || 10)));
+}
+
 // ───────────────────────── supplier receiving ─────────────────────────
 
 function listSuppliers(db) {
@@ -588,6 +631,7 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
   reqDate(date);
   const clean = new Map();
   const prices = new Map();
+  const expiry = new Map();
   for (const l of arr(lines)) {
     const q = qty(l.quantity);
     if (q <= 0) continue;
@@ -595,6 +639,7 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
     if (clean.has(it)) throw bad('The same item is listed twice — combine it into one line');
     clean.set(it, q);
     prices.set(it, money(l.unit_price, 'unit price'));
+    if (l.expiry_date) expiry.set(it, expiryDate(l.expiry_date, date));
   }
   if (!clean.size) throw bad('Add at least one item with a quantity');
   const items = itemsById(db);
@@ -616,6 +661,7 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
       ins.run(rid, itemId, q, prices.get(itemId));
       total += q * (prices.get(itemId) || 0);
       post(db, user, { itemId, type: 'SUPPLIER_RECEIPT', delta: q, refType: 'SUPPLIER_RECEIPT', refId: rid, note: name });
+      if (expiry.has(itemId)) addLot(db, { itemId, wh: whOf(user), sourceType: 'SUPPLIER_RECEIPT', sourceId: rid, date, expiry: expiry.get(itemId), quantity: q });
     }
     audit(db, user, 'SUPPLIER_RECEIPT', 'supplier_receipt', rid, `Received from ${name}${inv ? ` (invoice ${inv})` : ''}: ${clean.size} item(s)${total ? `, SAR ${(total / 100).toFixed(2)}` : ''}`);
     return { id: rid, lines: clean.size };
@@ -691,6 +737,8 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   const ins = collect(inputs, 'inputs');
   const outs = collect(outputs, 'outputs');
   if (!outs.size) throw bad('Enter at least one produced item');
+  const outExpiry = new Map();
+  for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date));
   const items = itemsById(db);
   for (const k of [...ins.keys(), ...outs.keys()]) {
     const it = items.get(k);
@@ -708,6 +756,7 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
     for (const [k, q] of outs) {
       line.run(bid, k, 1, q);
       post(db, user, { itemId: k, type: 'PRODUCTION_OUTPUT', delta: q, refType: 'PRODUCTION', refId: bid, note: notes ? String(notes).slice(0, 200) : null });
+      if (outExpiry.has(k)) addLot(db, { itemId: k, wh: whOf(user), sourceType: 'PRODUCTION', sourceId: bid, date, expiry: outExpiry.get(k), quantity: q });
     }
     audit(db, user, 'PRODUCTION', 'production', bid, `Production #${bid}: used ${[...ins.values()].reduce((a, b) => a + b, 0)}, produced ${[...outs.values()].reduce((a, b) => a + b, 0)} unit(s)`);
     return { id: bid, used: ins.size, produced: outs.size };
@@ -802,6 +851,7 @@ function managerHome(db, user) {
       waiting_dispatch: count("SELECT COUNT(*) n FROM orders WHERE warehouse_id=? AND status='ASSIGNED'", wh),
       waiting_receiving: count("SELECT COUNT(*) n FROM orders WHERE warehouse_id=? AND status='DISPATCHED'", wh),
       to_reorder: alerts.filter((a) => a.kind === 'OUT' || a.kind === 'REORDER').length,
+      expiring: expiringStock(db, user).length,
       receiving_differences: count(`SELECT COUNT(DISTINCT r.order_id) n FROM receivings r JOIN receiving_items ri ON ri.receiving_id=r.id
         JOIN orders o ON o.id=r.order_id WHERE o.warehouse_id=? AND ri.received_quantity<>ri.accepted_quantity AND o.order_date >= date(?, '-14 days')`, wh, d),
       branches_not_submitted: count("SELECT COUNT(*) n FROM branches b WHERE b.active=1 AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.branch_id=b.id AND o.warehouse_id=? AND o.order_date=? AND o.status<>'DRAFT')", wh, d),
@@ -972,7 +1022,7 @@ function driverProfile(db, user, driverId, range = {}) {
 }
 
 module.exports = {
-  money, audit, assertOpen, post, itemsById, arr, cutoffSettings, orderDeadline, orderingClosed, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
+  money, audit, assertOpen, expiringStock, countSuggestions, post, itemsById, arr, cutoffSettings, orderDeadline, orderingClosed, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
   driverRoute, driverPickup, driverDeliver, listTasks, createTask, cancelTask, completeTask, driverStats, driverProfile, updateDriver,
   AppError, today, stockOf, setReorderLevel, stockMap, listItems, listSources, recordProduction, listProduction, setItemUnit, inventory, itemLedger,
   getOrder, branchOrderForDate, saveBranchOrder, newOrderInfo, listOrders, acceptOrder, rejectOrder,

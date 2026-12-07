@@ -115,6 +115,20 @@ Both show the temporary password and add it to `data/new-passwords.txt`.
 * **Write-offs & Returns:** stock written off (expired, damaged, lost), returned to a supplier, or returned by a branch.
   The **Losses** report values write-offs at cost, by reason and by item.
 
+## Branch stock, waste and expiry dates
+
+* **Stock & Waste** (branches): a stock count at closing time, a waste log with a reason and an optional photo, and
+  transfers to another branch (the other branch confirms). After two counts the system shows what the branch **used**:
+  opening + received + transfers in − transfers out − waste − closing. Branches see quantities only, never costs.
+* **Branch Stock** (managers, accounts, CFO, administrator): waste valued at cost by branch, reason and item with the
+  photos; usage per branch between two counts; all transfers.
+* **Photos:** a branch can attach up to 3 photos when a delivery arrives damaged or short, and to a waste entry. They are
+  shrunk in the browser and stored in `data/uploads/` (not inside the database, so **not in the daily database backup**:
+  back up the whole `data` folder or use the hosting provider's server backups).
+* **Expiry dates:** optional when receiving goods and recording production. **Expiry Dates** lists what has expired or
+  will soon. Quantities are an estimate that assumes the oldest stock leaves first.
+* **Daily count list:** on Stock Count, *Today's list* shows the 10 items that have gone longest without a count.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -151,6 +165,7 @@ src/finance.js    accounts & CFO: costs, valued reports, invoices, payment reque
 src/maintenance.js  maintenance: requests, mandatory schedules, licenses & documents, technicians, contractor bills
 src/db.js         schema and master-data seed
 src/admin.js      administrator: users, branches, items, settings; order suggestions
+src/branchstock.js branch counts, waste, transfers, usage report, photos
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies
