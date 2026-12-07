@@ -26,11 +26,14 @@ function route(method, pattern, roles, handler) {
 const FIRST_LOGIN_ROUTES = new Set(['GET /api/me', 'POST /api/me/password', 'PUT /api/me/lang', 'POST /api/logout']);
 
 // Public
+// Behind a reverse proxy (TRUST_PROXY=1) the visitor's address is the first X-Forwarded-For entry.
+const clientIp = (req) => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+
 // Failed sign-ins per username + address; 10 failures lock that pair out for 15 minutes.
 const LOGIN_MAX = 10, LOGIN_WINDOW_MS = 15 * 60e3;
 route('POST', '/api/login', null, ({ db, body, req, res, failedLogins }) => {
   const email = String(body.email || '').trim();
-  const key = `${req.socket.remoteAddress}|${email.toLowerCase()}`;
+  const key = `${clientIp(req)}|${email.toLowerCase()}`;
   const t = Date.now();
   for (const [k, v] of failedLogins) if (t - v.first > LOGIN_WINDOW_MS) failedLogins.delete(k);
   const f = failedLogins.get(key);
@@ -309,15 +312,18 @@ if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
   const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db');
   const { server, db, seeded, migrated } = createServer({ dbFile });
-  // Accounts still on a shared default password get their own temporary password.
-  const issued = A.issueTempPasswords(db);
+  // Accounts still on a shared default password get their own temporary password. Checking every
+  // account takes a few seconds, so it runs only until no default passwords are left (or after an upgrade).
+  const checked = db.prepare("SELECT 1 FROM app_meta WHERE key='accounts.defaults_cleared'").get();
+  const issued = checked && !seeded && !migrated ? [] : A.issueTempPasswords(db);
+  db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('accounts.defaults_cleared', ?)").run(new Date().toISOString());
   const sheet = issued.length ? A.writePasswordSheet(path.dirname(dbFile), issued) : null;
   // Daily backup: at start, then checked every hour (one copy per day).
   const backupDir = process.env.BACKUP_DIR || path.join(path.dirname(dbFile), 'backups');
   const backup = () => { try { const f = backupNow(db, backupDir); if (f) console.log(`Backup saved: ${f}`); } catch (e) { console.error('Backup failed:', e.message); } };
   backup();
   setInterval(backup, 3600e3).unref();
-  server.listen(port, () => {
+  server.listen(port, process.env.HOST || undefined, () => { // HOST=127.0.0.1 behind a reverse proxy
     console.log(`SpicyMeal WMS running on http://localhost:${port}`);
     if (seeded) console.log('Database created and master data loaded (warehouse: 87 items, factory: 34 items, 17 branches). See README for logins.');
     if (migrated) console.log('Database upgraded. Existing data kept.');

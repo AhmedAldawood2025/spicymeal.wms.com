@@ -222,6 +222,8 @@ All optional:
 - `DB_FILE`: database path, default `spicymeal-wms/data/wms.db`
 - `COOKIE_SECURE`: set to `1` behind HTTPS so the login cookie is marked Secure
 - `BACKUP_DIR`: where daily backups go, default `spicymeal-wms/data/backups`
+- `HOST`: address to listen on (`127.0.0.1` behind the HTTPS front door)
+- `TRUST_PROXY`: set to `1` behind a reverse proxy so sign-in limits see each visitor's address
 
 There are no secret keys or API tokens.
 
@@ -241,7 +243,7 @@ Item costs (`item_costs`) and supplier invoice prices are also kept here, entere
 
 ## 11. Deployment
 
-**Not live; it only runs locally.** There is no deployment configuration in the repository (no Dockerfile, hosting config or CI workflow) and no public URL is mentioned anywhere. When started it serves `http://localhost:3000` on the machine running it. Whether a copy is hosted somewhere outside this repository: not sure.
+**Not live yet.** Since Dec 2026 the repository has a go-live kit (`spicymeal-wms/deploy/`): a setup script for an Ubuntu server (Node.js, HTTPS via Caddy, background service, firewall), an update script and a step-by-step guide. Planned address: `https://wms.spicymeal.com.sa`. The GitHub repository is private. When started it serves `http://localhost:3000` on the machine running it. Whether a copy is hosted somewhere outside this repository: not sure.
 
 Separately, two demonstration pages were made as Claude artifacts. They are not the system and use their own sample data:
 - an interactive demo

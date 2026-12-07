@@ -41,7 +41,8 @@ function writePasswordSheet(dir, list) {
   ];
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'new-passwords.txt');
-  fs.appendFileSync(file, lines.join('\n') + '\n');
+  fs.appendFileSync(file, lines.join('\n') + '\n', { mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch { /* not supported on this file system */ }
   return file;
 }
 

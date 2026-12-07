@@ -48,9 +48,10 @@ npm run demo               # 10 days of history + the Section 24 "complete day"
 npm start
 ```
 
-Settings (environment variables): `PORT` (default 3000), `DB_FILE` (default
-`data/wms.db`), `BACKUP_DIR` (default `data/backups`), and `COOKIE_SECURE=1`
-when the app is served over HTTPS.
+Settings (environment variables): `PORT` (default 3000), `HOST` (default all
+addresses; `127.0.0.1` behind a reverse proxy), `DB_FILE` (default `data/wms.db`),
+`BACKUP_DIR` (default `data/backups`), `COOKIE_SECURE=1` when served over HTTPS,
+and `TRUST_PROXY=1` behind a reverse proxy so sign-in limits see each visitor's address.
 
 ## Backups
 
@@ -135,6 +136,10 @@ docs/DESIGN.md    design document
 ```
 
 ## Production notes
+
+**To put the system online, follow [`deploy/GO-LIVE.md`](deploy/GO-LIVE.md).** `deploy/setup-server.sh` sets up an Ubuntu server
+(Node.js, HTTPS with Caddy, background service, firewall); `deploy/update.sh` installs new versions.
+
 
 * Put the app behind a reverse proxy (nginx or Caddy) with HTTPS, and set `COOKIE_SECURE=1`.
 * Keep it running with systemd or pm2 (`node --disable-warning=ExperimentalWarning src/server.js`).
