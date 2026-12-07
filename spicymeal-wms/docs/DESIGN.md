@@ -363,11 +363,24 @@ checks the work).
 * **Maintenance Costs** report (supervisor, accounts, CFO): by type, place, contractor and vehicle/equipment, with an
   Excel export.
 
-## 17. Recommendations — NOT built (flagged per brief)
+## 17. Administration, cut-off and quick fill — v6.0
+
+* **Administrator** (`users.role = 'ADMIN'`, login `admin`): manages users (add, switch off, reset password), branches
+  (add with its own login, rename, close), items (add, edit, switch off; codes never change) and settings from the app.
+  Every action is in the change log. Once items are edited in the app, `syncItems` no longer overrides them
+  (`app_meta items.managed_in_app`).
+* **Passwords:** no shared defaults. Accounts get random temporary passwords (`src/accounts.js`) and must choose
+  their own at first sign-in (`users.must_change_password`).
+* **Order cut-off** (`app_meta orders.cutoff_time`, `orders.cutoff_days`): a branch can send or change an order for
+  date D until that time on day D − days (Riyadh). Enforced in `saveBranchOrder`; closed days are skipped when
+  starting a new order; a draft that missed its deadline no longer blocks the next order. Managers are not affected.
+* **Quick fill** (`GET /api/branch/suggest`): the last order, or the average requested quantity per item for the same
+  weekday over the last 8 weeks (needs two or more earlier orders).
+* **Upgrade:** v5 → v6 rebuilds `users` to allow the new role (ids kept) and creates the `admin` account.
+
+## 18. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
-* Admin screen to add users/branches/drivers/items (today: `npm run add-user` script and SQL).
-* Order cut-off time for branches.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.
 * Automated nightly backup of `data/wms.db`.
 * Maintenance: photos on requests, an *Air conditioning & refrigeration* category (very common in restaurants), spare-parts stock, and email/WhatsApp alerts for urgent jobs and expiring documents.

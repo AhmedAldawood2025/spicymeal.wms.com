@@ -230,9 +230,24 @@ function branchOrderForDate(db, user, date, source) {
 const OPEN = ['DRAFT', 'SUBMITTED']; // branch can still edit
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
+// Order cut-off, set by the administrator. cutoff_time '' = none. Otherwise a branch can send or change an
+// order for date D until cutoff_time (Riyadh) on day D − cutoff_days (0 = the delivery day, 1 = the day before).
+function cutoffSettings(db) {
+  const get = (k) => db.prepare('SELECT value FROM app_meta WHERE key=?').get(k)?.value;
+  return { cutoff_time: get('orders.cutoff_time') || '', cutoff_days: Number(get('orders.cutoff_days') ?? 1) };
+}
+function orderDeadline(db, date) {
+  const { cutoff_time: t, cutoff_days: days } = cutoffSettings(db);
+  if (!t) return null;
+  return new Date(Date.parse(`${addDays(date, -days)}T${t}:00+03:00`)).toISOString();
+}
+const orderingClosed = (db, date) => { const d = orderDeadline(db, date); return d !== null && now() >= d; };
+// A draft that was never sent and whose day has passed (or whose ordering time is over) is dead: it no longer blocks a new order.
+const deadDraft = (db, o) => o.status === 'DRAFT' && (o.order_date < today() || orderingClosed(db, o.order_date));
+
 function openOrderFor(db, branchId, wh) {
   return db.prepare(`SELECT id, order_date, status FROM orders WHERE branch_id=? AND warehouse_id=? AND status IN ('DRAFT','SUBMITTED')
-    ORDER BY order_date LIMIT 1`).get(branchId, wh);
+    ORDER BY order_date`).all(branchId, wh).find((o) => !deadDraft(db, o));
 }
 
 // Branch: what happens when "Start new order" is pressed for a source.
@@ -243,8 +258,9 @@ function newOrderInfo(db, user, source) {
   const taken = new Set(db.prepare('SELECT order_date d FROM orders WHERE branch_id=? AND warehouse_id=? AND order_date BETWEEN ? AND ?')
     .all(user.branch_id, wh, t, addDays(t, 7)).map((r) => r.d));
   const free = [];
-  for (let i = 0; i <= 7; i++) if (!taken.has(addDays(t, i))) free.push(addDays(t, i));
-  return { source: db.prepare('SELECT id, name, code FROM warehouses WHERE id=?').get(wh), open_order: open || null, free_dates: free, suggested_date: free[0] || null };
+  for (let i = 0; i <= 7; i++) if (!taken.has(addDays(t, i)) && !orderingClosed(db, addDays(t, i))) free.push(addDays(t, i));
+  return { source: db.prepare('SELECT id, name, code FROM warehouses WHERE id=?').get(wh), open_order: open || null, free_dates: free, suggested_date: free[0] || null,
+    deadlines: Object.fromEntries(free.map((d) => [d, orderDeadline(db, d)])) };
 }
 
 // Branch: create or edit an order. Editing is allowed while DRAFT or SUBMITTED (until the manager accepts it).
@@ -273,7 +289,13 @@ function saveBranchOrder(db, user, { order_id, date, lines, submit, source }) {
       }
     }
     if (o && !OPEN.includes(o.status)) throw conflict(`This order is already ${o.status.toLowerCase()} and can no longer be changed`);
-    assertOpen(db, o ? o.order_date : date);
+    const day = o ? o.order_date : date;
+    if (orderingClosed(db, day)) {
+      const at = cutoffSettings(db).cutoff_time;
+      throw conflict(o?.status === 'SUBMITTED' ? `Ordering for ${day} closed at ${at} — call the warehouse to change this order` : `Ordering for ${day} closed at ${at} — start a new order for a later date`);
+    }
+    if (o && o.status === 'DRAFT' && day < today()) throw conflict(`The date of this draft (${day}) has passed — start a new order`);
+    assertOpen(db, day);
     const wh = o ? o.warehouse_id : sourceId(db, source);
     for (const itemId of clean.keys()) {
       const it = items.get(itemId);
@@ -950,7 +972,7 @@ function driverProfile(db, user, driverId, range = {}) {
 }
 
 module.exports = {
-  money, audit, assertOpen, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
+  money, audit, assertOpen, cutoffSettings, orderDeadline, orderingClosed, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
   driverRoute, driverPickup, driverDeliver, listTasks, createTask, cancelTask, completeTask, driverStats, driverProfile, updateDriver,
   AppError, today, stockOf, setReorderLevel, stockMap, listItems, listSources, recordProduction, listProduction, setItemUnit, inventory, itemLedger,
   getOrder, branchOrderForDate, saveBranchOrder, newOrderInfo, listOrders, acceptOrder, rejectOrder,

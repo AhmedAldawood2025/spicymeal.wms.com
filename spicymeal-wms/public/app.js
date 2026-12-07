@@ -20,7 +20,7 @@ const categoriesOf = (list) => [...new Set(list.map((i) => i.category))];
 const SOURCE_SHORT = { WH: 'Warehouse', FAC: 'Factory' };
 const srcLabel = (code, name) => SOURCE_SHORT[code] || name || '';
 const srcTag = (code, name) => `<span class="src src-${esc(code || '')}">${esc(srcLabel(code, name))}</span>`;
-const ROLE_LABEL = { BRANCH: 'Branch', WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', DRIVER: 'Driver', CFO: 'CFO', MAINT_SUPERVISOR: 'Maintenance Supervisor', TECHNICIAN: 'Technician' };
+const ROLE_LABEL = { BRANCH: 'Branch', WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', DRIVER: 'Driver', CFO: 'CFO', MAINT_SUPERVISOR: 'Maintenance Supervisor', TECHNICIAN: 'Technician', ADMIN: 'Administrator' };
 
 async function api(method, path, body) {
   const res = await fetch(path, {
@@ -113,6 +113,7 @@ const NAV = {
   DRIVER: [['#/home', 'Today', 'truck'], ['#/tasks', 'My Tasks', 'check'], ['#/maintenance', 'Maintenance', 'tool']],
   MAINT_SUPERVISOR: [['#/home', 'Home', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
   TECHNICIAN: [['#/home', 'My Jobs', 'tool']],
+  ADMIN: [['#/home', 'Home', 'home'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
 };
 
 const ROUTES = {
@@ -122,6 +123,7 @@ const ROUTES = {
   DRIVER: { home: DriverToday, tasks: DriverTasks, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   MAINT_SUPERVISOR: { home: SupHome, jobs: Jobs, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, schedules: Schedules, documents: Documents, assets: Assets, technicians: Technicians, 'maint-costs': MaintCosts, account: Account },
   TECHNICIAN: { home: TechHome, 'maintenance/:id': MaintJob, account: Account },
+  ADMIN: { home: AdminHome, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
 };
 
 const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetail, summary: BranchSummary, statement: Statement, 'stock-value': StockValue, costs: ItemCosts,
@@ -172,7 +174,7 @@ function renderShell(path) {
   if (!$('.shell')) {
     $('#app').innerHTML = `<div class="shell">
       <aside class="side">
-        <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : 'Accounts')}</small></div></div>
+        <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
           <div class="links"><a href="#/account">Password</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
@@ -420,6 +422,7 @@ async function BranchHome(main) {
 }
 
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const dayNameOnly = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
 const dayName = (d) => (d === state.me.today ? 'Today' : d === addDays(state.me.today, 1) ? 'Tomorrow' : new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }));
 
 // Daily Order landing: open (not yet accepted) orders + "Start new order".
@@ -487,7 +490,8 @@ function chooseSource(srcs) {
 async function OrderEditor(main, params, query) {
   const t = state.me.today, max = addDays(t, 7);
   const srcs = await sources();
-  let o = null, src, date, free = [];
+  let o = null, src, date, free = [], deadlines = {};
+  const submitted0 = (x) => x?.status === 'SUBMITTED';
   if (params.id) {
     o = await GET('/api/orders/' + params.id);
     if (!['DRAFT', 'SUBMITTED'].includes(o.status)) { location.replace(`#/orders/${o.id}`); return; }
@@ -507,7 +511,10 @@ async function OrderEditor(main, params, query) {
     }
     free = info.free_dates;
     date = info.suggested_date;
+    deadlines = info.deadlines || {};
   }
+  if (o) deadlines[date] = (await GET('/api/branch/cutoff?date=' + date)).deadline;
+  const sug = submitted0(o) ? { last: null, usual: null } : await GET(`/api/branch/suggest?source=${src.id}&date=${date}`).catch(() => ({ last: null, usual: null }));
   const list = await items(src.id);
   const srcName = srcLabel(src.code, src.name);
   const submitted = o?.status === 'SUBMITTED';
@@ -519,7 +526,11 @@ async function OrderEditor(main, params, query) {
 
   main.innerHTML = head(`${srcTag(src.code, src.name)} ${submitted ? 'Edit order' : 'New order'} — ${esc(srcName)}`, `${esc(state.me.branch_name)}`,
     '<a class="btn" href="#/order">Back</a>') + `<div class="stack">
-    <div class="card card-b">${dateCtl}</div>
+    <div class="card card-b">${dateCtl}<div id="deadline" class="muted" style="margin-top:8px"></div></div>
+    ${sug.last ? `<div class="card card-b no-print"><div class="row" style="flex-wrap:wrap"><b>Quick fill</b>
+      ${sug.last ? '<button type="button" class="btn" data-fill="last">Same as last order</button>' : ''}
+      <button type="button" class="btn" data-fill="usual">Usual for this weekday</button>
+      <span class="muted">Fills the quantities; you can change them before sending.</span></div></div>` : ''}
     ${submitted ? `<div class="note">This order is already with the ${esc(srcName.toLowerCase())} and waiting for approval. Your changes replace the current quantities.</div>` : ''}
     <div class="card"><div class="card-h no-print"><input class="input grow" id="search" placeholder="Search item or code… / بحث" style="min-width:180px">
       <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" id="only"> Only items I entered</label></div>
@@ -561,7 +572,26 @@ async function OrderEditor(main, params, query) {
   };
   main.addEventListener('input', (e) => { if (e.target.matches('.qty')) { state.dirty = true; read(); } if (e.target.id === 'search') filter(); });
   $('#only', main).onchange = filter;
+  const showDeadline = () => {
+    const dl = deadlines[o ? date : $('#odate', main).value];
+    $('#deadline', main).textContent = dl ? `Ordering for this day closes ${fmtTime(dl)}` : '';
+  };
+  showDeadline();
+  if ($('#odate', main)) $('#odate', main).onchange = showDeadline;
   main.addEventListener('click', async (e) => {
+    const fill = e.target.dataset.fill;
+    if (fill) {
+      // ask again for the day now chosen, so "usual" matches its weekday
+      const day = o ? date : $('#odate', main).value;
+      const src2 = (await GET(`/api/branch/suggest?source=${src.id}&date=${day}`))[fill];
+      if (!src2) { toast(fill === 'usual' ? 'Not enough earlier orders on this weekday yet to work out a usual order' : 'No earlier order to copy', true); return; }
+      if ($$('.irow.has', main).length && !await modal({ title: 'Replace the quantities you entered?', ok: 'Replace' })) return;
+      const want = new Map(src2.lines.map((l) => [l.item_id, l.quantity]));
+      for (const r of $$('.irow', main)) $('.qty', r).value = want.get(Number(r.dataset.id)) || '';
+      state.dirty = true; read();
+      toast(`${src2.lines.length} items filled — check and send`);
+      return;
+    }
     const d = e.target.dataset.d;
     if (d) {
       const inp = $('.qty', e.target.closest('.stepper'));

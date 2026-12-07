@@ -120,7 +120,7 @@ On Windows you can instead double-click `spicymeal-wms/Start SpicyMeal (Windows)
 
 - **Sign-in:** username and password on the app's own login page. The `users.email` column holds the username, which is now a plain name such as `cfo` or `jish`. Passwords are hashed with scrypt.
 - **Sessions:** a random token is stored in the `sessions` table and sent as an `HttpOnly; SameSite=Strict` cookie (`wms_session`), valid 12 hours. `Secure` is added when `COOKIE_SECURE=1`.
-- **Accounts:** 27. Each gets its own random temporary password (written to `data/new-passwords.txt`, never to Git) and must choose a password of at least 8 characters at first sign-in. `npm run reset-password` issues new temporary passwords. There is no single sign-on and no admin screen for users. 10 wrong passwords lock that username for 15 minutes from that address.
+- **Accounts:** 27. Each gets its own random temporary password (written to `data/new-passwords.txt`, never to Git) and must choose a password of at least 8 characters at first sign-in. `npm run reset-password` issues new temporary passwords. There is no single sign-on. Since v6 an administrator account (`admin`, role ADMIN) manages users, branches, items and the order cut-off from the app. 10 wrong passwords lock that username for 15 minutes from that address.
 - **Permissions:** every API route lists the roles allowed. Branch users are limited to their own branch on the server; managers to their own source (warehouse or factory).
 
 | Role (in database) | Users now | Can do |
@@ -272,8 +272,6 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - The language switch no longer reloads endlessly in browsers that block site storage.
 
 **Unfinished or not built:**
-- No admin screen for users, branches, drivers or items
-- No order cut-off time
 - No losses/waste report
 - No decimal (kg) quantities or expected cutting yields for the factory
 - No built-in HTTPS (needs a reverse proxy)

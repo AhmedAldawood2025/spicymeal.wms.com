@@ -333,3 +333,4 @@ table.t { width: 100%; border-collapse: collapse; }
 [dir="rtl"] .code, [dir="rtl"] .iban, [dir="rtl"] input[type="number"], [dir="rtl"] input[type="date"] { direction: ltr; unicode-bidi: isolate; }
 @media (max-width: 860px) { [dir="rtl"] #toasts { right: 16px; } [dir="rtl"] .doc-title { text-align: right; } }
 .side-foot .lang-btn { text-decoration: none; border: 1px solid currentColor; padding: 0 6px; }
+[dir="rtl"] #toasts { bottom: 92px; } /* clear of the action bar buttons, which sit on the left in Arabic */

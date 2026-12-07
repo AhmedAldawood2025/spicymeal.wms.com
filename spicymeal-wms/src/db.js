@@ -31,11 +31,12 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN')),
+  role TEXT NOT NULL CHECK (role IN ('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN')),
   branch_id INTEGER REFERENCES branches(id),
   active INTEGER NOT NULL DEFAULT 1,
   warehouse_id INTEGER REFERENCES warehouses(id),
   driver_id INTEGER REFERENCES drivers(id),
+  must_change_password INTEGER NOT NULL DEFAULT 0,
   CHECK (role <> 'BRANCH' OR branch_id IS NOT NULL),
   CHECK (role <> 'DRIVER' OR driver_id IS NOT NULL)
 );
@@ -417,6 +418,8 @@ function syncItems(db) {
   db.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)');
   const cur = db.prepare("SELECT value FROM app_meta WHERE key='items_version'").get()?.value;
   if (cur === seed.ITEMS_VERSION) return false;
+  // Once the administrator edits items in the app, the app is the item master: the built-in list no longer overrides it.
+  if (cur && db.prepare("SELECT 1 FROM app_meta WHERE key='items.managed_in_app'").get()) return false;
   const whId = { WAREHOUSE: 1, FACTORY: FACTORY_ID };
   transaction(db)(() => {
     const up = db.prepare(`INSERT INTO items (item_code, item_name, item_name_ar, category, sort_order, warehouse_id, orderable, active)
@@ -579,15 +582,17 @@ function ensureLateColumns(db) {
   return changed;
 }
 
-// v3 → v4 (CFO) and v4 → v5 (maintenance roles): the users CHECK constraint needs a rebuild; ids kept.
-const ALL_ROLES = "('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN')";
-function migrateToV4(db) {
+// v3 → v4 (CFO), v4 → v5 (maintenance roles), v5 → v6 (ADMIN): the users CHECK constraint needs a rebuild; ids kept.
+const ALL_ROLES = "('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN')";
+const USER_COLS = ['id', 'name', 'email', 'password_hash', 'role', 'branch_id', 'active', 'warehouse_id', 'driver_id', 'must_change_password'];
+function migrateUserRoles(db) {
   const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE name='users'").get().sql;
-  if (usersSql.includes("'TECHNICIAN'")) return;
+  if (usersSql.includes("'ADMIN'")) return;
+  const copy = USER_COLS.filter((c) => hasColumn(db, 'users', c)).join(', ');
   db.exec('PRAGMA foreign_keys = OFF');
   try {
     transaction(db)(() => {
-      db.exec(`CREATE TABLE users_v4 (
+      db.exec(`CREATE TABLE users_new (
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -597,17 +602,26 @@ function migrateToV4(db) {
         active INTEGER NOT NULL DEFAULT 1,
         warehouse_id INTEGER REFERENCES warehouses(id),
         driver_id INTEGER REFERENCES drivers(id),
+        must_change_password INTEGER NOT NULL DEFAULT 0,
         CHECK (role <> 'BRANCH' OR branch_id IS NOT NULL),
         CHECK (role <> 'DRIVER' OR driver_id IS NOT NULL));
-      INSERT INTO users_v4 (id, name, email, password_hash, role, branch_id, active, warehouse_id, driver_id)
-        SELECT id, name, email, password_hash, role, branch_id, active, warehouse_id, driver_id FROM users;
+      INSERT INTO users_new (${copy}) SELECT ${copy} FROM users;
       DROP TABLE users;
-      ALTER TABLE users_v4 RENAME TO users;`);
+      ALTER TABLE users_new RENAME TO users;`);
     });
   } finally {
     db.exec('PRAGMA foreign_keys = ON');
   }
   if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Database upgrade (users roles) failed foreign key check');
+}
+
+// v6: the administrator account (users, branches, items and settings are managed in the app).
+function seedV6(db) {
+  transaction(db)(() => {
+    if (!db.prepare("SELECT 1 FROM users WHERE role='ADMIN'").get()) {
+      db.prepare("INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES ('Administrator', 'admin', ?, 'ADMIN')").run(hashPassword(DEFAULT_PASSWORD));
+    }
+  });
 }
 
 function seedV5(db) {
@@ -645,7 +659,7 @@ function openDb(file) {
   const existing = hasTable(db, 'items');
   if (version < 2 && existing) { migrateToV2(db); migrated = true; }
   if (version < 3 && existing) { migrateToV3(db); migrated = true; }
-  if (version < 5 && existing) { migrateToV4(db); migrated = true; }
+  if (version < 6 && existing) { migrateUserRoles(db); migrated = true; }
   if (existing && ensureLateColumns(db)) migrated = true;
   db.exec(SCHEMA);
   ensureLateColumns(db);
@@ -654,7 +668,8 @@ function openDb(file) {
   const itemsSynced = syncItems(db);
   if (version < 3) seedDriverLogins(db);
   if (version < 4) seedV4(db);
-  if (version < 5) { seedV5(db); db.exec('PRAGMA user_version = 5'); }
+  if (version < 5) seedV5(db);
+  if (version < 6) { seedV6(db); db.exec('PRAGMA user_version = 6'); }
   db.tx = transaction(db);
   return { db, seeded, migrated, itemsSynced };
 }

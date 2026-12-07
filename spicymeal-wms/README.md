@@ -78,6 +78,7 @@ After 10 wrong passwords, that username is blocked for 15 minutes.
 
 | Role | Username |
 |---|---|
+| Administrator (users, branches, items, settings) | `admin` |
 | Warehouse Manager | `warehouse` |
 | Factory Manager | `factory` |
 | Accountant | `accounts` |
@@ -87,7 +88,11 @@ After 10 wrong passwords, that username is blocked for 15 minutes.
 | Drivers | `driver1`, `driver2`, `driver3` (new drivers get a login from Drivers → Add driver) |
 | Branch (one per branch) | `<branch>`, e.g. `jish`, `awjam`, `dhahiyah`, `citymall` |
 
-Forgotten passwords and new users:
+**Day to day, the administrator does this in the app** (sign in as `admin`): add and switch off users,
+reset passwords, add or close branches, add and edit items, and set the order cut-off time.
+The commands below do the same from the server and are only needed if the administrator is locked out.
+
+Forgotten passwords and new users (command line):
 
 ```bash
 npm run reset-password -- jish                     # new temporary password for one person
@@ -97,6 +102,13 @@ npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish
 ```
 
 Both show the temporary password and add it to `data/new-passwords.txt`.
+
+## Ordering rules for branches
+
+* **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
+  or change an order for that day; the warehouse can still adjust accepted quantities. Off by default.
+* **Quick fill** on the order screen: *Same as last order*, or *Usual for this weekday* (the branch's average
+  for that weekday over the last 8 weeks, from at least two earlier orders).
 
 ## Arabic / English
 
@@ -126,6 +138,7 @@ src/services.js   business rules (orders, ledger, picking, receiving, counts, re
 src/finance.js    accounts & CFO: costs, valued reports, invoices, payment requests, month-end, change log
 src/maintenance.js  maintenance: requests, mandatory schedules, licenses & documents, technicians, contractor bills
 src/db.js         schema and master-data seed
+src/admin.js      administrator: users, branches, items, settings; order suggestions
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet

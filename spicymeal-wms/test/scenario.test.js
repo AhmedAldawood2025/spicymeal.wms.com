@@ -910,3 +910,101 @@ test('daily backup: one complete copy per day, old ones pruned', () => {
     assert.equal(fs.readdirSync(dir).length, KEEP, `keeps the newest ${KEEP}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('administrator: users, branches and items are managed in the app', () => {
+  const AD = require('../src/admin');
+  const { db, user, mgr } = setup();
+  const admin = user('admin');
+  assert.equal(admin.role, 'ADMIN');
+
+  // users
+  const u = AD.addUser(db, admin, { name: 'Sara', username: 'Sara', role: 'ACCOUNTANT' });
+  assert.equal(u.username, 'sara');
+  assert.match(u.temp_password, /^.{4}-.{4}$/);
+  assert.equal(user('sara').must_change_password, 1);
+  assert.throws(() => AD.addUser(db, admin, { name: 'Sara 2', username: 'sara', role: 'CFO' }), /already used/);
+  assert.throws(() => AD.addUser(db, admin, { name: 'X', username: 'x y', role: 'CFO' }), /Username/);
+  assert.throws(() => AD.addUser(db, admin, { name: 'B', username: 'nobranch', role: 'BRANCH' }), /branch/i);
+  AD.updateUser(db, admin, user('sara').id, { active: 0 });
+  assert.equal(user('sara').active, 0);
+  assert.throws(() => AD.updateUser(db, admin, admin.id, { active: 0 }), /own account/);
+  assert.throws(() => AD.resetUserPassword(db, admin, user('sara').id), /Switch the user on/);
+  const r = AD.resetUserPassword(db, admin, user('cfo').id);
+  assert.equal(r.username, 'cfo');
+  assert.equal(user('cfo').must_change_password, 1);
+
+  // branches: a new branch gets a code and its own login
+  const b = AD.addBranch(db, admin, { branch_name: 'Khobar' });
+  assert.equal(b.branch_code, 'B18');
+  assert.equal(user('khobar').branch_id, b.id);
+  assert.throws(() => AD.addBranch(db, admin, { branch_name: 'khobar' }), /already exists/);
+  const D = S.today();
+  const o = S.saveBranchOrder(db, user('khobar'), { date: D, source: 1, submit: true, lines: [{ item_id: db.prepare("SELECT id FROM items WHERE item_code='W0001'").get().id, quantity: 3 }] });
+  assert.throws(() => AD.updateBranch(db, admin, b.id, { active: 0 }), /in progress/);
+  S.rejectOrder(db, mgr, o.id, { reason: 'test' });
+  AD.updateBranch(db, admin, b.id, { active: 0 });
+  assert.equal(user('khobar').active, 0, 'closing a branch switches off its login');
+
+  // items: added in the app, and the built-in list no longer overrides them
+  const it = AD.addItem(db, admin, { item_code: 'w0090', item_name: 'Paper cups', item_name_ar: 'أكواب ورق', category: 'Paper Products', unit: 'carton', warehouse_id: 1 });
+  assert.equal(it.item_code, 'W0090');
+  assert.ok(S.listItems(db, { warehouse_id: 1, orderableOnly: true }).some((i) => i.item_code === 'W0090'), 'branches can order it');
+  assert.throws(() => AD.addItem(db, admin, { item_code: 'W0090', item_name: 'x', category: 'y', warehouse_id: 1 }), /already exists/);
+  AD.updateItem(db, admin, it.id, { item_name: 'Paper cups 8oz', active: 0 });
+  assert.ok(!S.listItems(db, { warehouse_id: 1 }).some((i) => i.item_code === 'W0090'), 'switched-off items disappear from lists');
+  assert.equal(db.prepare("SELECT value FROM app_meta WHERE key='items.managed_in_app'").get().value, '1');
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action IN ('USER_ADDED','BRANCH_ADDED','ITEM_ADDED','ITEM_CHANGED')").get().n >= 4, 'admin actions are in the change log');
+});
+
+test('order cut-off: branches cannot send or change orders after the deadline', () => {
+  const AD = require('../src/admin');
+  const { db, user, item, mgr } = setup();
+  const admin = user('admin'), jish = user('jish'), FF = item('W0001');
+  const T = S.today(), tomorrow = S.addDays(T, 1), dayAfter = S.addDays(T, 2);
+  // no cut-off: everything as before
+  assert.equal(S.orderDeadline(db, tomorrow), null);
+  // a cut-off that has already passed for tomorrow: 00:00 the day before delivery (= start of today)
+  AD.setSettings(db, admin, { cutoff_time: '00:00', cutoff_days: 1 });
+  assert.equal(S.orderingClosed(db, tomorrow), true);
+  assert.equal(S.orderingClosed(db, dayAfter), false);
+  assert.throws(() => S.saveBranchOrder(db, jish, { date: tomorrow, source: 1, submit: true, lines: [{ item_id: FF, quantity: 5 }] }), /closed at 00:00/);
+  const info = S.newOrderInfo(db, jish, 1);
+  assert.equal(info.suggested_date, dayAfter, 'first free date skips closed days');
+  assert.ok(info.deadlines[dayAfter]);
+  const o = S.saveBranchOrder(db, jish, { date: dayAfter, source: 1, submit: true, lines: [{ item_id: FF, quantity: 5 }] });
+  // the deadline for that order passes → the branch can no longer change it, the manager still can
+  AD.setSettings(db, admin, { cutoff_time: '00:00', cutoff_days: 2 });
+  assert.throws(() => S.saveBranchOrder(db, jish, { order_id: o.id, submit: true, lines: [{ item_id: FF, quantity: 9 }] }), /call the warehouse/);
+  S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 4 }] });
+  assert.equal(S.getOrder(db, mgr, o.id).status, 'ACCEPTED');
+  assert.throws(() => AD.setSettings(db, admin, { cutoff_time: '25:00' }), /Time must look like/);
+  // a draft that missed its deadline does not block the next order
+  AD.setSettings(db, admin, { cutoff_time: '', cutoff_days: 1 });
+  const awjam = user('awjam');
+  S.saveBranchOrder(db, awjam, { date: tomorrow, source: 1, submit: false, lines: [{ item_id: FF, quantity: 2 }] });
+  AD.setSettings(db, admin, { cutoff_time: '00:00', cutoff_days: 1 });
+  assert.equal(S.newOrderInfo(db, awjam, 1).open_order, null);
+  assert.ok(S.saveBranchOrder(db, awjam, { date: dayAfter, source: 1, submit: true, lines: [{ item_id: FF, quantity: 2 }] }).id);
+});
+
+test('order suggestions: last order and the usual order for that weekday', () => {
+  const AD = require('../src/admin');
+  const { db, user, item, mgr } = setup();
+  const jish = user('jish'), FF = item('W0001'), PW = item('W0002');
+  const T = S.today();
+  assert.deepEqual(AD.orderSuggestions(db, jish, { source: 1, date: T }), { last: null, usual: null });
+  // three earlier orders on the same weekday: 10, 20, 30 fries; wedges only once (4)
+  const past = db.prepare("INSERT INTO orders (branch_id, warehouse_id, order_date, status, created_by, created_at) VALUES (?, 1, ?, 'RECEIVED', ?, ?)");
+  const line = db.prepare('INSERT INTO order_items (order_id, item_id, requested_quantity, accepted_quantity) VALUES (?,?,?,?)');
+  [[7, 10, 0], [14, 20, 4], [21, 30, 0]].forEach(([back, ff, pw]) => {
+    const oid = Number(past.run(jish.branch_id, S.addDays(T, -back), jish.id, S.now()).lastInsertRowid);
+    line.run(oid, FF, ff, ff); if (pw) line.run(oid, PW, pw, pw);
+  });
+  const s = AD.orderSuggestions(db, jish, { source: 1, date: T });
+  assert.equal(s.last.order_date, S.addDays(T, -7));
+  assert.deepEqual(s.last.lines, [{ item_id: FF, quantity: 10 }]);
+  assert.equal(s.usual.orders, 3);
+  assert.deepEqual(s.usual.lines.sort((a, b) => a.item_id - b.item_id), [{ item_id: FF, quantity: 20 }, { item_id: PW, quantity: 1 }]);
+  // another branch's history is not used
+  assert.equal(AD.orderSuggestions(db, user('awjam'), { source: 1, date: T }).last, null);
+});

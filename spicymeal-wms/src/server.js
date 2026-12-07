@@ -9,10 +9,11 @@ const { backupNow } = require('./backup');
 const S = require('./services');
 const F = require('./finance');
 const M = require('./maintenance');
+const AD = require('./admin');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
-const MGR = 'WAREHOUSE_MANAGER', BR = 'BRANCH', ACC = 'ACCOUNTANT', DRV = 'DRIVER', CFO = 'CFO', SUP = 'MAINT_SUPERVISOR', TEC = 'TECHNICIAN';
+const MGR = 'WAREHOUSE_MANAGER', BR = 'BRANCH', ACC = 'ACCOUNTANT', DRV = 'DRIVER', CFO = 'CFO', SUP = 'MAINT_SUPERVISOR', TEC = 'TECHNICIAN', ADM = 'ADMIN';
 
 // ───── tiny router ─────
 const routes = [];
@@ -77,7 +78,7 @@ route('POST', '/api/me/password', [], ({ db, user, body, token }) => {
 });
 
 // Shared reference data
-route('GET', '/api/sources', [BR, MGR, ACC, CFO], ({ db }) => S.listSources(db));
+route('GET', '/api/sources', [BR, MGR, ACC, CFO, ADM], ({ db }) => S.listSources(db));
 route('GET', '/api/items', [BR, MGR, ACC, CFO], ({ db, user, query }) => (
   user.role === BR ? S.listItems(db, { warehouse_id: Number(query.source) || 1, orderableOnly: true })
     : user.role === MGR ? S.listItems(db, { warehouse_id: user.warehouse_id || 1 })
@@ -91,6 +92,8 @@ route('GET', '/api/branch/home', [BR], ({ db, user }) => S.branchHome(db, user))
 route('GET', '/api/branch/order', [BR], ({ db, user, query }) => S.branchOrderForDate(db, user, branchDate(query.date), query.source));
 route('PUT', '/api/branch/order', [BR], ({ db, user, body }) => S.saveBranchOrder(db, user, body.order_id ? { ...body, date: undefined } : { ...body, date: branchDate(body.date) }));
 route('GET', '/api/branch/new-order', [BR], ({ db, user, query }) => S.newOrderInfo(db, user, query.source));
+route('GET', '/api/branch/suggest', [BR], ({ db, user, query }) => AD.orderSuggestions(db, user, query));
+route('GET', '/api/branch/cutoff', [BR], ({ db, query }) => ({ deadline: S.orderDeadline(db, S.reqDate(query.date)), closed: S.orderingClosed(db, query.date) }));
 
 // Branches may order for today or up to 7 days ahead — never for a past date.
 function branchDate(d) {
@@ -101,6 +104,21 @@ function branchDate(d) {
   return d;
 }
 route('POST', '/api/branch/orders/:id/receive', [BR], ({ db, user, params, body }) => S.confirmReceiving(db, user, params.id, body));
+
+// Administrator: users, branches, items and settings
+route('GET', '/api/admin/home', [ADM], ({ db }) => AD.adminHome(db));
+route('GET', '/api/admin/users', [ADM], ({ db }) => AD.listUsers(db));
+route('POST', '/api/admin/users', [ADM], ({ db, user, body }) => AD.addUser(db, user, body));
+route('PUT', '/api/admin/users/:id', [ADM], ({ db, user, params, body }) => AD.updateUser(db, user, params.id, body));
+route('POST', '/api/admin/users/:id/reset-password', [ADM], ({ db, user, params }) => AD.resetUserPassword(db, user, params.id));
+route('GET', '/api/admin/branches', [ADM], ({ db }) => AD.listBranches(db));
+route('POST', '/api/admin/branches', [ADM], ({ db, user, body }) => AD.addBranch(db, user, body));
+route('PUT', '/api/admin/branches/:id', [ADM], ({ db, user, params, body }) => AD.updateBranch(db, user, params.id, body));
+route('GET', '/api/admin/items', [ADM], ({ db }) => AD.listItems(db));
+route('POST', '/api/admin/items', [ADM], ({ db, user, body }) => AD.addItem(db, user, body));
+route('PUT', '/api/admin/items/:id', [ADM], ({ db, user, params, body }) => AD.updateItem(db, user, params.id, body));
+route('GET', '/api/admin/settings', [ADM], ({ db }) => AD.getSettings(db));
+route('PUT', '/api/admin/settings', [ADM], ({ db, user, body }) => AD.setSettings(db, user, body));
 
 // Warehouse manager
 route('GET', '/api/manager/home', [MGR], ({ db, user }) => S.managerHome(db, user));

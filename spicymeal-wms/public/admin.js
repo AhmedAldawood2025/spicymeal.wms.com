@@ -1,0 +1,143 @@
+'use strict';
+/* SpicyMeal WMS — administrator screens: users, branches, items, settings. */
+
+const ADMIN_ROLES = [['BRANCH', 'Branch'], ['WAREHOUSE_MANAGER', 'Warehouse / Factory Manager'], ['ACCOUNTANT', 'Accountant'], ['CFO', 'CFO'],
+  ['MAINT_SUPERVISOR', 'Maintenance Supervisor'], ['TECHNICIAN', 'Technician'], ['ADMIN', 'Administrator']];
+const YES_NO = [['1', 'Yes'], ['0', 'No']];
+const CUTOFF_DAYS = [['1', 'The day before delivery'], ['0', 'On the delivery day'], ['2', 'Two days before delivery']];
+const cutoffText = (s) => (s.cutoff_time ? `${s.cutoff_time} · ${CUTOFF_DAYS.find((d) => Number(d[0]) === s.cutoff_days)[1].toLowerCase()}` : 'No cut-off');
+
+// Shows a temporary password once, large enough to read out or copy.
+function showTempPassword(title, r) {
+  return modal({ title, ok: 'Done', cancel: null, body: `<p>Give these to the person. They will choose their own password when they first sign in.</p>
+    <div class="summary" style="margin-top:10px"><div><div class="k">Username</div><div class="v code" data-noi18n style="font-size:18px">${esc(r.username)}</div></div>
+    <div><div class="k">Temporary password</div><div class="v code" data-noi18n style="font-size:18px">${esc(r.temp_password)}</div></div></div>
+    <p class="muted" style="margin-top:10px">This password is shown only now. If it is lost, use “Reset password”.</p>` });
+}
+
+async function AdminHome(main) {
+  const h = await GET('/api/admin/home');
+  const tile = (v, l, href, hot) => `<a class="card tile ${hot ? 'hot' : ''}" href="${href}"><div class="v">${v}</div><div class="l">${l}</div></a>`;
+  main.innerHTML = head('Administration', 'Users, branches, items and settings') + `<div class="stack">
+    <div class="tiles">
+      ${tile(h.users, 'Active users', '#/users')}
+      ${tile(h.waiting_password, 'Have not chosen a password yet', '#/users', h.waiting_password > 0)}
+      ${tile(h.branches, 'Branches', '#/branches')}
+      ${tile(h.items, 'Active items', '#/items')}
+    </div>
+    <div class="card card-b"><div class="row" style="justify-content:space-between"><div><div class="k">Order cut-off</div><div style="font-weight:600">${esc(cutoffText(h.settings))}</div></div>
+      <a class="btn" href="#/settings">Change</a></div></div></div>`;
+  clickRows(main);
+}
+
+async function AdminUsers(main) {
+  const [list, branches, srcs] = await Promise.all([GET('/api/admin/users'), GET('/api/admin/branches'), sources()]);
+  const where = (u) => (u.branch_name ? esc(u.branch_name) : u.role === 'WAREHOUSE_MANAGER' ? esc(srcLabel(u.source_code, u.source_name)) : '<span class="muted">—</span>');
+  const status = (u) => (!u.active ? '<span class="badge">Switched off</span>' : u.must_change_password ? '<span class="badge b-SUBMITTED">Has not chosen a password</span>' : '<span class="badge b-RECEIVED">Active</span>');
+  main.innerHTML = head('Users', 'Everyone who can sign in', '<button class="btn primary" id="uadd">Add user</button>') + `<div class="stack">
+    <div class="card"><div class="card-h no-print"><input class="input grow" id="usearch" placeholder="Search name or username…" style="min-width:180px"></div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Branch / source</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((u) => `<tr class="${u.active ? '' : 'dim'}" data-s="${esc((u.name + ' ' + u.username).toLowerCase())}"><td><b>${esc(u.name)}</b></td><td class="code" data-noi18n>${esc(u.username)}</td>
+      <td>${esc(u.role === 'WAREHOUSE_MANAGER' ? 'Manager' : ROLE_LABEL[u.role] || u.role)}</td><td>${where(u)}</td><td>${status(u)}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-edit="${u.id}">Edit</button> ${u.active ? `<button class="btn sm" data-reset="${u.id}">Reset password</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="card-b muted">Drivers are added by the warehouse manager under Drivers, and technicians by the maintenance supervisor. You can reset their passwords here.</div></div></div>`;
+  $('#usearch', main).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$('tbody tr', main).forEach((r) => { r.hidden = !!q && !r.dataset.s.includes(q); }); };
+  $('#uadd', main).onclick = async () => {
+    const v = await formModal({ title: 'Add user', ok: 'Create user', note: '<p class="muted">A temporary password is created for you to hand over.</p>', fields: [
+      { name: 'name', label: 'Name', required: true }, { name: 'username', label: 'Username', required: true, placeholder: 'e.g. ali', attrs: 'autocapitalize="none"' },
+      { name: 'role', label: 'Role', options: ADMIN_ROLES, value: 'BRANCH' },
+      { name: 'branch_id', label: 'Branch (for a branch user)', options: [['', '—'], ...branches.filter((b) => b.active).map((b) => [b.id, b.branch_name])] },
+      { name: 'warehouse_id', label: 'Warehouse or factory (for a manager)', options: [['', '—'], ...srcs.map((s) => [s.id, srcLabel(s.code, s.name)])] }] });
+    if (!v) return;
+    try { const r = await api('POST', '/api/admin/users', v); await showTempPassword('User created', r); router(); } catch (err) { toast(err.message, true); }
+  };
+  main.addEventListener('click', async (e) => {
+    const ed = e.target.dataset.edit, rs = e.target.dataset.reset;
+    if (ed) {
+      const u = list.find((x) => x.id === Number(ed));
+      const v = await formModal({ title: `Edit ${u.name}`, fields: [{ name: 'name', label: 'Name', value: u.name, required: true },
+        { name: 'active', label: 'Can sign in', options: YES_NO, value: u.active ? '1' : '0' }] });
+      if (v) { try { await api('PUT', '/api/admin/users/' + u.id, v); toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+    }
+    if (rs) {
+      const u = list.find((x) => x.id === Number(rs));
+      if (!await modal({ title: `Reset password for ${u.name}?`, body: '<p>They are signed out everywhere and must use a new temporary password.</p>', ok: 'Reset password' })) return;
+      try { const r = await api('POST', `/api/admin/users/${u.id}/reset-password`, {}); await showTempPassword('New temporary password', r); router(); } catch (err) { toast(err.message, true); }
+    }
+  });
+}
+
+async function AdminBranches(main) {
+  const list = await GET('/api/admin/branches');
+  main.innerHTML = head('Branches', 'Each branch has its own login for ordering and receiving', '<button class="btn primary" id="badd">Add branch</button>') + `<div class="stack">
+    <div class="card"><div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Branch</th><th>Login</th><th>Default driver</th><th class="num">Orders</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((b) => `<tr class="${b.active ? '' : 'dim'}"><td class="code">${esc(b.branch_code)}</td><td><b>${esc(b.branch_name)}</b></td><td class="code" data-noi18n>${esc(b.usernames || '—')}</td>
+      <td>${esc(b.default_driver_name || '—')}</td><td class="num">${n0(b.orders)}</td><td>${b.active ? '<span class="badge b-RECEIVED">Open</span>' : '<span class="badge">Closed</span>'}</td>
+      <td><button class="btn sm" data-edit="${b.id}">Edit</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="card-b muted">The default driver and delivery order are set by the warehouse manager under Drivers &amp; Picking.</div></div></div>`;
+  $('#badd', main).onclick = async () => {
+    const v = await formModal({ title: 'Add branch', ok: 'Create branch', note: '<p class="muted">A login for the branch is created with a temporary password.</p>',
+      fields: [{ name: 'branch_name', label: 'Branch name', required: true, full: true }] });
+    if (!v) return;
+    try { const r = await api('POST', '/api/admin/branches', v); await showTempPassword(`Branch created (${r.branch_code})`, r); router(); } catch (err) { toast(err.message, true); }
+  };
+  main.addEventListener('click', async (e) => {
+    const ed = e.target.dataset.edit; if (!ed) return;
+    const b = list.find((x) => x.id === Number(ed));
+    const v = await formModal({ title: `Edit ${b.branch_name}`, note: b.active ? '<p class="muted">Closing a branch switches off its logins. Its history is kept.</p>' : '',
+      fields: [{ name: 'branch_name', label: 'Branch name', value: b.branch_name, required: true }, { name: 'active', label: 'Open', options: YES_NO, value: b.active ? '1' : '0' }] });
+    if (v) { try { await api('PUT', '/api/admin/branches/' + b.id, v); toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+  });
+}
+
+async function AdminItems(main, params, query) {
+  const [list, srcs] = await Promise.all([GET('/api/admin/items'), sources()]);
+  const src = Number(query.source) || srcs[0].id;
+  const rows = list.filter((i) => i.warehouse_id === src);
+  const cats = [...new Set(rows.map((i) => i.category))];
+  const fields = (it) => [
+    ...(it ? [] : [{ name: 'item_code', label: 'Code', required: true, placeholder: src === srcs[0].id ? 'e.g. W0090' : 'e.g. F0040', attrs: 'autocapitalize="characters"' }]),
+    { name: 'item_name', label: 'English name', value: it?.item_name, required: true }, { name: 'item_name_ar', label: 'Arabic name', value: it?.item_name_ar, attrs: 'dir="rtl"' },
+    { name: 'category', label: 'Category', options: cats.map((c) => [c, c]), value: it?.category || cats[0] }, { name: 'new_category', label: '…or a new category', placeholder: 'Leave empty to use the list' },
+    { name: 'unit', label: 'Unit', value: it?.unit || 'unit', placeholder: 'carton, kg, bag…' },
+    { name: 'orderable', label: 'Branches can order it', options: YES_NO, value: it ? String(it.orderable) : '1' },
+    ...(it ? [{ name: 'active', label: 'In use', options: YES_NO, value: String(it.active) }] : [])];
+  const clean = (v) => { if (v.new_category && v.new_category.trim()) v.category = v.new_category.trim(); delete v.new_category; return v; };
+  main.innerHTML = head('Items', 'What the warehouse and the factory stock and supply', '<button class="btn primary" id="iadd">Add item</button>') + `<div class="stack">
+    <div class="card"><div class="card-h no-print"><div class="seg">${srcs.map((s) => `<a class="${s.id === src ? 'on' : ''}" href="#/items?source=${s.id}">${esc(srcLabel(s.code, s.name))}</a>`).join('')}</div>
+      <input class="input grow" id="isearch" placeholder="Search code or name…" style="min-width:180px"></div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th>Category</th><th>Unit</th><th>Branches order it</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map((i) => `<tr class="${i.active ? '' : 'dim'}" data-s="${esc((i.item_code + ' ' + i.item_name + ' ' + (i.item_name_ar || '')).toLowerCase())}"><td class="code">${esc(i.item_code)}</td><td>${itemCell(i)}</td>
+      <td>${esc(i.category)}</td><td>${esc(i.unit)}</td><td>${i.orderable ? 'Yes' : '<span class="muted">No</span>'}</td><td>${i.active ? '<span class="badge b-RECEIVED">In use</span>' : '<span class="badge">Not in use</span>'}</td>
+      <td><button class="btn sm" data-edit="${i.id}">Edit</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="card-b muted">An item’s code cannot be changed, and items are never deleted: switch one off instead so its history stays. Cost prices are set by accounts under Item Costs.</div></div></div>`;
+  $('#isearch', main).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$('tbody tr', main).forEach((r) => { r.hidden = !!q && !r.dataset.s.includes(q); }); };
+  $('#iadd', main).onclick = async () => {
+    const v = await formModal({ title: `Add item — ${srcLabel(srcs.find((s) => s.id === src).code, '')}`, ok: 'Add item', fields: fields(null) });
+    if (!v) return;
+    try { await api('POST', '/api/admin/items', { ...clean(v), warehouse_id: src }); state.items = null; toast('Item added'); router(); } catch (err) { toast(err.message, true); }
+  };
+  main.addEventListener('click', async (e) => {
+    const ed = e.target.dataset.edit; if (!ed) return;
+    const it = rows.find((x) => x.id === Number(ed));
+    const v = await formModal({ title: `Edit ${it.item_code}`, fields: fields(it) });
+    if (v) { try { await api('PUT', '/api/admin/items/' + it.id, clean(v)); state.items = null; toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+  });
+}
+
+async function AdminSettings(main) {
+  const s = await GET('/api/admin/settings');
+  main.innerHTML = head('Settings', 'Rules that apply to every branch') + `<form class="card card-b stack" id="sf" style="max-width:520px">
+    <div><h3 style="margin:0 0 4px">Order cut-off</h3><div class="muted">After this time, branches can no longer send or change an order for that delivery day. The warehouse can still adjust accepted quantities.</div></div>
+    <label class="f">Ordering closes at (leave empty for no cut-off)<input class="input" type="time" name="cutoff_time" value="${esc(s.cutoff_time)}"></label>
+    <label class="f">On which day<select class="input" name="cutoff_days">${CUTOFF_DAYS.map(([v, l]) => opt(v, l, String(s.cutoff_days))).join('')}</select></label>
+    <div class="note">Example: 22:00 and “the day before delivery” means Wednesday’s order must be sent by Tuesday 22:00.</div>
+    <button class="btn primary">Save settings</button></form>`;
+  $('#sf', main).onsubmit = async (e) => {
+    e.preventDefault();
+    await busy($('button', e.target), async () => { await api('PUT', '/api/admin/settings', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
+  };
+}
