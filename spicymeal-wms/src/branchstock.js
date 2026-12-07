@@ -86,6 +86,7 @@ function addWaste(db, user, { date, item_id, quantity, reason, note }) {
   if (!WASTE_REASONS.includes(reason)) throw bad('Choose a reason');
   const why = text(note, 300);
   if (reason === 'OTHER' && !why) throw bad('Write a short note explaining the reason');
+  S.assertOpen(db, date); // a closed month takes no new waste
   const cost = costAt(db).get(it.id, date)?.unit_cost_h ?? null;
   const wid = Number(db.prepare('INSERT INTO branch_waste (branch_id, waste_date, item_id, quantity, reason, note, unit_cost_h, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(user.branch_id, date, it.id, q, reason, why, cost, user.id, S.now()).lastInsertRowid);

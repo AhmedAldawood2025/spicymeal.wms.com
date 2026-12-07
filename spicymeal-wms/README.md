@@ -123,8 +123,7 @@ Both show the temporary password and add it to `data/new-passwords.txt`.
 * **Branch Stock** (managers, accounts, CFO, administrator): waste valued at cost by branch, reason and item with the
   photos; usage per branch between two counts; all transfers.
 * **Photos:** a branch can attach up to 3 photos when a delivery arrives damaged or short, and to a waste entry. They are
-  shrunk in the browser and stored in `data/uploads/` (not inside the database, so **not in the daily database backup**:
-  back up the whole `data` folder or use the hosting provider's server backups).
+  shrunk in the browser and stored in `data/uploads/`. The daily backup copies new photos into `data/backups/uploads/`.
 * **Expiry dates:** optional when receiving goods and recording production. **Expiry Dates** lists what has expired or
   will soon. Quantities are an estimate that assumes the oldest stock leaves first.
 * **Daily count list:** on Stock Count, *Today's list* shows the 10 items that have gone longest without a count.

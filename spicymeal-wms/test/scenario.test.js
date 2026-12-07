@@ -159,7 +159,7 @@ test('factory: separate orders, isolation between managers, production, accounta
   assert.equal(S.stockOf(db, RAW), 60);
   assert.equal(S.stockOf(db, WINGS), 160);
   assert.throws(() => S.recordProduction(db, fmgr, { date: D, inputs: [{ item_id: RAW, quantity: 1 }], outputs: [] }), /at least one produced/);
-  assert.throws(() => S.recordProduction(db, mgr, { date: D, outputs: [{ item_id: WINGS, quantity: 1 }] }), /Unknown/);
+  assert.throws(() => S.recordProduction(db, mgr, { date: D, outputs: [{ item_id: WINGS, quantity: 1 }] }), /Only the factory manager/);
   assert.equal(S.listProduction(db, fmgr).length, 1);
   assert.equal(S.listProduction(db, mgr).length, 0);
   assert.equal(S.inventory(db, fmgr).length, 34);
@@ -1419,4 +1419,43 @@ test('owner dashboard, branch scorecard and barcode lookup', () => {
   assert.throws(() => DBD.scanLookup(db, jish, { code: '999' }), /No item has the barcode 999/);
   AD.updateItem(db, adm, FF, { barcode: '' });
   assert.throws(() => DBD.scanLookup(db, jish, { code: '6281234567890' }), /No item/);
+});
+
+test('audit fixes: malformed request bodies, production is factory-only, photos are backed up, waste respects a closed month', async () => {
+  const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+  const { backupNow } = require('../src/backup');
+  const BS = require('../src/branchstock');
+  const { server, db } = createServer({ dbFile: ':memory:' });
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'warehouse', password: '1234' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const post = (p, raw) => fetch(base + p, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: raw }).then((r) => r.status);
+    // a body that is not a form, or a list with an empty entry, is refused cleanly instead of crashing
+    for (const raw of ['null', '[]', '5', '"x"', '{"lines":[null]}', '{"lines":[{"a":[null]}]}']) {
+      assert.equal(await post('/api/supplier-receipts', raw), 400, raw);
+      assert.equal(await post('/api/dispatch', raw), 400, raw);
+    }
+    assert.equal(await post('/api/supplier-receipts', '{bad'), 400);
+    const u = (e) => db.prepare('SELECT * FROM users WHERE email=?').get(e);
+    const FF = db.prepare("SELECT id FROM items WHERE item_code='W0001'").get().id, W2 = db.prepare("SELECT id FROM items WHERE item_code='W0002'").get().id;
+    assert.throws(() => S.recordProduction(db, u('warehouse'), { date: D, inputs: [{ item_id: FF, quantity: 1 }], outputs: [{ item_id: W2, quantity: 1 }] }), /Only the factory manager/);
+
+    // photos are copied with the backup, once
+    const up = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-up-')), bk = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-bk-'));
+    fs.writeFileSync(path.join(up, 'waste-1-abc.jpg'), 'photo');
+    backupNow(db, bk, { uploadsDir: up });
+    assert.equal(fs.readFileSync(path.join(bk, 'uploads', 'waste-1-abc.jpg'), 'utf8'), 'photo');
+    fs.writeFileSync(path.join(up, 'waste-2-def.jpg'), 'second');
+    backupNow(db, bk, { uploadsDir: up, force: true });
+    assert.deepEqual(fs.readdirSync(path.join(bk, 'uploads')).sort(), ['waste-1-abc.jpg', 'waste-2-def.jpg']);
+
+    // a closed month takes no new branch waste
+    const last = S.addDays(`${D.slice(0, 8)}01`, -1);
+    if (S.addDays(D, -5) <= last) { // only when yesterday's month is still inside the days a branch may enter
+      F.lockPeriod(db, u('accounts'), { month: last.slice(0, 7) });
+      assert.throws(() => BS.addWaste(db, u('jish'), { date: last, item_id: FF, quantity: 1, reason: 'SPILLED' }), /closed|locked/i);
+    }
+  } finally { server.close(); }
 });

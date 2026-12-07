@@ -312,7 +312,12 @@ function readBody(req, max = 1e6) {
     req.on('data', (c) => { size += c.length; if (size > max) { reject(new S.AppError(413, 'Request too large')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(new S.AppError(400, 'Invalid JSON')); }
+      let data;
+      try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return reject(new S.AppError(400, 'Invalid JSON')); }
+      // Every request body is a form: an object. Lists inside it never hold empty (null) entries.
+      const holes = (v, depth = 0) => depth > 6 || (Array.isArray(v) ? v.some((x) => x === null || holes(x, depth + 1)) : !!v && typeof v === 'object' && Object.values(v).some((x) => holes(x, depth + 1)));
+      if (data === null || typeof data !== 'object' || Array.isArray(data) || holes(data)) return reject(new S.AppError(400, 'Invalid data'));
+      resolve(data);
     });
     req.on('error', reject);
   });

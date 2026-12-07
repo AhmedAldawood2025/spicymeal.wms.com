@@ -1,14 +1,27 @@
 'use strict';
 // Daily backup: a complete copy of the database (SQLite VACUUM INTO, safe while the app runs),
-// one file per Riyadh calendar day, keeping the newest KEEP files.
+// one file per Riyadh calendar day, keeping the newest KEEP files. Photos (the uploads folder next to the
+// database) are copied alongside into backups/uploads; a photo never changes, so only new ones are copied.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const KEEP = 30;
 const riyadhDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 
-function backupNow(db, dir, { force = false } = {}) {
+function copyPhotos(from, to) {
+  if (!from || !fs.existsSync(from)) return 0;
+  fs.mkdirSync(to, { recursive: true });
+  let n = 0;
+  for (const f of fs.readdirSync(from)) {
+    const src = path.join(from, f), dst = path.join(to, f);
+    if (fs.statSync(src).isFile() && !fs.existsSync(dst)) { fs.copyFileSync(src, dst); n++; }
+  }
+  return n;
+}
+
+function backupNow(db, dir, { force = false, uploadsDir = db.uploadsDir } = {}) {
   fs.mkdirSync(dir, { recursive: true });
+  try { copyPhotos(uploadsDir, path.join(dir, 'uploads')); } catch (e) { console.error('Photo backup failed:', e.message); }
   const file = path.join(dir, `wms-${riyadhDay()}.db`);
   if (fs.existsSync(file)) {
     if (!force) return null;

@@ -583,6 +583,7 @@ const AR = {
   'The camera is blocked. Allow the camera for this site, or type the code below.': 'الكاميرا محجوبة. اسمح بالكاميرا لهذا الموقع أو اكتب الرمز أدناه.', 'The camera could not be opened. Type the code below.': 'تعذّر فتح الكاميرا. اكتب الرمز أدناه.',
   'No internet connection — changes cannot be saved until it is back': 'لا يوجد اتصال بالإنترنت — لا يمكن حفظ التغييرات حتى يعود', 'Back online': 'عاد الاتصال', 'Nothing was scanned': 'لم يُمسح شيء',
   'Another item already has that barcode': 'صنف آخر لديه هذا الباركود', 'Only the administrator and the CFO can see this': 'مدير النظام والمدير المالي فقط يمكنهما رؤية هذا',
+  'Only the factory manager records production': 'مدير المصنع فقط يسجّل الإنتاج', 'Invalid data': 'بيانات غير صحيحة',
   // ── factory: recipes, plan, yield check, labels ──
   'Recipes': 'الوصفات', 'Recipe': 'الوصفة', 'Production Plan': 'خطة الإنتاج', 'Yield Check': 'فحص الإنتاجية', 'Labels': 'الملصقات', 'Product': 'المنتج',
   'What one unit of each product should take': 'ما تحتاجه الوحدة الواحدة من كل منتج', 'used to check every batch and to plan production': 'تُستخدم لفحص كل دفعة وتخطيط الإنتاج',

@@ -736,6 +736,7 @@ function listStockCounts(db, user) {
 // ───────────────────────── production (factory) ─────────────────────────
 // Raw material used goes out of stock (PRODUCTION_INPUT), cut/produced items come in (PRODUCTION_OUTPUT), in one step.
 function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
+  if (whOf(user) !== 2) throw new AppError(403, 'Only the factory manager records production');
   reqDate(date);
   const collect = (list, field) => {
     const m = new Map();
