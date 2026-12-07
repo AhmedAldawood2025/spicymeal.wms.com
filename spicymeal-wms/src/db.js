@@ -336,6 +336,55 @@ CREATE TABLE IF NOT EXISTS payment_request_jobs (
   amount_h INTEGER NOT NULL,
   UNIQUE (request_id, job_id)
 );
+-- Purchasing (v7): orders to suppliers, and stock that leaves or returns outside normal orders
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id INTEGER PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,                 -- PO-YYYY-NNNN
+  supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+  warehouse_id INTEGER NOT NULL REFERENCES warehouses(id),
+  status TEXT NOT NULL CHECK (status IN ('DRAFT','PENDING_APPROVAL','APPROVED','PARTIALLY_RECEIVED','RECEIVED','CLOSED','REJECTED','CANCELLED')),
+  order_date TEXT NOT NULL,
+  expected_date TEXT,
+  notes TEXT,
+  total_h INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  placed_at TEXT,
+  approved_by INTEGER REFERENCES users(id),
+  approved_at TEXT,
+  rejected_by INTEGER REFERENCES users(id),
+  rejected_at TEXT,
+  reject_reason TEXT,
+  sent_at TEXT,
+  closed_at TEXT,
+  closed_by INTEGER REFERENCES users(id),
+  close_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_po_status ON purchase_orders(status);
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+  id INTEGER PRIMARY KEY,
+  po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  unit_price_h INTEGER NOT NULL CHECK (unit_price_h >= 0),
+  UNIQUE (po_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS stock_adjustments (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('WRITE_OFF','SUPPLIER_RETURN','BRANCH_RETURN')),
+  warehouse_id INTEGER NOT NULL REFERENCES warehouses(id),
+  adj_date TEXT NOT NULL,
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  reason TEXT NOT NULL,
+  note TEXT,
+  supplier_id INTEGER REFERENCES suppliers(id),
+  branch_id INTEGER REFERENCES branches(id),
+  unit_cost_h INTEGER,                         -- cost of the item on that date, kept for the losses report
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_adj_date ON stock_adjustments(adj_date);
 CREATE TABLE IF NOT EXISTS inventory_transactions (
   id INTEGER PRIMARY KEY,
   item_id INTEGER NOT NULL REFERENCES items(id),
@@ -568,7 +617,7 @@ function transaction(db) {
 const LATE_COLUMNS = {
   items: ['reorder_level INTEGER'],
   suppliers: ['vat_number TEXT', 'cr_number TEXT', 'contact_name TEXT', 'phone TEXT', 'email TEXT', 'address TEXT', 'bank_name TEXT', 'iban TEXT', 'payment_terms_days INTEGER'],
-  supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT'],
+  supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],
   supplier_receipt_items: ['unit_cost_h INTEGER'],
   payment_requests: ['paid_from TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],

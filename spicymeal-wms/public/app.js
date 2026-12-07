@@ -107,28 +107,28 @@ const roleLabel = (me) => (me.role === 'WAREHOUSE_MANAGER' ? `${srcLabel(me.ware
 
 const NAV = {
   BRANCH: [['#/home', 'Home', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/maintenance', 'Maintenance', 'tool']],
-  WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
-  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
-  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/stock-value', 'Stock Value', 'box'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
+  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
   DRIVER: [['#/home', 'Today', 'truck'], ['#/tasks', 'My Tasks', 'check'], ['#/maintenance', 'Maintenance', 'tool']],
   MAINT_SUPERVISOR: [['#/home', 'Home', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
   TECHNICIAN: [['#/home', 'My Jobs', 'tool']],
-  ADMIN: [['#/home', 'Home', 'home'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
+  ADMIN: [['#/home', 'Home', 'home'], ['#/po', 'Purchase Orders', 'file'], ['#/losses', 'Losses', 'cut'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
 };
 
 const ROUTES = {
   BRANCH: { home: BranchHome, order: BranchOrder, 'order/new': OrderEditor, 'order/:id': OrderEditor, orders: BranchOrders, 'orders/:id': OrderDetail, receiving: BranchReceivingList, 'receive/:id': BranchReceive, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
-  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, production: Production, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
+  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, po: PurchaseOrders, 'po/new': POEditor, 'po/:id/edit': POEditor, 'po/:id/receive': POReceive, 'po/:id': PODetail, adjust: StockAdjustments, losses: LossesReport, production: Production, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   ACCOUNTANT: null, CFO: null,
   DRIVER: { home: DriverToday, tasks: DriverTasks, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   MAINT_SUPERVISOR: { home: SupHome, jobs: Jobs, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, schedules: Schedules, documents: Documents, assets: Assets, technicians: Technicians, 'maint-costs': MaintCosts, account: Account },
   TECHNICIAN: { home: TechHome, 'maintenance/:id': MaintJob, account: Account },
-  ADMIN: { home: AdminHome, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
+  ADMIN: { home: AdminHome, po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
 };
 
 const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetail, summary: BranchSummary, statement: Statement, 'stock-value': StockValue, costs: ItemCosts,
   invoices: Invoices, 'invoices/:id': InvoiceDetail, requests: Requests, 'requests/new': NewRequest, 'requests/:id': RequestDetail, yield: Yield, periods: Periods, audit: AuditLog, settings: Settings,
-  'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
+  po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = FIN_ROUTES;
 const isFin = () => ['ACCOUNTANT', 'CFO'].includes(state.me?.role);
@@ -1039,7 +1039,8 @@ async function ItemLedger(main, { id }) {
   const l = await GET('/api/inventory/' + id);
   const ref = (t) => t.reference_type === 'ORDER' ? `<a href="#/orders/${t.reference_id}">Order #${t.reference_id}</a> · ${esc(t.branch_name)}`
     : t.reference_type === 'SUPPLIER_RECEIPT' ? `Receipt #${t.reference_id} · ${esc(t.supplier_name)}`
-      : t.reference_type === 'PRODUCTION' ? `<a href="#/production">Production #${t.reference_id}</a>` : `Count #${t.reference_id}`;
+      : t.reference_type === 'PRODUCTION' ? `<a href="#/production">Production #${t.reference_id}</a>`
+        : KIND_LABEL[t.reference_type] ? esc(t.note || '') : `Count #${t.reference_id}`;
   main.innerHTML = head(`${esc(l.item.item_name)} <span class="code" style="font-size:15px">${esc(l.item.item_code)}</span>`, `<span class="ar">${esc(l.item.item_name_ar || '')}</span> · ${esc(l.item.category)}`, '<a class="btn" href="#/inventory">Back to inventory</a>') + `
     <div class="stack"><div class="card card-b summary"><div><div class="k">Current stock</div><div class="v" style="font-size:28px">${n0(l.stock)}</div></div>
       <div><div class="k">Transactions</div><div class="v">${l.transactions.length}</div></div>
@@ -1052,7 +1053,7 @@ async function ItemLedger(main, { id }) {
       ${l.item.reorder_level !== null && l.stock <= l.item.reorder_level ? `<div class="note warn"><b>Reorder now:</b> stock ${n0(l.stock)} is at or below the reorder level (${l.item.reorder_level}).</div>` : ''}
     <div class="card"><div class="card-h"><h2>Stock ledger</h2><span class="muted">Newest first · every change and its source</span></div><div class="tbl-wrap"><table class="t">
       <thead><tr><th>Date & time</th><th>Type</th><th>Reference</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th>By</th><th>Note</th></tr></thead>
-      <tbody>${l.transactions.map((t) => `<tr><td>${fmtTime(t.created_at)}</td><td>${esc(TX_LABEL[t.transaction_type] || t.transaction_type)}</td><td>${ref(t)}</td>
+      <tbody>${l.transactions.map((t) => `<tr><td>${fmtTime(t.created_at)}</td><td>${esc(KIND_LABEL[t.reference_type] || TX_LABEL[t.transaction_type] || t.transaction_type)}</td><td>${ref(t)}</td>
         <td class="num pos">${t.direction > 0 ? '+' + t.quantity : ''}</td><td class="num neg">${t.direction < 0 ? '−' + t.quantity : ''}</td>
         <td class="num"><b>${n0(t.balance)}</b></td><td class="muted">${esc(t.created_by_name)}</td><td class="muted">${esc(t.note || '')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No movements yet.</td></tr>'}
       </tbody></table></div></div></div>`;

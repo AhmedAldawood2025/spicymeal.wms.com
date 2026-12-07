@@ -10,6 +10,7 @@ const S = require('./services');
 const F = require('./finance');
 const M = require('./maintenance');
 const AD = require('./admin');
+const P = require('./purchasing');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -119,6 +120,25 @@ route('POST', '/api/admin/items', [ADM], ({ db, user, body }) => AD.addItem(db, 
 route('PUT', '/api/admin/items/:id', [ADM], ({ db, user, params, body }) => AD.updateItem(db, user, params.id, body));
 route('GET', '/api/admin/settings', [ADM], ({ db }) => AD.getSettings(db));
 route('PUT', '/api/admin/settings', [ADM], ({ db, user, body }) => AD.setSettings(db, user, body));
+
+// Purchasing: managers order and receive, the administrator approves above the limit, accounts read
+const PO_SEE = [MGR, ADM, ACC, CFO];
+route('GET', '/api/po', PO_SEE, ({ db, user, query }) => P.listPOs(db, user, query));
+route('GET', '/api/po/hints', [MGR], ({ db, user }) => P.hints(db, user));
+route('GET', '/api/po/suggestions', [MGR], ({ db, user }) => P.reorderSuggestions(db, user));
+route('POST', '/api/po', [MGR], ({ db, user, body }) => P.savePO(db, user, { ...body, po_id: undefined }));
+route('GET', '/api/po/:id', PO_SEE, ({ db, user, params }) => P.getPO(db, user, params.id));
+route('PUT', '/api/po/:id', [MGR], ({ db, user, params, body }) => P.savePO(db, user, { ...body, po_id: params.id }));
+route('POST', '/api/po/:id/approve', [ADM], ({ db, user, params }) => P.approvePO(db, user, params.id));
+route('POST', '/api/po/:id/reject', [ADM], ({ db, user, params, body }) => P.rejectPO(db, user, params.id, body));
+route('POST', '/api/po/:id/sent', [MGR], ({ db, user, params }) => P.markSent(db, user, params.id));
+route('POST', '/api/po/:id/close', [MGR], ({ db, user, params, body }) => P.closePO(db, user, params.id, body));
+route('POST', '/api/po/:id/receive', [MGR], ({ db, user, params, body }) => P.receivePO(db, user, params.id, body));
+route('GET', '/api/adjustments', [MGR, ADM, ACC, CFO], ({ db, user, query }) => P.listAdjustments(db, user, query));
+route('POST', '/api/adjustments', [MGR], ({ db, user, body }) => P.addAdjustment(db, user, body));
+route('GET', '/api/reports/losses', [MGR, ADM, ACC, CFO], ({ db, user, query }) => P.lossesReport(db, user, query));
+route('GET', '/api/admin/purchasing', [ADM], ({ db }) => P.settings(db));
+route('PUT', '/api/admin/purchasing', [ADM], ({ db, user, body }) => P.setSettings(db, user, body));
 
 // Warehouse manager
 route('GET', '/api/manager/home', [MGR], ({ db, user }) => S.managerHome(db, user));

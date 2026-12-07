@@ -234,6 +234,7 @@ function adminHome(db) {
     waiting_password: n('SELECT COUNT(*) n FROM users WHERE active=1 AND must_change_password=1'),
     branches: n('SELECT COUNT(*) n FROM branches WHERE active=1'),
     items: n('SELECT COUNT(*) n FROM items WHERE active=1'),
+    po_pending: n("SELECT COUNT(*) n FROM purchase_orders WHERE status='PENDING_APPROVAL'"),
     settings: getSettings(db),
   };
 }

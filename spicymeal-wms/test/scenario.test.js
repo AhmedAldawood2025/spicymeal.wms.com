@@ -1008,3 +1008,125 @@ test('order suggestions: last order and the usual order for that weekday', () =>
   // another branch's history is not used
   assert.equal(AD.orderSuggestions(db, user('awjam'), { source: 1, date: T }).last, null);
 });
+
+test('purchase orders: approval above the limit, receiving, order/delivery/invoice comparison', () => {
+  const P = require('../src/purchasing');
+  const { db, mgr, fmgr, acc, user, item } = setup();
+  const admin = user('admin'), FF = item('W0001'), PW = item('W0002'), D = S.today();
+  assert.equal(P.settings(db).approval_limit_h, 500000, 'SAR 5,000 by default');
+
+  // small order → approved automatically
+  const small = P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 50, unit_price: '52.00' }] });
+  assert.equal(small.number, `PO-${D.slice(0, 4)}-0001`);
+  assert.equal(small.status, 'APPROVED');
+  assert.equal(small.total_h, 260000);
+
+  // draft, edited, then placed above the limit → waits for the administrator
+  const d = P.savePO(db, mgr, { supplier_name: 'ABC Food', lines: [{ item_id: FF, quantity: 10, unit_price: '52' }] });
+  assert.equal(d.status, 'DRAFT');
+  assert.throws(() => P.getPO(db, acc, d.id), /not found/i, 'drafts are private to the manager');
+  const big = P.savePO(db, mgr, { po_id: d.id, supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 100, unit_price: '52' }, { item_id: PW, quantity: 40, unit_price: '48.75' }] });
+  assert.equal(big.status, 'PENDING_APPROVAL');
+  assert.equal(big.total_h, 100 * 5200 + 40 * 4875);
+  assert.throws(() => P.savePO(db, mgr, { po_id: big.id, supplier_name: 'ABC Food', lines: [{ item_id: FF, quantity: 1, unit_price: '1' }] }), /already been placed/);
+  assert.throws(() => P.receivePO(db, mgr, big.id, { date: D, lines: [{ item_id: FF, quantity: 1 }] }), /waiting for approval/);
+  assert.throws(() => P.approvePO(db, mgr, big.id), /administrator/);
+  assert.throws(() => P.getPO(db, fmgr, big.id), /not found/i, 'the factory manager cannot see warehouse orders');
+  assert.equal(P.approvePO(db, admin, big.id).status, 'APPROVED');
+  assert.throws(() => P.approvePO(db, admin, big.id), /not waiting/);
+
+  // validation
+  assert.throws(() => P.savePO(db, mgr, { supplier_name: 'ABC Food', lines: [{ item_id: FF, quantity: 5 }] }), /unit price/);
+  assert.throws(() => P.savePO(db, mgr, { supplier_name: 'ABC Food', lines: [{ item_id: item('F0006'), quantity: 5, unit_price: '1' }] }), /Unknown or inactive/);
+  assert.throws(() => P.savePO(db, mgr, { lines: [{ item_id: FF, quantity: 5, unit_price: '1' }] }), /supplier/i);
+
+  // first delivery: part of the fries at the order price → partly received, stock up
+  const before = S.stockOf(db, FF);
+  const r1 = P.receivePO(db, mgr, big.id, { date: D, invoice_no: 'ABC-1', lines: [{ item_id: FF, quantity: 60 }] });
+  assert.equal(r1.status, 'PARTIALLY_RECEIVED');
+  assert.equal(S.stockOf(db, FF), before + 60);
+  assert.throws(() => P.receivePO(db, mgr, big.id, { date: D, lines: [{ item_id: item('W0003'), quantity: 1 }] }), /not on this purchase order/);
+  let inv = F.getSupplierInvoice(db, acc, r1.receipt_id);
+  assert.equal(inv.po_match.po_number, big.number);
+  assert.equal(inv.po_match.issues, 0, 'matches the order');
+  F.setInvoiceMatched(db, acc, r1.receipt_id, { matched: true });
+
+  // second delivery: the rest, 5 extra fries, and wedges at a higher price → fully received with two issues
+  const r2 = P.receivePO(db, mgr, big.id, { date: D, invoice_no: 'ABC-2', lines: [{ item_id: FF, quantity: 45 }, { item_id: PW, quantity: 40, unit_price: '50.00' }] });
+  assert.equal(r2.status, 'RECEIVED');
+  inv = F.getSupplierInvoice(db, acc, r2.receipt_id);
+  const byCode = Object.fromEntries(inv.po_match.lines.map((l) => [l.item_code, l.issues]));
+  assert.deepEqual(byCode, { W0001: ['MORE_THAN_ORDERED'], W0002: ['PRICE_HIGHER'] });
+  assert.equal(inv.po_match.extra_cost_h, 40 * 125, 'SAR 1.25 more on 40 cartons');
+  assert.throws(() => F.setInvoiceMatched(db, acc, r2.receipt_id, { matched: true }), /differs from the purchase order/);
+  F.setInvoiceMatched(db, acc, r2.receipt_id, { matched: true, note: 'Price increase agreed with supplier' });
+  assert.throws(() => P.receivePO(db, mgr, big.id, { date: D, lines: [{ item_id: FF, quantity: 1 }] }), /not open for receiving/);
+
+  // reject needs a reason; cancel before delivery; close a partly delivered order
+  const p3 = P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 200, unit_price: '52' }] });
+  assert.throws(() => P.rejectPO(db, admin, p3.id, {}), /reason/);
+  assert.equal(P.rejectPO(db, admin, p3.id, { reason: 'Too much stock already' }).status, 'REJECTED');
+  assert.equal(P.closePO(db, mgr, small.id, {}).status, 'CANCELLED');
+  const p4 = P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 20, unit_price: '52' }] });
+  P.receivePO(db, mgr, p4.id, { date: D, lines: [{ item_id: FF, quantity: 5 }] });
+  assert.throws(() => P.closePO(db, mgr, p4.id, {}), /why the rest/);
+  assert.equal(P.closePO(db, mgr, p4.id, { reason: 'Supplier out of stock' }).status, 'CLOSED');
+
+  // the limit is the administrator's setting
+  P.setSettings(db, admin, { approval_limit: '0', lead_days: 3, cover_days: 7 });
+  assert.equal(P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 1, unit_price: '1' }] }).status, 'PENDING_APPROVAL');
+  assert.throws(() => P.setSettings(db, mgr, { approval_limit: '1', lead_days: 3, cover_days: 7 }), /administrator/);
+});
+
+test('reorder suggestions: based on real usage, stock and what is already on order', () => {
+  const P = require('../src/purchasing');
+  const { db, mgr, user, item } = setup();
+  const FF = item('W0001'), PW = item('W0002'), D = S.today();
+  // fries: bought from ABC, 60 in stock, branches took 280 in the last days (10 a day over 28 days)
+  S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: D, lines: [{ item_id: FF, quantity: 340, unit_price: '52' }] });
+  const o = S.saveBranchOrder(db, user('jish'), { date: D, source: 1, submit: true, lines: [{ item_id: FF, quantity: 280 }] });
+  S.acceptOrder(db, mgr, o.id, { lines: [] });
+  assert.equal(S.stockOf(db, FF), 60);
+  // wedges: plenty in stock and no usage → not suggested
+  S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: PW, physical_quantity: 500 }] });
+  let s = P.reorderSuggestions(db, mgr);
+  assert.equal(s.groups.length, 1);
+  assert.equal(s.groups[0].supplier_name, 'ABC Food');
+  const line = s.groups[0].lines[0];
+  // 10 a day: 60 in stock lasts 6 days = delivery time (3) + safety (3) → suggest; bring it up to 3 + 7 days = 100
+  assert.equal(s.groups[0].lines.length, 1);
+  assert.equal(line.item_code, 'W0001');
+  assert.equal(line.daily, 10);
+  assert.equal(line.days_left, 6);
+  assert.equal(line.suggested, 40, 'target 100 − 60 in stock');
+  assert.equal(line.price_h, 5200, 'last purchase price');
+  // an order already on its way covers it → no suggestion
+  P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 80, unit_price: '52' }] });
+  s = P.reorderSuggestions(db, mgr);
+  assert.equal(s.groups.length, 0);
+});
+
+test('write-offs and returns move stock and feed the losses report', () => {
+  const P = require('../src/purchasing');
+  const { db, mgr, acc, user, item, branch } = setup();
+  const admin = user('admin'), FF = item('W0001'), D = S.today();
+  S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
+  F.setItemCosts(db, acc, { effective_from: D, lines: [{ item_id: FF, unit_cost: '50.00' }] });
+  P.addAdjustment(db, mgr, { kind: 'WRITE_OFF', date: D, reason: 'EXPIRED', lines: [{ item_id: FF, quantity: 4 }] });
+  assert.equal(S.stockOf(db, FF), 96);
+  P.addAdjustment(db, mgr, { kind: 'BRANCH_RETURN', date: D, reason: 'NOT_NEEDED', branch_id: branch('Jish'), lines: [{ item_id: FF, quantity: 3 }] });
+  assert.equal(S.stockOf(db, FF), 99);
+  const sup = Number(db.prepare("INSERT INTO suppliers (supplier_name) VALUES ('Test Supplier')").run().lastInsertRowid);
+  P.addAdjustment(db, mgr, { kind: 'SUPPLIER_RETURN', date: D, reason: 'DAMAGED', supplier_id: sup, lines: [{ item_id: FF, quantity: 10 }] });
+  assert.equal(S.stockOf(db, FF), 89);
+  assert.throws(() => P.addAdjustment(db, mgr, { kind: 'WRITE_OFF', date: D, reason: 'OTHER', lines: [{ item_id: FF, quantity: 1 }] }), /short note/);
+  assert.throws(() => P.addAdjustment(db, mgr, { kind: 'SUPPLIER_RETURN', date: D, reason: 'DAMAGED', lines: [{ item_id: FF, quantity: 1 }] }), /supplier/i);
+  assert.throws(() => P.addAdjustment(db, mgr, { kind: 'WRITE_OFF', date: S.addDays(D, 1), reason: 'LOST', lines: [{ item_id: FF, quantity: 1 }] }), /future/);
+  assert.throws(() => P.addAdjustment(db, acc, { kind: 'WRITE_OFF', date: D, reason: 'LOST', lines: [{ item_id: FF, quantity: 1 }] }), /manager/);
+  const rep = P.lossesReport(db, admin, { from: D, to: D });
+  assert.equal(rep.written_off.quantity, 4);
+  assert.equal(rep.written_off.value_h, 4 * 5000);
+  assert.equal(rep.returned_to_suppliers_h, 10 * 5000);
+  assert.deepEqual(rep.by_reason.map((r) => [r.key, r.quantity]), [['EXPIRED', 4]]);
+  assert.throws(() => P.lossesReport(db, user('jish'), {}), /access/);
+});

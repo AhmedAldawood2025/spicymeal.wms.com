@@ -20,6 +20,7 @@ async function AdminHome(main) {
   const tile = (v, l, href, hot) => `<a class="card tile ${hot ? 'hot' : ''}" href="${href}"><div class="v">${v}</div><div class="l">${l}</div></a>`;
   main.innerHTML = head('Administration', 'Users, branches, items and settings') + `<div class="stack">
     <div class="tiles">
+      ${tile(h.po_pending, 'Purchase orders waiting for your approval', '#/po', h.po_pending > 0)}
       ${tile(h.users, 'Active users', '#/users')}
       ${tile(h.waiting_password, 'Have not chosen a password yet', '#/users', h.waiting_password > 0)}
       ${tile(h.branches, 'Branches', '#/branches')}
@@ -129,13 +130,24 @@ async function AdminItems(main, params, query) {
 }
 
 async function AdminSettings(main) {
-  const s = await GET('/api/admin/settings');
+  const [s, pu] = await Promise.all([GET('/api/admin/settings'), GET('/api/admin/purchasing')]);
   main.innerHTML = head('Settings', 'Rules that apply to every branch') + `<form class="card card-b stack" id="sf" style="max-width:520px">
     <div><h3 style="margin:0 0 4px">Order cut-off</h3><div class="muted">After this time, branches can no longer send or change an order for that delivery day. The warehouse can still adjust accepted quantities.</div></div>
     <label class="f">Ordering closes at (leave empty for no cut-off)<input class="input" type="time" name="cutoff_time" value="${esc(s.cutoff_time)}"></label>
     <label class="f">On which day<select class="input" name="cutoff_days">${CUTOFF_DAYS.map(([v, l]) => opt(v, l, String(s.cutoff_days))).join('')}</select></label>
     <div class="note">Example: 22:00 and “the day before delivery” means Wednesday’s order must be sent by Tuesday 22:00.</div>
-    <button class="btn primary">Save settings</button></form>`;
+    <button class="btn primary">Save settings</button></form>
+  <form class="card card-b stack" id="pf2" style="max-width:520px;margin-top:16px">
+    <div><h3 style="margin:0 0 4px">Purchase orders</h3><div class="muted">Orders to suppliers above the limit wait for your approval. Smaller ones are approved automatically.</div></div>
+    <label class="f">Approval needed above (SAR)<input class="input" name="approval_limit" inputmode="decimal" value="${(pu.approval_limit_h / 100).toFixed(2)}" required></label>
+    <div><h3 style="margin:8px 0 4px">Reorder suggestions</h3><div class="muted">Used to suggest what to order and how much.</div></div>
+    <label class="f">Days a supplier takes to deliver<input class="input" name="lead_days" type="number" min="0" max="60" value="${pu.lead_days}" required></label>
+    <label class="f">Days of stock to keep after a delivery<input class="input" name="cover_days" type="number" min="1" max="90" value="${pu.cover_days}" required></label>
+    <button class="btn primary">Save purchasing settings</button></form>`;
+  $('#pf2', main).onsubmit = async (e) => {
+    e.preventDefault();
+    await busy($('button', e.target), async () => { await api('PUT', '/api/admin/purchasing', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
+  };
   $('#sf', main).onsubmit = async (e) => {
     e.preventDefault();
     await busy($('button', e.target), async () => { await api('PUT', '/api/admin/settings', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });

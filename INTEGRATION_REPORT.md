@@ -272,7 +272,6 @@ Separately, two demonstration pages were made as Claude artifacts. They are not 
 - The language switch no longer reloads endlessly in browsers that block site storage.
 
 **Unfinished or not built:**
-- No losses/waste report
 - No decimal (kg) quantities or expected cutting yields for the factory
 - No built-in HTTPS (needs a reverse proxy)
 - Maintenance extras listed in `docs/DESIGN.md` §17 (photos, AC/refrigeration category, spare parts, alerts) are not built

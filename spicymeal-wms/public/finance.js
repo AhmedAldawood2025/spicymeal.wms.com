@@ -284,6 +284,19 @@ async function Invoices(main, _p, query) {
   ]);
 }
 
+// Order vs delivery vs invoice, for a receipt made against a purchase order.
+const PO_ISSUE = { PRICE_HIGHER: 'Invoice price is higher than the order', MORE_THAN_ORDERED: 'More delivered than ordered', NOT_ORDERED: 'Not on the order' };
+function poMatchCard(m) {
+  if (!m) return '';
+  return `<div class="card"><div class="card-h"><h2>Compared with purchase order <a href="#/po/${m.po_id}">${esc(m.po_number)}</a></h2>
+    ${m.issues ? `<span class="badge b-REJECTED">${m.issues} difference${m.issues > 1 ? 's' : ''}${m.extra_cost_h ? ` · SAR ${sar(m.extra_cost_h)} more than ordered` : ''}</span>` : '<span class="badge b-RECEIVED">Matches the order</span>'}</div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Delivered so far</th><th class="num">Order price</th><th class="num">Invoice price</th><th>Check</th></tr></thead><tbody>
+    ${m.lines.map((l) => `<tr><td><span class="code">${esc(l.item_code)}</span> ${esc(l.item_name)}</td><td class="num">${l.ordered == null ? '—' : n0(l.ordered)}</td>
+      <td class="num ${l.issues.includes('MORE_THAN_ORDERED') ? 'neg' : ''}">${n0(l.received_total)}</td><td class="num">${sar(l.po_price_h)}</td>
+      <td class="num ${l.issues.includes('PRICE_HIGHER') ? 'neg' : ''}">${sar(l.invoice_price_h)}</td>
+      <td>${l.issues.length ? l.issues.map((i) => `<div class="neg">${PO_ISSUE[i]}</div>`).join('') : '<span class="muted">OK</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
 async function InvoiceDetail(main, { id }) {
   const r = await GET('/api/finance/invoices/' + id);
   const state_ = r.request_status === 'PAID' ? 'PAID' : r.request_status ? 'IN_REQUEST' : r.matched_at ? 'MATCHED' : r.unpriced || !r.invoice_no ? 'INCOMPLETE' : 'TO_CHECK';
@@ -296,6 +309,7 @@ async function InvoiceDetail(main, { id }) {
       ${r.request_number ? `<div><div class="k">Payment request</div><div class="v"><a href="#/requests/${r.request_id}">${esc(r.request_number)}</a></div></div>` : ''}
       ${r.matched_at ? `<div><div class="k">Checked</div><div class="v" style="font-size:14px">${esc(r.matched_by_name)} · ${fmtTime(r.matched_at)}${r.match_note ? `<div class="muted">${esc(r.match_note)}</div>` : ''}</div></div>` : ''}</div>
     ${r.notes ? `<div class="note">Receiving note: ${esc(r.notes)}</div>` : ''}
+    ${poMatchCard(r.po_match)}
     <div class="card"><div class="tbl-wrap"><table class="t">
       <thead><tr><th>Code</th><th>Item</th><th>Unit</th><th class="num">Qty received</th><th class="num">Unit price</th><th class="num">Amount</th><th class="num">Cost price</th></tr></thead>
       <tbody>${r.lines.map((l) => `<tr data-item="${l.item_id}" data-q="${l.quantity}"><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}</td><td class="muted">${esc(l.unit || '')}</td><td class="num"><b>${l.quantity}</b></td>
@@ -334,8 +348,9 @@ async function InvoiceDetail(main, { id }) {
   };
   $('#isave', main).onclick = (e) => busy(e.target, async () => { await save(); toast('Saved'); router(); });
   $('#icheck', main).onclick = async (e) => {
-    const note = await formModal({ title: 'Mark invoice as checked', ok: 'Mark as checked', note: '<p>Confirm the supplier invoice matches the quantities received and the prices entered.</p>',
-      fields: [{ name: 'note', label: 'Note (optional)', full: true }] });
+    const diff = r.po_match && r.po_match.issues;
+    const note = await formModal({ title: 'Mark invoice as checked', ok: 'Mark as checked', note: diff ? '<p class="neg">This invoice differs from the purchase order. Say why it is accepted.</p>' : '<p>Confirm the supplier invoice matches the quantities received and the prices entered.</p>',
+      fields: [diff ? { name: 'note', label: 'Why is it accepted? (required)', full: true, required: true } : { name: 'note', label: 'Note (optional)', full: true }] });
     if (!note) return;
     await busy(e.target, async () => { await save(); await api('POST', `/api/finance/invoices/${r.id}/check`, { matched: true, note: note.note }); toast('Invoice checked'); router(); });
   };

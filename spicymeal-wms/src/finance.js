@@ -312,6 +312,7 @@ function getSupplierInvoice(db, user, receiptId) {
   r.lines = db.prepare(`SELECT ri.item_id, i.item_code, i.item_name, i.item_name_ar, i.unit, ri.quantity, ri.unit_cost_h,
       ${COST_AT('ri.item_id', '?')} AS standard_cost_h
     FROM supplier_receipt_items ri JOIN items i ON i.id=ri.item_id WHERE ri.receipt_id=? ORDER BY i.sort_order`).all(r.received_date, r.id);
+  r.po_match = require('./purchasing').poMatch(db, r.id); // order vs delivery vs invoice, when there is a purchase order
   return r;
 }
 
@@ -349,6 +350,7 @@ function setInvoiceMatched(db, user, receiptId, { matched, note }) {
     if (matched) {
       if (!r.invoice_no) throw bad('Enter the supplier invoice number first');
       if (r.unpriced) throw bad('Enter a unit price for every line first');
+      if (r.po_match?.issues && !str(note, 300)) throw bad('This invoice differs from the purchase order — write a note saying why it is accepted');
       db.prepare('UPDATE supplier_receipts SET matched_at=?, matched_by=?, match_note=? WHERE id=?').run(now(), user.id, str(note, 300), r.id);
       audit(db, user, 'INVOICE_MATCHED', 'supplier_receipt', r.id, `Invoice ${r.invoice_no} (${r.supplier_name}) checked against receipt #${r.id}: SAR ${(r.total_h / 100).toFixed(2)}`);
     } else {

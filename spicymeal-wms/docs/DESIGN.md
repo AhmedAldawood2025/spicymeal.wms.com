@@ -378,7 +378,25 @@ checks the work).
   weekday over the last 8 weeks (needs two or more earlier orders).
 * **Upgrade:** v5 → v6 rebuilds `users` to allow the new role (ids kept) and creates the `admin` account.
 
-## 18. Recommendations — NOT built (flagged per brief)
+## 18. Purchasing — v7.0
+
+* **Purchase orders** (`purchase_orders`, `purchase_order_items`, numbered PO-YYYY-NNNN): DRAFT → placed →
+  PENDING_APPROVAL (total above `app_meta po.approval_limit_h`, default SAR 5,000; the administrator approves or rejects
+  with a reason) or APPROVED straight away → PARTIALLY_RECEIVED → RECEIVED. A manager can cancel before any delivery, or
+  close a partly delivered order with a reason. Managers see only their own source; accounts and the CFO read; drafts are
+  private to the manager.
+* **Receiving against an order** (`supplier_receipts.po_id`): a normal supplier receipt (stock +, invoice for accounts)
+  limited to the order's items, priced at the order price unless the delivery shows another.
+* **Comparison for accounts** (`poMatch`): per line, ordered vs delivered so far vs order price vs invoice price. Issues:
+  PRICE_HIGHER, MORE_THAN_ORDERED, NOT_ORDERED. An invoice with issues needs a note before it can be marked checked.
+* **Reorder suggestions:** daily usage = stock issued to branches and production over the last 28 days. An item is
+  suggested when stock + on order ≤ max(reorder level, usage × (delivery days + 3 safety days)); the quantity brings it to
+  usage × (delivery days + days of stock to keep). Delivery and keep days are administrator settings (3 and 7).
+* **Write-offs and returns** (`stock_adjustments`): WRITE_OFF and SUPPLIER_RETURN take stock out, BRANCH_RETURN puts it
+  back. Posted to the ledger as STOCK_ADJUSTMENT with the kind as reference type; the item's cost on that date is kept.
+  The Losses report (managers, accounts, CFO, administrator) values write-offs by reason and by item.
+
+## 19. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

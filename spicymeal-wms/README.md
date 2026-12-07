@@ -103,6 +103,18 @@ npm run add-user -- --name "Jish 2" --email jish2 --role BRANCH --branch Jish
 
 Both show the temporary password and add it to `data/new-passwords.txt`.
 
+## Purchasing
+
+* **Purchase orders** (managers → Purchase Orders): order from a supplier with quantities and prices. Orders above the
+  approval limit (SAR 5,000 by default; administrator → Settings) wait for the administrator; smaller ones are approved
+  automatically. Print or share the order, then **Receive delivery** against it when the goods arrive.
+* **Suggested orders:** what to order and how much, from the last 28 days of usage, current stock, what is already on
+  order and each item's reorder level, grouped by the supplier it last came from.
+* **Order / delivery / invoice check:** for a delivery made against a purchase order, accounts see what was ordered, what
+  arrived and what is being charged. A higher price or extra quantity must be explained before the invoice can be checked.
+* **Write-offs & Returns:** stock written off (expired, damaged, lost), returned to a supplier, or returned by a branch.
+  The **Losses** report values write-offs at cost, by reason and by item.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -139,6 +151,7 @@ src/finance.js    accounts & CFO: costs, valued reports, invoices, payment reque
 src/maintenance.js  maintenance: requests, mandatory schedules, licenses & documents, technicians, contractor bills
 src/db.js         schema and master-data seed
 src/admin.js      administrator: users, branches, items, settings; order suggestions
+src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet
