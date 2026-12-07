@@ -427,7 +427,14 @@ checks the work).
 - Second approval: setting `pay.owner_approval_above_h` (empty = off). When the CFO approves a request above it, `needs_owner=1`; it cannot be marked paid until the administrator approves (`owner_approved_by/at`). The administrator can also return it to accounts.
 - Statement check: stateless comparison by normalised invoice number (case, spaces, dashes and leading zeros ignored), tolerance SAR 0.10.
 
-## 22. Recommendations — NOT built (flagged per brief)
+## 22. Dashboard, scorecard, phone app and barcodes — v11.0
+
+- `src/dashboard.js` only reads. The owner dashboard reuses the finance reports (month to date against the same day range last month) for ADMIN and CFO.
+- Scorecard: score = 100 − waste (5 points per % above 2%, max 30) − deliveries with a difference (share × 30) − no stock count in every 30 days (20) − rejected orders (5 each, max 20). Branches with no activity are not scored.
+- Phone app: `manifest.webmanifest` + `sw.js`. The service worker is network-first for the screens and never touches `/api/`, so no business data is stored on a device and nothing works offline by design.
+- Barcodes: optional unique `items.barcode`. `/api/scan` resolves a supplier barcode, an item code, or a batch label `ITEMCODE-BATCH`. The camera scanner (`public/scan.js`) uses the browser `BarcodeDetector`; without it the dialog accepts a typed code. CSP gained `media-src`, `worker-src`, `manifest-src`.
+
+## 23. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

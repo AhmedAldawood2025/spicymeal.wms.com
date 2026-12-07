@@ -708,7 +708,7 @@ function transaction(db) {
 
 // Columns added after the first release; added to older databases on start.
 const LATE_COLUMNS = {
-  items: ['reorder_level INTEGER'],
+  items: ['reorder_level INTEGER', 'barcode TEXT'],   // barcode printed on the supplier's carton, optional
   suppliers: ['vat_number TEXT', 'cr_number TEXT', 'contact_name TEXT', 'phone TEXT', 'email TEXT', 'address TEXT', 'bank_name TEXT', 'iban TEXT', 'payment_terms_days INTEGER'],
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],
   supplier_receipt_items: ['unit_cost_h INTEGER', 'weight_g INTEGER'],   // weight in grams, optional (stock stays in units)

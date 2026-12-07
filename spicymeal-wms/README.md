@@ -146,6 +146,13 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 - **Second approval** — in Settings the administrator can set an amount above which a payment needs the administrator's approval after the CFO's, before it can be marked as paid. Off by default.
 - **Statement Check** — paste the lines of a supplier's statement (invoice number, amount); the system compares them with its own records and lists what agrees, what differs and what is missing on either side. Nothing is stored.
 
+## Dashboard, scorecard, phone app and barcodes
+
+- **Dashboard** (administrator and CFO) — the month so far against the same days last month: issued to branches, bought, written off, branch waste, maintenance, stock value, what is owed, budgets, and what is waiting for someone.
+- **Branch Scorecard** (administrator, CFO, accountant) — every branch starts at 100 and loses points for waste above 2%, deliveries with differences, not counting stock, and rejected orders. Best first; exports to Excel.
+- **Phone app** — on the secure (https) address the system can be installed on a phone's home screen (Password screen → "Phone app"). It still needs the internet: only the screens are kept on the phone, never the data.
+- **Barcode scanning** — on phones and tablets a scan button sits beside every item box. It reads the barcode saved on an item (Items → Edit → Barcode), an item code, or one of our own batch labels. It uses the browser's built-in reader (Chrome on Android); elsewhere the same window lets you type the code. A handheld USB/Bluetooth scanner works everywhere without any setup.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -185,6 +192,7 @@ src/admin.js      administrator: users, branches, items, settings; order suggest
 src/branchstock.js branch counts, waste, transfers, usage report, photos
 src/factory.js     recipes, yield check, production plan, batch labels
 src/payables.js    payables calendar, budgets, second approval limit, supplier statement check
+src/dashboard.js   owner dashboard, branch scorecard, barcode lookup
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies

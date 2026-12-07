@@ -1372,3 +1372,51 @@ test('payables calendar, second approval above a limit, budgets and the supplier
   assert.throws(() => PY.statementCheck(db, acc, { supplier_id: abc, from, to: T, lines: [{ invoice_no: '', amount: '5' }] }), /invoice number and an amount/);
   assert.throws(() => PY.statementCheck(db, mgr, { supplier_id: abc, from, to: T, lines: [{ invoice_no: 'A', amount: '5' }] }), /Accounts/);
 });
+
+test('owner dashboard, branch scorecard and barcode lookup', () => {
+  const DBD = require('../src/dashboard'), AD = require('../src/admin'), BS = require('../src/branchstock');
+  const { db, mgr, acc, cfo, user, item } = setup();
+  const adm = user('admin'), FF = item('W0001'), T = S.today();
+  F.setItemCosts(db, acc, { effective_from: S.addDays(T, -40), lines: [{ item_id: FF, unit_cost: '50' }] });
+  S.confirmStockCount(db, mgr, { date: T, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 500 }] });
+  const jish = user('jish'), awjam = user('awjam');
+  // Jish: receives in full, counts its stock. Awjam: reports a shortage, wastes a lot, never counts.
+  const deliver = (b, q, got) => {
+    const o = S.saveBranchOrder(db, b, { date: T, submit: true, lines: [{ item_id: FF, quantity: q }] });
+    S.acceptOrder(db, mgr, o.id, { lines: [] }); S.assignOrder(db, mgr, o.id, { driver_id: 1, sequence: 1 }); S.dispatch(db, mgr, { order_ids: [o.id] });
+    S.confirmReceiving(db, b, o.id, { lines: [{ item_id: FF, received_quantity: got }], notes: got === q ? '' : 'short' });
+  };
+  deliver(jish, 20, 20); deliver(awjam, 20, 18);
+  BS.saveCount(db, jish, { date: T, lines: [{ item_id: FF, quantity: 15 }] });
+  BS.addWaste(db, awjam, { date: T, item_id: FF, quantity: 2, reason: 'SPILLED', note: 'dropped' });
+  const sc = DBD.branchScorecard(db, adm, {});
+  const j = sc.branches.find((b) => b.branch_name === 'Jish'), a = sc.branches.find((b) => b.branch_name === 'Awjam');
+  assert.deepEqual([j.value_h, j.deliveries_with_diff, j.counts, j.score], [100000, 0, 1, 100]);
+  // Awjam: waste 100 of 1,000 = 10% → (10−2)×5 = 30 (capped); every delivery had a difference → 30; no count → 20
+  assert.deepEqual([a.waste_pct, a.lost.waste, a.lost.differences, a.lost.no_count, a.score], [10, 30, 30, 20, 20]);
+  assert.equal(sc.branches[0].branch_name, 'Jish', 'best first');
+  assert.equal(sc.branches.find((b) => b.branch_name === 'Safwa').score, null, 'a branch with no activity is not scored');
+  assert.throws(() => DBD.branchScorecard(db, mgr, {}), /access/);
+
+  const d = DBD.ownerDashboard(db, adm);
+  assert.equal(d.now.issued_h, 200000);
+  assert.equal(d.now.branch_waste_h, 10000);
+  assert.equal(d.now.orders, 2);
+  assert.equal(d.trend.length, 14);
+  assert.equal(d.trend[13].value_h, 200000);
+  assert.equal(d.top_branches.length, 2);
+  assert.equal(d.stock_value_h, (500 - 40) * 5000);
+  assert.ok(DBD.ownerDashboard(db, cfo).waiting);
+  assert.throws(() => DBD.ownerDashboard(db, acc), /administrator and the CFO/);
+
+  // barcodes: the supplier's carton code, our own item code, or a batch label
+  AD.updateItem(db, adm, FF, { barcode: '6281234567890' });
+  assert.throws(() => AD.updateItem(db, adm, item('W0002'), { barcode: '6281234567890' }), /already has that barcode/);
+  assert.throws(() => AD.updateItem(db, adm, item('W0002'), { barcode: 'a b' }), /Barcode/);
+  assert.equal(DBD.scanLookup(db, jish, { code: '6281234567890' }).item_code, 'W0001');
+  assert.equal(DBD.scanLookup(db, jish, { code: 'w0002' }).item_code, 'W0002');
+  assert.deepEqual([DBD.scanLookup(db, mgr, { code: 'F0001-12' }).item_code, DBD.scanLookup(db, mgr, { code: 'F0001-12' }).batch], ['F0001', 12]);
+  assert.throws(() => DBD.scanLookup(db, jish, { code: '999' }), /No item has the barcode 999/);
+  AD.updateItem(db, adm, FF, { barcode: '' });
+  assert.throws(() => DBD.scanLookup(db, jish, { code: '6281234567890' }), /No item/);
+});

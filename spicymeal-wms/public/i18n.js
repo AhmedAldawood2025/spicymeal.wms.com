@@ -562,6 +562,27 @@ const AR = {
   'This payment is above the limit. The CFO has approved it — it needs your approval before it can be paid.': 'هذه الدفعة تتجاوز الحد. اعتمدها المدير المالي — وتحتاج اعتمادك قبل دفعها.',
   'This payment is above the limit and is waiting for the administrator to approve it': 'هذه الدفعة تتجاوز الحد وبانتظار اعتماد مدير النظام', 'This request is not waiting for your approval': 'هذا الطلب ليس بانتظار اعتمادك',
   'Only the CFO can set budgets': 'المدير المالي فقط يمكنه تحديد الميزانيات',
+  // ── owner dashboard, branch scorecard, barcode scanner, phone app ──
+  'Dashboard': 'لوحة المتابعة', 'Open the dashboard': 'افتح لوحة المتابعة', 'Branch Scorecard': 'تقييم الفروع', 'Branch scorecard': 'تقييم الفروع', 'Scorecard': 'التقييم',
+  'this month so far, compared with the same days last month': 'هذا الشهر حتى الآن، مقارنة بنفس الأيام من الشهر الماضي', 'No figure last month': 'لا يوجد رقم للشهر الماضي', 'Same as last month': 'مثل الشهر الماضي', 'vs last month': 'عن الشهر الماضي',
+  'Issued to branches (SAR)': 'المصروف للفروع (ريال)', 'Bought from suppliers (SAR)': 'المشتريات من الموردين (ريال)', 'Written off (SAR)': 'المُتلف (ريال)', 'Branch waste (SAR)': 'هدر الفروع (ريال)', 'Maintenance (SAR)': 'الصيانة (ريال)',
+  'Stock on hand today (SAR)': 'قيمة المخزون اليوم (ريال)', 'Owed to suppliers (SAR)': 'المستحق للموردين (ريال)', 'Nothing overdue': 'لا يوجد متأخرات',
+  'Some items have no cost price, so the money figures are lower than the truth. Accounts can add the prices in Item Costs.': 'بعض الأصناف بدون سعر تكلفة، لذلك الأرقام المالية أقل من الحقيقة. يمكن للمحاسبة إضافة الأسعار في تكاليف الأصناف.',
+  'Issued to branches, last {n} days': 'المصروف للفروع، آخر {n} يومًا', 'Waiting for someone': 'بانتظار إجراء', 'Purchase orders waiting for approval': 'أوامر شراء بانتظار الاعتماد',
+  'Payment requests waiting for the CFO': 'طلبات دفع بانتظار المدير المالي', 'Branch orders not yet accepted': 'طلبات فروع لم تُقبل بعد', 'Maintenance jobs open': 'أعمال صيانة مفتوحة',
+  'No valued issues yet this month.': 'لا توجد مصروفات مقيّمة هذا الشهر بعد.', 'Budgets this month': 'ميزانيات هذا الشهر', 'No budgets set yet. The CFO sets them in Budgets.': 'لم تُحدد ميزانيات بعد. يحددها المدير المالي في صفحة الميزانيات.',
+  'best first': 'الأفضل أولًا', 'Average score': 'متوسط التقييم', 'Received by branches (SAR)': 'ما استلمته الفروع (ريال)', 'Score': 'التقييم', 'Points lost': 'النقاط المخصومة', 'Received SAR': 'المستلم (ريال)', 'Waste SAR': 'الهدر (ريال)', 'Waste %': 'نسبة الهدر',
+  'Deliveries with a difference': 'توصيلات بها فروقات', 'Stock counts': 'مرات الجرد', 'Rejected orders': 'طلبات مرفوضة', 'Maintenance requests': 'طلبات صيانة', 'No stock count': 'لا يوجد جرد', 'Delivery differences': 'فروقات التوصيل', 'No activity': 'لا يوجد نشاط',
+  'How the score works: every branch starts at {n}. It loses up to {n} points for waste above {n}% of what it received, up to {n} for deliveries where it reported a difference, {n} if it did not count its stock at least once every {n} days, and {n} for each order the warehouse had to reject ({n} at most).': 'طريقة التقييم: يبدأ كل فرع من {n}. يخسر حتى {n} نقطة للهدر الذي يتجاوز {n}% مما استلمه، وحتى {n} للتوصيلات التي أبلغ فيها عن فرق، و{n} إذا لم يجرد مخزونه مرة على الأقل كل {n} يومًا، و{n} لكل طلب اضطر المستودع لرفضه (بحد أقصى {n}).',
+  'Phone app': 'تطبيق الجوال', 'Put SpicyMeal on your home screen so it opens like an app, full screen.': 'ضع سبايسي ميل على الشاشة الرئيسية ليفتح كتطبيق بملء الشاشة.', 'Install the app': 'تثبيت التطبيق', 'You are using the installed app.': 'أنت تستخدم التطبيق المثبّت.',
+  'On iPhone: tap the Share button in Safari, then “Add to Home Screen”.': 'على الآيفون: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».',
+  'In Chrome: open the ⋮ menu, then “Install app” or “Add to Home screen”. This works on the secure (https) address.': 'في كروم: افتح قائمة ⋮ ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». يعمل هذا على العنوان الآمن (https).',
+  'Barcode on the carton (optional)': 'الباركود على الكرتون (اختياري)', 'Scan or type it': 'امسحه أو اكتبه', 'Scan a barcode': 'مسح الباركود', 'Point the camera at the barcode': 'وجّه الكاميرا نحو الباركود', '…or type the code': '…أو اكتب الرمز', 'Close': 'إغلاق',
+  'This phone’s browser cannot read barcodes with the camera. Type the code below, or use Chrome on Android.': 'متصفح هذا الجوال لا يقرأ الباركود بالكاميرا. اكتب الرمز أدناه أو استخدم كروم على أندرويد.',
+  'The camera is only available on the secure (https) address. Type the code below.': 'الكاميرا متاحة فقط على العنوان الآمن (https). اكتب الرمز أدناه.',
+  'The camera is blocked. Allow the camera for this site, or type the code below.': 'الكاميرا محجوبة. اسمح بالكاميرا لهذا الموقع أو اكتب الرمز أدناه.', 'The camera could not be opened. Type the code below.': 'تعذّر فتح الكاميرا. اكتب الرمز أدناه.',
+  'No internet connection — changes cannot be saved until it is back': 'لا يوجد اتصال بالإنترنت — لا يمكن حفظ التغييرات حتى يعود', 'Back online': 'عاد الاتصال', 'Nothing was scanned': 'لم يُمسح شيء',
+  'Another item already has that barcode': 'صنف آخر لديه هذا الباركود', 'Only the administrator and the CFO can see this': 'مدير النظام والمدير المالي فقط يمكنهما رؤية هذا',
   // ── factory: recipes, plan, yield check, labels ──
   'Recipes': 'الوصفات', 'Recipe': 'الوصفة', 'Production Plan': 'خطة الإنتاج', 'Yield Check': 'فحص الإنتاجية', 'Labels': 'الملصقات', 'Product': 'المنتج',
   'What one unit of each product should take': 'ما تحتاجه الوحدة الواحدة من كل منتج', 'used to check every batch and to plan production': 'تُستخدم لفحص كل دفعة وتخطيط الإنتاج',
@@ -596,6 +617,7 @@ const AR = {
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  [/^No item has the barcode (.+)$/, (m) => `لا يوجد صنف بهذا الباركود ${m[1]}`],
   [/^Could not read this line: (.+)$/, (m) => `تعذّرت قراءة هذا السطر: ${m[1]}`],
   [/^Same as (.+)$/, (m) => `مثل ${look(m[1]) || m[1]}`],
   [/^To produce: ([\d,]+) units$/, (m) => `للإنتاج: ${m[1]} وحدة`],

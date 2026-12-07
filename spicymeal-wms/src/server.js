@@ -9,6 +9,7 @@ const { backupNow } = require('./backup');
 const S = require('./services');
 const F = require('./finance');
 const PY = require('./payables');
+const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
 const P = require('./purchasing');
@@ -245,6 +246,9 @@ route('POST', '/api/finance/requests/:id/cancel', [ACC], ({ db, user, params }) 
 route('POST', '/api/finance/requests/:id/approve', [CFO], ({ db, user, params }) => F.approveRequest(db, user, params.id));
 route('POST', '/api/finance/requests/:id/reject', [CFO, ADM], ({ db, user, params, body }) => F.rejectRequest(db, user, params.id, body));
 route('POST', '/api/finance/requests/:id/owner-approve', [ADM], ({ db, user, params }) => F.ownerApprove(db, user, params.id));
+route('GET', '/api/dashboard', [ADM, CFO], ({ db, user }) => DB.ownerDashboard(db, user));
+route('GET', '/api/scorecard', [ADM, CFO, ACC], ({ db, user, query }) => DB.branchScorecard(db, user, query));
+route('GET', '/api/scan', [BR, MGR, ACC, CFO, ADM, DRV], ({ db, user, query }) => DB.scanLookup(db, user, query));
 route('GET', '/api/admin/payments', [ADM], ({ db }) => PY.paymentSettings(db));
 route('PUT', '/api/admin/payments', [ADM], ({ db, user, body }) => PY.setPaymentSettings(db, user, body));
 route('GET', '/api/finance/payables', FIN, ({ db, user }) => PY.payables(db, user));
@@ -339,7 +343,7 @@ function createServer({ dbFile }) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'same-origin');
     // Only the app's own files may run; inline style attributes are used by the screens.
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end(); }
     if (!url.pathname.startsWith('/api/')) {

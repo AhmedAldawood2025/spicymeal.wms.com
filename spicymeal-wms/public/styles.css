@@ -364,3 +364,27 @@ table.t { width: 100%; border-collapse: collapse; }
 .bbar.near i { background: var(--gold); }
 .bbar.over i { background: #dc2626; }
 tr.row-bad td { background: var(--bad-soft); }
+
+/* owner dashboard and scorecard */
+.tile .delta { font-size: 12px; margin-top: 4px; }
+.pos { color: #15803d; font-weight: 600; }
+svg.trend { width: 100%; height: auto; display: block; }
+svg.trend rect { fill: #e7b9c0; }
+svg.trend rect.today { fill: var(--brand-red-dark); }
+svg.trend text { font-size: 11px; fill: #8a7f72; }
+.score { display: inline-block; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+.sc-good { background: var(--ok-soft); color: #14532d; }
+.sc-mid { background: var(--warn-soft); color: #78350f; }
+.sc-bad { background: var(--bad-soft); color: #7f1d1d; }
+.lost { display: inline-block; font-size: 12px; background: #f3ece2; border-radius: 6px; padding: 2px 6px; margin: 1px 0; white-space: nowrap; }
+/* barcode scanner */
+.scanwrap { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.scanwrap.grow { flex: 1; }
+.scanwrap > input { flex: 1; min-width: 0; }
+.scanbtn { padding: 8px 10px; flex: none; line-height: 0; }
+.scan-back { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 14px; }
+.scan-box { background: #fff; border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; display: grid; gap: 10px; }
+.scan-head { display: flex; justify-content: space-between; align-items: center; }
+.scan-view { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-line { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: #ef4444; box-shadow: 0 0 8px #ef4444; }

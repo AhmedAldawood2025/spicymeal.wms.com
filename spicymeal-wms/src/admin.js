@@ -132,7 +132,7 @@ function updateBranch(db, admin, branchId, body) {
 
 // ───────────────────────── items ─────────────────────────
 function listItems(db) {
-  return db.prepare(`SELECT i.id, i.item_code, i.item_name, i.item_name_ar, i.category, i.unit, i.active, i.orderable, i.warehouse_id, w.name AS source_name, w.code AS source_code
+  return db.prepare(`SELECT i.id, i.item_code, i.item_name, i.item_name_ar, i.category, i.unit, i.active, i.orderable, i.barcode, i.warehouse_id, w.name AS source_name, w.code AS source_code
     FROM items i JOIN warehouses w ON w.id=i.warehouse_id ORDER BY i.warehouse_id, i.active DESC, i.sort_order`).all();
 }
 
@@ -143,7 +143,10 @@ function itemFields(db, body, cur) {
   const category = body.category === undefined ? cur?.category : text(body.category, 40, 'Category');
   if (!category) throw bad('Category is required');
   const unit = body.unit === undefined ? (cur?.unit ?? 'unit') : (text(body.unit, 20, 'Unit') || 'unit');
-  return { name, ar, category, unit,
+  const barcode = body.barcode === undefined ? (cur?.barcode ?? null) : (String(body.barcode ?? '').trim() || null);
+  if (barcode && !/^[\x21-\x7E]{3,60}$/.test(barcode)) throw bad('Barcode: 3–60 letters or numbers, no spaces');
+  if (barcode && db.prepare('SELECT 1 FROM items WHERE barcode=? AND id<>?').get(barcode, cur?.id ?? 0)) throw conflict('Another item already has that barcode');
+  return { name, ar, category, unit, barcode,
     orderable: body.orderable === undefined ? (cur?.orderable ?? 1) : flag(body.orderable),
     active: body.active === undefined ? (cur?.active ?? 1) : flag(body.active) };
 }
@@ -157,8 +160,8 @@ function addItem(db, admin, body) {
   return db.tx(() => {
     if (db.prepare('SELECT 1 FROM items WHERE item_code=?').get(code)) throw conflict('That item code already exists');
     const sort = db.prepare('SELECT COALESCE(MAX(sort_order), 0) n FROM items WHERE warehouse_id=? AND sort_order < 9000').get(wh).n + 1;
-    const iid = Number(db.prepare('INSERT INTO items (item_code, item_name, item_name_ar, category, unit, sort_order, active, warehouse_id, orderable) VALUES (?,?,?,?,?,?,1,?,?)')
-      .run(code, f.name, f.ar, f.category, f.unit, sort, wh, f.orderable).lastInsertRowid);
+    const iid = Number(db.prepare('INSERT INTO items (item_code, item_name, item_name_ar, category, unit, sort_order, active, warehouse_id, orderable, barcode) VALUES (?,?,?,?,?,?,1,?,?,?)')
+      .run(code, f.name, f.ar, f.category, f.unit, sort, wh, f.orderable, f.barcode).lastInsertRowid);
     setMeta(db, 'items.managed_in_app', '1');
     audit(db, admin, 'ITEM_ADDED', 'item', iid, `Item ${code} ${f.name} added`);
     return { id: iid, item_code: code };
@@ -170,13 +173,14 @@ function updateItem(db, admin, itemId, body) {
   if (!it) throw notFound('Item not found');
   const f = itemFields(db, body, it);
   return db.tx(() => {
-    db.prepare('UPDATE items SET item_name=?, item_name_ar=?, category=?, unit=?, orderable=?, active=? WHERE id=?').run(f.name, f.ar, f.category, f.unit, f.orderable, f.active, it.id);
+    db.prepare('UPDATE items SET item_name=?, item_name_ar=?, category=?, unit=?, orderable=?, active=?, barcode=? WHERE id=?').run(f.name, f.ar, f.category, f.unit, f.orderable, f.active, f.barcode, it.id);
     setMeta(db, 'items.managed_in_app', '1');
     const ch = [];
     if (f.name !== it.item_name) ch.push(`name → ${f.name}`);
     if ((f.ar || '') !== (it.item_name_ar || '')) ch.push('Arabic name changed');
     if (f.category !== it.category) ch.push(`category → ${f.category}`);
     if (f.unit !== it.unit) ch.push(`unit → ${f.unit}`);
+    if ((f.barcode || '') !== (it.barcode || '')) ch.push(f.barcode ? `barcode → ${f.barcode}` : 'barcode removed');
     if (f.orderable !== it.orderable) ch.push(f.orderable ? 'branches can order it' : 'branches cannot order it');
     if (f.active !== it.active) ch.push(f.active ? 'switched on' : 'switched off');
     if (ch.length) audit(db, admin, 'ITEM_CHANGED', 'item', it.id, `Item ${it.item_code}: ${ch.join(', ')}`);

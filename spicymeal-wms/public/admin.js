@@ -18,7 +18,7 @@ function showTempPassword(title, r) {
 async function AdminHome(main) {
   const h = await GET('/api/admin/home');
   const tile = (v, l, href, hot) => `<a class="card tile ${hot ? 'hot' : ''}" href="${href}"><div class="v">${v}</div><div class="l">${l}</div></a>`;
-  main.innerHTML = head('Administration', 'Users, branches, items and settings') + `<div class="stack">
+  main.innerHTML = head('Administration', 'Users, branches, items and settings', '<a class="btn primary" href="#/dashboard">Open the dashboard</a>') + `<div class="stack">
     <div class="tiles">
       ${tile(h.po_pending, 'Purchase orders waiting for your approval', '#/po', h.po_pending > 0)}
       ${tile(h.payments_waiting, 'Payments waiting for your approval', '#/requests?status=APPROVED', h.payments_waiting > 0)}
@@ -104,6 +104,7 @@ async function AdminItems(main, params, query) {
     { name: 'item_name', label: 'English name', value: it?.item_name, required: true }, { name: 'item_name_ar', label: 'Arabic name', value: it?.item_name_ar, attrs: 'dir="rtl"' },
     { name: 'category', label: 'Category', options: cats.map((c) => [c, c]), value: it?.category || cats[0] }, { name: 'new_category', label: '…or a new category', placeholder: 'Leave empty to use the list' },
     { name: 'unit', label: 'Unit', value: it?.unit || 'unit', placeholder: 'carton, kg, bag…' },
+    { name: 'barcode', label: 'Barcode on the carton (optional)', value: it?.barcode, placeholder: 'Scan or type it', attrs: 'dir="ltr" autocomplete="off"' },
     { name: 'orderable', label: 'Branches can order it', options: YES_NO, value: it ? String(it.orderable) : '1' },
     ...(it ? [{ name: 'active', label: 'In use', options: YES_NO, value: String(it.active) }] : [])];
   const clean = (v) => { if (v.new_category && v.new_category.trim()) v.category = v.new_category.trim(); delete v.new_category; return v; };
