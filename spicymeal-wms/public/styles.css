@@ -357,3 +357,10 @@ table.t { width: 100%; border-collapse: collapse; }
   body.print-labels .labels { gap: 0; }
   body.print-labels .label { border: 0; border-radius: 0; break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* budgets */
+.bbar { height: 8px; border-radius: 4px; background: #eee5d8; overflow: hidden; margin-bottom: 4px; }
+.bbar i { display: block; height: 100%; background: #16a34a; }
+.bbar.near i { background: var(--gold); }
+.bbar.over i { background: #dc2626; }
+tr.row-bad td { background: var(--bad-soft); }

@@ -11,6 +11,8 @@ const CFO = 'CFO';
 const canRead = (u) => [ACC, CFO].includes(u.role);
 const readOnly = (u) => { if (!canRead(u)) throw new AppError(403, 'Accounts access only'); };
 const accOnly = (u) => { if (u.role !== ACC) throw new AppError(403, 'Only the accountant can do this'); };
+const canSeeRequests = (u) => canRead(u) || u.role === 'ADMIN';
+const seeRequests = (u) => { if (!canSeeRequests(u)) throw new AppError(403, 'Accounts access only'); };
 const cfoOnly = (u) => { if (u.role !== CFO) throw new AppError(403, 'Only the CFO can do this'); };
 const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
 const isMonth = (m) => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
@@ -520,18 +522,18 @@ function createPaymentRequest(db, user, { supplier_id, receipt_ids, job_ids, add
 }
 
 function listPaymentRequests(db, user, { status } = {}) {
-  readOnly(user);
+  seeRequests(user);
   const st = status ? String(status).split(',') : null;
-  return db.prepare(`SELECT pr.id, pr.number, pr.status, pr.subtotal_h, pr.vat_h, pr.total_h, pr.due_date, pr.created_at, pr.approved_at, pr.paid_date, pr.payment_ref, pr.paid_from,
+  return db.prepare(`SELECT pr.id, pr.number, pr.status, pr.subtotal_h, pr.vat_h, pr.total_h, pr.due_date, pr.created_at, pr.approved_at, pr.paid_date, pr.payment_ref, pr.paid_from, pr.needs_owner, pr.owner_approved_at,
       s.supplier_name, u.name AS created_by_name, (SELECT COUNT(*) FROM payment_request_receipts x WHERE x.request_id=pr.id) + (SELECT COUNT(*) FROM payment_request_jobs x WHERE x.request_id=pr.id) AS invoices
     FROM payment_requests pr JOIN suppliers s ON s.id=pr.supplier_id JOIN users u ON u.id=pr.created_by
     ${st ? `WHERE pr.status IN (${IN(st)})` : ''} ORDER BY pr.id DESC LIMIT 300`).all(...(st || []));
 }
 
 function getPaymentRequest(db, user, prId) {
-  readOnly(user);
-  const pr = db.prepare(`SELECT pr.*, uc.name AS created_by_name, ua.name AS approved_by_name, ur.name AS rejected_by_name, up.name AS paid_by_name
-    FROM payment_requests pr JOIN users uc ON uc.id=pr.created_by LEFT JOIN users ua ON ua.id=pr.approved_by
+  seeRequests(user);
+  const pr = db.prepare(`SELECT pr.*, uc.name AS created_by_name, ua.name AS approved_by_name, ur.name AS rejected_by_name, up.name AS paid_by_name, uo.name AS owner_approved_by_name
+    FROM payment_requests pr JOIN users uc ON uc.id=pr.created_by LEFT JOIN users ua ON ua.id=pr.approved_by LEFT JOIN users uo ON uo.id=pr.owner_approved_by
     LEFT JOIN users ur ON ur.id=pr.rejected_by LEFT JOIN users up ON up.id=pr.paid_by WHERE pr.id=?`).get(id(prId));
   if (!pr) throw notFound('Payment request not found');
   pr.supplier = db.prepare('SELECT * FROM suppliers WHERE id=?').get(pr.supplier_id);
@@ -566,10 +568,32 @@ function transition(db, user, prId, from, to, fields, action, summary) {
   });
 }
 
-const approveRequest = (db, user, prId) => { cfoOnly(user); return transition(db, user, prId, ['SUBMITTED'], 'APPROVED', { approved_by: user.id, approved_at: now() }, 'PAYMENT_APPROVED', 'approved'); };
+// Large payments need a second approval from the administrator (owner) before they can be paid.
+// The limit is a setting; empty = no second approval. Decided when the CFO approves.
+const ownerLimit = (db) => { const v = db.prepare("SELECT value FROM app_meta WHERE key='pay.owner_approval_above_h'").get()?.value; return v === undefined || v === null || v === '' ? null : Number(v); };
+const waitingOwner = (pr) => pr.status === 'APPROVED' && !!pr.needs_owner && !pr.owner_approved_at;
+
+function approveRequest(db, user, prId) {
+  cfoOnly(user);
+  const pr = db.prepare('SELECT total_h FROM payment_requests WHERE id=?').get(id(prId));
+  const limit = ownerLimit(db);
+  const needs = pr && limit !== null && pr.total_h > limit ? 1 : 0;
+  return transition(db, user, prId, ['SUBMITTED'], 'APPROVED', { approved_by: user.id, approved_at: now(), needs_owner: needs, owner_approved_by: null, owner_approved_at: null },
+    'PAYMENT_APPROVED', needs ? 'approved by the CFO — above the limit, waiting for the administrator' : 'approved');
+}
+
+function ownerApprove(db, user, prId) {
+  if (user.role !== 'ADMIN') throw new AppError(403, 'Only the administrator can do this');
+  const pr = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
+  if (pr && !waitingOwner(pr)) throw conflict('This request is not waiting for your approval');
+  return transition(db, user, prId, ['APPROVED'], 'APPROVED', { owner_approved_by: user.id, owner_approved_at: now() }, 'PAYMENT_OWNER_APPROVED', 'approved by the administrator');
+}
 
 function rejectRequest(db, user, prId, { reason }) {
-  cfoOnly(user);
+  if (user.role === 'ADMIN') {
+    const pr = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
+    if (pr && !waitingOwner(pr)) throw conflict('This request is not waiting for your approval');
+  } else cfoOnly(user);
   const why = str(reason, 300);
   if (!why) throw bad('A reason is required');
   return transition(db, user, prId, ['SUBMITTED', 'APPROVED'], 'REJECTED', { rejected_by: user.id, rejected_at: now(), reject_reason: why }, 'PAYMENT_REJECTED', `returned to accounts: ${why}`);
@@ -582,6 +606,8 @@ function markPaid(db, user, prId, { paid_date, payment_ref, paid_from }) {
   if (!ref) throw bad('Enter the payment / transfer reference');
   const from = str(paid_from, 120);
   if (!from) throw bad('Choose the bank account the payment was made from');
+  const cur = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
+  if (cur && waitingOwner(cur)) throw conflict('This payment is above the limit and is waiting for the administrator to approve it');
   return transition(db, user, prId, ['APPROVED'], 'PAID', { paid_by: user.id, paid_at: now(), paid_date: d, payment_ref: ref, paid_from: from }, 'PAYMENT_PAID', `paid on ${d} from ${from} (ref ${ref})`);
 }
 
@@ -609,6 +635,8 @@ function financeHome(db, user) {
     requests_to_pay: c("SELECT COUNT(*) n FROM payment_requests WHERE status='APPROVED'"),
     to_pay_h: db.prepare("SELECT COALESCE(SUM(total_h),0) n FROM payment_requests WHERE status IN ('SUBMITTED','APPROVED')").get().n,
     paid_this_month_h: db.prepare("SELECT COALESCE(SUM(total_h),0) n FROM payment_requests WHERE status='PAID' AND substr(paid_date,1,7)=?").get(m).n,
+    ...(() => { const PY = require('./payables'); const pb = PY.payables(db, user).buckets;
+      return { overdue_h: pb.OVERDUE.amount_h, overdue_count: pb.OVERDUE.count, due_week_h: pb.THIS_WEEK.amount_h, over_budget: PY.overBudget(db, user), waiting_owner: PY.waitingOwnerCount(db) }; })(),
     last_closed: db.prepare('SELECT month FROM periods WHERE locked=1 ORDER BY month DESC LIMIT 1').get()?.month || null,
     top_branches: monthSummary.branches.filter((b) => b.total_value_h).sort((a, b) => b.total_value_h - a.total_value_h).slice(0, 5),
   };
@@ -621,5 +649,5 @@ module.exports = {
   listSupplierInvoices, getSupplierInvoice, updateSupplierInvoice, setInvoiceMatched,
   factoryYield, listPeriods, lockPeriod, unlockPeriod, listAudit,
   payableReceipts, payableJobs, createPaymentRequest, listPaymentRequests, getPaymentRequest,
-  approveRequest, rejectRequest, markPaid, cancelRequest, financeHome,
+  approveRequest, ownerApprove, ownerLimit, rejectRequest, markPaid, cancelRequest, financeHome, receiptTotalsSql, ACTIVE_PR, canRead,
 };

@@ -139,6 +139,13 @@ Both show the temporary password and add it to `data/new-passwords.txt`.
 
 Stock is still kept in units; kg is recorded alongside for the yield figures.
 
+## Finance planning
+
+- **Payables Calendar** — everything owed to suppliers and contractors, grouped by when it falls due (overdue, next 7 days, the week after, later). Due date = delivery date + the supplier's payment terms.
+- **Budgets** — the CFO sets a monthly budget for warehouse purchases, factory purchases and maintenance. The screen shows spent, on order, left, and flags anything over. A budget carries forward until changed.
+- **Second approval** — in Settings the administrator can set an amount above which a payment needs the administrator's approval after the CFO's, before it can be marked as paid. Off by default.
+- **Statement Check** — paste the lines of a supplier's statement (invoice number, amount); the system compares them with its own records and lists what agrees, what differs and what is missing on either side. Nothing is stored.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -177,6 +184,7 @@ src/db.js         schema and master-data seed
 src/admin.js      administrator: users, branches, items, settings; order suggestions
 src/branchstock.js branch counts, waste, transfers, usage report, photos
 src/factory.js     recipes, yield check, production plan, batch labels
+src/payables.js    payables calendar, budgets, second approval limit, supplier statement check
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies

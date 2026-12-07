@@ -235,6 +235,7 @@ function adminHome(db) {
     branches: n('SELECT COUNT(*) n FROM branches WHERE active=1'),
     items: n('SELECT COUNT(*) n FROM items WHERE active=1'),
     po_pending: n("SELECT COUNT(*) n FROM purchase_orders WHERE status='PENDING_APPROVAL'"),
+    payments_waiting: n("SELECT COUNT(*) n FROM payment_requests WHERE status='APPROVED' AND needs_owner=1 AND owner_approved_at IS NULL"),
     settings: getSettings(db),
   };
 }

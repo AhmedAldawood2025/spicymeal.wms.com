@@ -420,7 +420,14 @@ checks the work).
 - Production plan: demand per product = max(ordered and not yet accepted, usual quantity for that weekday − already accepted); to produce = demand − stock; raw need = Σ to produce × recipe, compared with raw stock.
 - Labels: one per output line (copies chosen on screen), Code 39 barcode `ITEMCODE-BATCH`, drawn as inline SVG; printing uses `body.print-labels` and a 60 × 40 mm label size.
 
-## 21. Recommendations — NOT built (flagged per brief)
+## 21. Finance planning — v10.0
+
+- Payables calendar (`src/payables.js` `payables`): open payment requests (their own due date), supplier deliveries not yet in a request and finished contractor jobs (date + `suppliers.payment_terms_days`). Items not yet in a request carry VAT at the company rate as an estimate. Read-only, accountant and CFO.
+- Budgets: `budgets(month, area, amount_h)`, areas WAREHOUSE / FACTORY / MAINTENANCE; a month without a row uses the latest earlier one. Spent = priced receipts in the month (before VAT) and maintenance jobs finished in it; "on order" (current month) = undelivered part of approved purchase orders. Only the CFO sets budgets.
+- Second approval: setting `pay.owner_approval_above_h` (empty = off). When the CFO approves a request above it, `needs_owner=1`; it cannot be marked paid until the administrator approves (`owner_approved_by/at`). The administrator can also return it to accounts.
+- Statement check: stateless comparison by normalised invoice number (case, spaces, dashes and leading zeros ignored), tolerance SAR 0.10.
+
+## 22. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

@@ -66,6 +66,10 @@ async function FinanceHome(main) {
     <div class="tiles">
       ${cfo ? tile(h.requests_waiting, 'Waiting for your approval', '#/requests?status=SUBMITTED', h.requests_waiting) : ''}
       ${cfo ? tile(h.requests_to_pay, 'Approved — to pay', '#/requests?status=APPROVED', h.requests_to_pay) : ''}
+      ${tile(sar(h.overdue_h), 'Overdue to suppliers (SAR)', '#/payables', h.overdue_count)}
+      ${tile(sar(h.due_week_h), 'Due in the next 7 days (SAR)', '#/payables')}
+      ${h.over_budget ? tile(h.over_budget, 'Budget areas over budget', '#/budgets', true) : ''}
+      ${h.waiting_owner ? tile(h.waiting_owner, 'Payments waiting for the administrator', '#/requests?status=APPROVED') : ''}
       ${tile(sar(h.month_value_h), 'Issued to branches this month (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_wh_h), 'From warehouse (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_fac_h), 'From factory (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
@@ -357,16 +361,18 @@ async function InvoiceDetail(main, { id }) {
 }
 
 // ───────────────────────── payment requests ─────────────────────────
+const waitOwner = (p) => p.status === 'APPROVED' && !!p.needs_owner && !p.owner_approved_at;
+const isAdm = () => state.me?.role === 'ADMIN';
 async function Requests(main, _p, query) {
-  const st = query.status ?? (isCfo() ? 'SUBMITTED' : '');
+  const st = query.status ?? (isCfo() ? 'SUBMITTED' : isAdm() ? 'APPROVED' : '');
   const list = await GET('/api/finance/requests?' + qs({ status: st }));
   const tabs = [['', 'All'], ['SUBMITTED', 'Waiting for CFO'], ['APPROVED', 'Approved'], ['PAID', 'Paid'], ['REJECTED', 'Returned']];
-  main.innerHTML = head('Payment Requests', isCfo() ? 'Supplier payments sent by accounts for your approval' : 'Combine checked supplier invoices and send them to the CFO for payment',
+  main.innerHTML = head('Payment Requests', isAdm() ? 'Payments above the limit need your approval after the CFO' : isCfo() ? 'Supplier payments sent by accounts for your approval' : 'Combine checked supplier invoices and send them to the CFO for payment',
     (isAcc() ? '<a class="btn primary" href="#/requests/new">New payment request</a>' : '') + exportBtns(false)) + `<div class="stack">
     <div class="seg no-print">${tabs.map(([v, l]) => `<a href="#/requests?status=${v}" class="${v === st ? 'on' : ''}">${l}</a>`).join('')}</div>
     <div class="card"><div class="tbl-wrap"><table class="t">
       <thead><tr><th>Request</th><th>Supplier</th><th>Status</th><th class="num">Invoices</th><th class="num">Total SAR</th><th>Due</th><th>Sent</th></tr></thead>
-      <tbody>${list.map((p) => `<tr class="click" data-href="#/requests/${p.id}"><td><b>${esc(p.number)}</b></td><td>${esc(p.supplier_name)}</td><td>${prBadge(p.status)}${p.status === 'PAID' ? `<div class="muted">${fmtDate(p.paid_date)} · ${esc(p.payment_ref || '')}</div>${p.paid_from ? `<div class="muted">${esc(p.paid_from)}</div>` : ''}` : ''}</td>
+      <tbody>${list.map((p) => `<tr class="click" data-href="#/requests/${p.id}"><td><b>${esc(p.number)}</b></td><td>${esc(p.supplier_name)}</td><td>${prBadge(p.status)}${waitOwner(p) ? ' <span class="badge b-SUBMITTED">Waiting for administrator</span>' : ''}${p.status === 'PAID' ? `<div class="muted">${fmtDate(p.paid_date)} · ${esc(p.payment_ref || '')}</div>${p.paid_from ? `<div class="muted">${esc(p.paid_from)}</div>` : ''}` : ''}</td>
         <td class="num">${p.invoices}</td><td class="num"><b>${sar(p.total_h)}</b></td>
         <td class="${p.due_date && p.due_date < state.me.today && ['SUBMITTED', 'APPROVED'].includes(p.status) ? 'neg' : ''}">${fmtDate(p.due_date)}</td><td class="muted">${fmtTime(p.created_at)}<div>${esc(p.created_by_name)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No payment requests.</td></tr>'}</tbody>
       ${list.length ? `<tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${sar(list.reduce((a, p) => a + p.total_h, 0))}</td><td></td><td></td></tr></tfoot>` : ''}</table></div></div></div>`;
@@ -431,13 +437,16 @@ async function RequestDetail(main, { id }) {
   const c = p.company, s = p.supplier;
   const acts = [];
   if (isCfo() && p.status === 'SUBMITTED') acts.push('<button class="btn primary" id="ap">Approve</button>', '<button class="btn danger" id="rj">Return to accounts</button>');
-  if (isCfo() && p.status === 'APPROVED') acts.push('<button class="btn primary" id="pd">Mark as paid</button>', '<button class="btn danger" id="rj">Return to accounts</button>');
+  const wo = waitOwner(p);
+  if (isAdm() && wo) acts.push('<button class="btn primary" id="oa">Approve payment</button>', '<button class="btn danger" id="rj">Return to accounts</button>');
+  if (isCfo() && p.status === 'APPROVED' && !wo) acts.push('<button class="btn primary" id="pd">Mark as paid</button>', '<button class="btn danger" id="rj">Return to accounts</button>');
   if (isAcc() && p.status === 'SUBMITTED') acts.push('<button class="btn danger" id="cx">Cancel request</button>');
   const qtyTotal = p.receipts.reduce((a, r) => a + r.lines.reduce((b, l) => b + l.quantity, 0), 0);
   p.jobs = p.jobs || [];
   main.innerHTML = head(esc(p.number), `${esc(s.supplier_name)} · ${prBadge(p.status)}`, '<a class="btn" href="#/requests">All requests</a><button class="btn" data-xlsx>Excel</button><button class="btn" data-print>Print / PDF</button>') + `<div class="stack">
     ${p.status === 'REJECTED' ? `<div class="note bad">Returned by ${esc(p.rejected_by_name)} on ${fmtTime(p.rejected_at)}: ${esc(p.reject_reason)}. The invoices are free to be requested again.</div>` : ''}
-    ${acts.length ? `<div class="card card-b row no-print"><div class="grow">${isCfo() ? (p.status === 'SUBMITTED' ? 'Review the invoices below, then approve or return.' : 'Approved. After the bank transfer, record the payment reference.') : 'Waiting for the CFO.'}</div>${acts.join('')}</div>` : ''}
+    ${wo && !isAdm() ? '<div class="note warn no-print">This payment is above the limit. It is waiting for the administrator’s approval before it can be paid.</div>' : ''}
+    ${acts.length ? `<div class="card card-b row no-print"><div class="grow">${isAdm() ? 'This payment is above the limit. The CFO has approved it — it needs your approval before it can be paid.' : isCfo() ? (p.status === 'SUBMITTED' ? 'Review the invoices below, then approve or return.' : 'Approved. After the bank transfer, record the payment reference.') : 'Waiting for the CFO.'}</div>${acts.join('')}</div>` : ''}
     <div class="card card-b doc">
       ${docHead(c, 'Payment Request', `<div><b>${esc(p.number)}</b></div><div>Date ${fmtDate(dayOf(p.created_at))}</div>${p.due_date ? `<div>Due ${fmtDate(p.due_date)}</div>` : ''}<div>${prBadge(p.status)}</div>`)}
       <div class="grid2 doc-parties">
@@ -450,7 +459,7 @@ async function RequestDetail(main, { id }) {
           ${s.payment_terms_days != null ? `<div class="muted">Terms: ${s.payment_terms_days} days</div>` : ''}</div></div>
       <table class="t compact" style="margin-top:14px"><thead><tr><th>Received</th><th>Supplier invoice</th><th>Reference</th><th>For</th><th class="num">Amount SAR</th></tr></thead><tbody>
         ${p.receipts.map((r) => `<tr><td>${fmtDate(r.received_date)}</td><td><b>${esc(r.invoice_no || '—')}</b></td><td>#${r.id} · ${esc(r.received_by_name)}</td><td>${srcTag(r.source_code, r.source_name)}</td><td class="num">${sar(r.amount_h)}</td></tr>`).join('')}
-        ${p.jobs.map((j) => `<tr><td>${j.done_at ? fmtDate(dayOf(j.done_at)) : '—'}</td><td><b>${esc(j.invoice_no || '—')}</b></td><td><a href="#/maintenance/${j.id}">${esc(j.number)}</a> · maintenance</td><td>${esc(j.location_name)}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
+        ${p.jobs.map((j) => `<tr><td>${j.done_at ? fmtDate(dayOf(j.done_at)) : '—'}</td><td><b>${esc(j.invoice_no || '—')}</b></td><td>${isAdm() ? esc(j.number) : `<a href="#/maintenance/${j.id}">${esc(j.number)}</a>`} · maintenance</td><td>${esc(j.location_name)}</td><td class="num">${sar(j.amount_h)}</td></tr>`).join('')}
       </tbody></table>
       ${p.jobs.length ? `<h3 style="margin:18px 0 6px">Maintenance work</h3><table class="t compact"><thead><tr><th>Job</th><th>Work</th><th>Where</th><th>Done</th><th class="num">Amount</th></tr></thead><tbody>
         ${p.jobs.map((j) => `<tr><td><b>${esc(j.number)}</b><div class="muted">Invoice ${esc(j.invoice_no || '—')}</div></td><td>${esc(j.title)}<div class="muted">${esc(j.category_label)}${j.work_note ? ` · ${esc(j.work_note)}` : ''}</div></td>
@@ -470,6 +479,7 @@ async function RequestDetail(main, { id }) {
       <div class="signs">
         <div><div class="k">Prepared by (Accounts)</div><b>${esc(p.created_by_name)}</b><div class="muted">${fmtTime(p.created_at)}</div></div>
         <div><div class="k">Approved by (CFO)</div>${p.approved_at ? `<b>${esc(p.approved_by_name)}</b><div class="muted">${fmtTime(p.approved_at)}</div>` : '<div class="sign-line"></div>'}</div>
+        ${p.needs_owner ? `<div><div class="k">Approved by (Administrator)</div>${p.owner_approved_at ? `<b>${esc(p.owner_approved_by_name)}</b><div class="muted">${fmtTime(p.owner_approved_at)}</div>` : '<div class="sign-line"></div>'}</div>` : ''}
         <div><div class="k">Paid</div>${p.status === 'PAID' ? `<b>${fmtDate(p.paid_date)}</b><div>From ${esc(p.paid_from || '—')}</div><div class="muted">Ref ${esc(p.payment_ref)} · ${esc(p.paid_by_name)}</div>` : '<div class="sign-line"></div>'}</div></div>
     </div>
     <div class="card no-print"><div class="card-h"><h2>History</h2></div><table class="t compact"><tbody>
@@ -478,6 +488,7 @@ async function RequestDetail(main, { id }) {
   const act = (sel, fn) => { const b = $(sel, main); if (b) b.onclick = (e) => fn(e.target); };
   const go = (b, path, body, msg) => busy(b, async () => { await api('POST', `/api/finance/requests/${p.id}/${path}`, body); toast(msg); router(); });
   act('#ap', async (b) => { if (await modal({ title: `Approve ${p.number}?`, body: `Pay <b>SAR ${sar(p.total_h)}</b> to ${esc(s.supplier_name)}.`, ok: 'Approve' })) go(b, 'approve', {}, 'Approved'); });
+  act('#oa', async (b) => { if (await modal({ title: `Approve ${p.number}?`, body: `Pay <b>SAR ${sar(p.total_h)}</b> to ${esc(s.supplier_name)}.`, ok: 'Approve payment' })) go(b, 'owner-approve', {}, 'Approved'); });
   act('#rj', async (b) => { const why = await modal({ title: `Return ${p.number} to accounts?`, input: 'Reason (required)', ok: 'Return', okClass: 'danger' }); if (why) go(b, 'reject', { reason: why }, 'Returned to accounts'); });
   act('#cx', async (b) => { if (await modal({ title: `Cancel ${p.number}?`, body: 'The invoices become free to request again.', ok: 'Cancel request', okClass: 'danger', cancel: 'Keep' })) go(b, 'cancel', {}, 'Request cancelled'); });
   act('#pd', async (b) => {
@@ -631,4 +642,116 @@ async function Settings(main) {
   };
   $('#sadd', main).onclick = () => edit(null);
   main.addEventListener('click', (e) => { const id = e.target.dataset.edit; if (id) edit(sups.find((s) => String(s.id) === id)); });
+}
+
+// ───────────────────────── payables calendar ─────────────────────────
+const PAY_BUCKET = { OVERDUE: 'Overdue', THIS_WEEK: 'Due in the next 7 days', NEXT_WEEK: 'Due the week after', LATER: 'Later', NO_DATE: 'No due date' };
+const PAY_STAGE = { WAITING_CFO: ['Waiting for CFO', 'b-SUBMITTED'], WAITING_OWNER: ['Waiting for administrator', 'b-SUBMITTED'], TO_PAY: ['Approved — to pay', 'b-ACCEPTED'], CHECKED: ['Checked', 'b-ACCEPTED'], TO_CHECK: ['To check', 'b-SUBMITTED'], NEEDS_DETAILS: ['Needs details', 'b-DRAFT'] };
+const PAY_KIND = { REQUEST: 'Payment request', INVOICE: 'Supplier invoice', MAINTENANCE: 'Maintenance bill' };
+const payStage = (s) => `<span class="badge ${PAY_STAGE[s]?.[1] || ''}">${PAY_STAGE[s]?.[0] || esc(s)}</span>`;
+async function Payables(main) {
+  const p = await GET('/api/finance/payables');
+  const tile = (k, hot) => `<a class="card tile money-t ${hot && p.buckets[k].count ? 'hot' : ''}" href="#/payables" data-jump="${k}"><div class="v">${sar(p.buckets[k].amount_h)}</div><div class="l"><span>${PAY_BUCKET[k]}</span> · <span data-noi18n>${p.buckets[k].count}</span></div></a>`;
+  const section = (k) => { const rows = p.rows.filter((r) => r.bucket === k); if (!rows.length) return '';
+    return `<div class="card" id="pb-${k}"><div class="card-h"><h2>${PAY_BUCKET[k]}</h2><span class="${k === 'OVERDUE' ? 'neg' : 'muted'}"><b>SAR ${sar(p.buckets[k].amount_h)}</b></span></div>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Due</th><th>Supplier</th><th>What</th><th>Reference</th><th>Stage</th><th class="num">Amount SAR</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr class="click" data-href="#/${r.href}"><td class="${k === 'OVERDUE' ? 'neg' : ''}">${r.due_date ? fmtDate(r.due_date) : '—'}</td><td><b>${esc(r.supplier_name)}</b></td><td>${PAY_KIND[r.kind]}</td>
+        <td data-noi18n>${esc(r.ref)}</td><td>${payStage(r.stage)}</td><td class="num">${r.amount_h == null ? '<span class="muted">Not priced</span>' : `<b>${sar(r.amount_h)}</b>`}</td></tr>`).join('')}
+      </tbody></table></div></div>`; };
+  main.innerHTML = head('Payables Calendar', `Everything owed to suppliers and contractors, by due date · today ${fmtDate(p.today)}`, exportBtns()) + `<div class="stack">
+    <div class="tiles">${tile('OVERDUE', true)}${tile('THIS_WEEK')}${tile('NEXT_WEEK')}${tile('LATER')}${tile('NO_DATE')}
+      <div class="card tile money-t"><div class="v">${sar(p.total_h)}</div><div class="l">Total owed (SAR)</div></div></div>
+    ${p.no_terms ? `<div class="note warn no-print"><b><span data-noi18n>${p.no_terms}</span> supplier(s) have no payment terms</b>, so their invoices have no due date. <a href="#/settings">Add the number of days</a></div>` : ''}
+    ${p.unpriced ? `<div class="note warn no-print"><b><span data-noi18n>${p.unpriced}</span> delivery(ies) have no prices yet</b> and are not counted in the totals.</div>` : ''}
+    ${p.rows.length ? Object.keys(PAY_BUCKET).map(section).join('') : '<div class="card"><div class="empty">Nothing is owed right now.</div></div>'}
+    ${p.by_supplier.length ? `<div class="card"><div class="card-h"><h2>By supplier</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Supplier</th><th class="num">Open items</th><th>Next due</th><th class="num">Overdue SAR</th><th class="num">Total SAR</th></tr></thead><tbody>
+      ${p.by_supplier.map((s) => `<tr><td><b>${esc(s.supplier_name)}</b></td><td class="num">${s.count}</td><td>${s.next_due ? fmtDate(s.next_due) : '—'}</td><td class="num ${s.overdue_h ? 'neg' : ''}">${s.overdue_h ? sar(s.overdue_h) : '—'}</td><td class="num"><b>${sar(s.amount_h)}</b></td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
+    <div class="muted">Invoices not yet in a payment request are shown with ${p.vat_rate_bp / 100}% VAT added as an estimate. Due date = delivery date + the supplier’s payment terms.</div></div>`;
+  clickRows(main);
+  $$('[data-jump]', main).forEach((a) => { a.onclick = (e) => { e.preventDefault(); $('#pb-' + a.dataset.jump, main)?.scrollIntoView({ behavior: 'smooth' }); }; });
+  wireExport(main, `payables-${p.today}`, () => [{ name: 'Payables', header: ['Due', 'When', 'Supplier', 'What', 'Reference', 'Stage', 'Amount SAR'],
+    rows: p.rows.map((r) => [r.due_date || '', PAY_BUCKET[r.bucket], r.supplier_name, PAY_KIND[r.kind], r.ref, PAY_STAGE[r.stage]?.[0] || r.stage, sarNum(r.amount_h)]), footer: [['Total', '', '', '', '', '', sarNum(p.total_h)]] }]);
+}
+
+// ───────────────────────── budgets ─────────────────────────
+async function Budgets(main, _p, query) {
+  const b = await GET('/api/finance/budgets?' + qs({ month: query.month || '' }));
+  const bar = (a) => { if (a.used_pct == null) return ''; const w = Math.min(a.used_pct, 100); return `<div class="bbar ${a.over ? 'over' : a.used_pct >= 85 ? 'near' : ''}"><i style="width:${w}%"></i></div>`; };
+  main.innerHTML = head('Budgets', `${monthName(b.month)} · spending against the monthly budget, before VAT`, exportBtns()) + `<div class="stack">
+    ${filterForm('bf', `<label class="f">Month<input class="input" type="month" name="month" value="${b.month}"></label>`)}
+    ${b.areas.some((a) => a.over) ? `<div class="note bad"><b>Over budget:</b> ${b.areas.filter((a) => a.over).map((a) => `<span>${a.label}</span>`).join(', ')}</div>` : ''}
+    <form class="card" id="bform"><div class="tbl-wrap"><table class="t"><thead><tr><th>Area</th><th class="num">Budget SAR</th><th class="num">Spent</th>${b.current ? '<th class="num">On order</th>' : ''}<th class="num">Left</th><th style="min-width:140px">Used</th></tr></thead><tbody>
+      ${b.areas.map((a) => `<tr class="${a.over ? 'row-bad' : ''}"><td><b>${a.label}</b>${a.carried_from ? `<div class="muted">Same as ${monthName(a.carried_from)}</div>` : ''}${a.unpriced ? `<div class="muted"><span data-noi18n>${a.unpriced}</span> delivery line(s) without a price are not counted</div>` : ''}</td>
+        <td class="num">${b.can_edit ? `<input class="input num bud no-print" data-area="${a.area}" inputmode="decimal" value="${sarIn(a.budget_h)}" placeholder="No budget" style="max-width:140px"><span class="print-only">${sar(a.budget_h)}</span>` : (a.budget_h == null ? '<span class="muted">No budget</span>' : sar(a.budget_h))}</td>
+        <td class="num">${sar(a.spent_h)}</td>${b.current ? `<td class="num">${a.on_order_h ? sar(a.on_order_h) : '—'}</td>` : ''}
+        <td class="num ${a.remaining_h != null && a.remaining_h < 0 ? 'neg' : ''}"><b>${a.remaining_h == null ? '—' : sar(a.remaining_h)}</b></td>
+        <td>${bar(a)}${a.used_pct == null ? '<span class="muted">—</span>' : `<span class="${a.over ? 'neg' : 'muted'}" data-noi18n>${a.used_pct}%</span>`}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="num">${sar(b.totals.budget_h)}</td><td class="num">${sar(b.totals.spent_h)}</td>${b.current ? `<td class="num">${sar(b.totals.on_order_h)}</td>` : ''}<td></td><td></td></tr></tfoot></table></div>
+      ${b.can_edit ? '<div class="card-b row no-print"><div class="grow muted">A budget stays the same in later months until you change it. Leave empty for no budget.</div><button class="btn primary" id="bsave">Save budgets</button></div>' : ''}</form>
+    <div class="muted">Spent = priced deliveries received in the month, and maintenance jobs finished in it. On order = what approved purchase orders still have to deliver.${b.can_edit ? '' : ' Budgets are set by the CFO.'}</div></div>`;
+  onFilter(main, 'bf', '#/budgets');
+  $('#bform', main).onsubmit = async (e) => {
+    e.preventDefault(); if (!b.can_edit) return;
+    await busy($('#bsave', main), async () => { await api('PUT', '/api/finance/budgets', { month: b.month, lines: $$('.bud', main).map((i) => ({ area: i.dataset.area, amount: i.value.trim() })) }); toast('Budgets saved'); router(); });
+  };
+  wireExport(main, `budget-${b.month}`, () => [{ name: 'Budget', title: `Budget ${monthName(b.month)}`, header: ['Area', 'Budget', 'Spent', 'On order', 'Left', 'Used %'],
+    rows: b.areas.map((a) => [a.label, sarNum(a.budget_h), sarNum(a.spent_h), sarNum(a.on_order_h), sarNum(a.remaining_h), a.used_pct ?? '']) }]);
+}
+
+// ───────────────────────── supplier statement check ─────────────────────────
+const ST_RESULT = { MATCH: ['Agrees', 'b-RECEIVED'], AMOUNT_DIFFERS: ['Amount differs', 'b-REJECTED'], NOT_IN_OUR_RECORDS: ['Not in our records', 'b-REJECTED'], DUPLICATE: ['Listed twice', 'b-REJECTED'], NOT_PRICED: ['We have no price yet', 'b-SUBMITTED'],
+  NOT_ON_STATEMENT: ['Not on the statement', 'b-SUBMITTED'], NO_INVOICE_NUMBER: ['We have no invoice number', 'b-DRAFT'] };
+const stBadge = (r) => `<span class="badge ${ST_RESULT[r]?.[1] || ''}">${ST_RESULT[r]?.[0] || esc(r)}</span>`;
+// One statement line per row: invoice number, then the amount (comma, tab or spaces between; pasting from Excel works).
+function parseStatement(text) {
+  const lines = [], bad = [];
+  for (const raw of String(text).split(/\r?\n/)) {
+    const t = raw.trim(); if (!t) continue;
+    const m = t.match(/^(.+?)[\s,;]+((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)$/);
+    if (m) lines.push({ invoice_no: m[1].replace(/[\s,;]+$/, ''), amount: m[2].replace(/,/g, '') }); else bad.push(t);
+  }
+  return { lines, bad };
+}
+async function StatementCheck(main) {
+  const sups = (await GET('/api/finance/suppliers')).filter((s) => s.active !== 0);
+  const t = state.me.today, m0 = prevMonth(monthNow());
+  main.innerHTML = head('Supplier Statement Check', 'Compare a statement a supplier sent you with what the system has') + `<div class="stack">
+    <form class="card card-b stack no-print" id="stf">
+      <div class="filters" style="padding:0;border:0;box-shadow:none"><label class="f">Supplier<select class="input" name="supplier_id" required>${opt('', 'Select supplier ▾', '')}${sups.map((s) => opt(s.id, s.supplier_name, '')).join('')}</select></label>
+        <label class="f">From<input class="input" type="date" name="from" value="${m0}-01" required></label><label class="f">To<input class="input" type="date" name="to" value="${monthEndC(m0)}" max="${t}" required></label></div>
+      <label class="f">Statement lines — one per row: invoice number, amount<textarea class="input" name="text" rows="7" dir="ltr" placeholder="INV-1001, 1150.00&#10;INV-1002, 2300.00" required></textarea></label>
+      <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" name="vat" checked> The statement amounts include VAT</label>
+      <div class="row"><div class="grow muted">You can paste two columns straight from Excel. Nothing is saved — this only compares.</div><button class="btn primary">Compare</button></div></form>
+    <div id="stout"></div></div>`;
+  $('#stf', main).onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target); const { lines, bad } = parseStatement(fd.get('text'));
+    if (bad.length) { toast(`Could not read this line: ${bad[0]}`, true); return; }
+    if (!lines.length) { toast('Enter at least one line from the statement', true); return; }
+    await busy($('button', e.target), async () => {
+      const r = await api('POST', '/api/finance/statement-check', { supplier_id: fd.get('supplier_id'), from: fd.get('from'), to: fd.get('to'), includes_vat: !!fd.get('vat'), lines });
+      const c = r.counts; const problems = c.differs + c.not_ours + c.duplicate + c.not_priced + c.missing;
+      const link = (x) => (x.href && !x.href.startsWith('maintenance') ? `<a href="#/${x.href}" data-noi18n>${esc(x.ref)}</a>` : `<span data-noi18n>${esc(x.ref || '')}</span>`);
+      const pay = (x) => (x.paid ? `<span class="badge b-RECEIVED">Paid</span>` : x.request_number ? `<span class="muted" data-noi18n>${esc(x.request_number)}</span>` : '<span class="muted">Not paid</span>');
+      $('#stout', main).innerHTML = `<div class="stack">
+        <div class="row no-print" style="justify-content:flex-end">${exportBtns()}</div>
+        <div class="note ${r.clean ? 'ok' : 'bad'}"><b>${r.clean ? 'The statement agrees with our records.' : `<span data-noi18n>${problems}</span> line(s) need a look`}</b> · <span data-noi18n>${esc(r.supplier.supplier_name)}</span> · ${fmtDate(r.from)} – ${fmtDate(r.to)}</div>
+        <div class="tiles"><div class="card tile money-t"><div class="v">${sar(r.totals.statement_h)}</div><div class="l">Statement total (SAR)</div></div>
+          <div class="card tile money-t"><div class="v">${sar(r.totals.ours_h)}</div><div class="l">Our records (SAR)</div></div>
+          <div class="card tile money-t ${r.totals.statement_h !== r.totals.ours_h ? 'hot' : ''}"><div class="v">${sar(r.totals.statement_h - r.totals.ours_h)}</div><div class="l">Difference (SAR)</div></div>
+          <div class="card tile money-t"><div class="v">${sar(r.totals.unpaid_h)}</div><div class="l">We still owe, by our records (SAR)</div></div></div>
+        <div class="card"><div class="card-h"><h2>Statement lines</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Invoice</th><th>Result</th><th>Our record</th><th class="num">Statement</th><th class="num">Ours</th><th class="num">Difference</th><th>Payment</th></tr></thead><tbody>
+          ${r.lines.map((l) => `<tr class="${l.result === 'MATCH' ? '' : 'row-bad'}"><td data-noi18n><b>${esc(l.invoice_no)}</b></td><td>${stBadge(l.result)}</td><td>${l.href ? `${link(l)} <span class="muted">${fmtDate(l.date)}</span>` : '—'}</td>
+            <td class="num">${sar(l.statement_h)}</td><td class="num">${sar(l.ours_h)}</td><td class="num ${l.diff_h ? 'neg' : ''}">${l.diff_h ? sar(l.diff_h) : '—'}</td><td>${l.href ? pay(l) : ''}</td></tr>`).join('')}</tbody></table></div></div>
+        ${r.missing.length ? `<div class="card"><div class="card-h"><h2>In our records, not on the statement</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Date</th><th>Our record</th><th>Invoice</th><th>Result</th><th class="num">Amount SAR</th><th>Payment</th></tr></thead><tbody>
+          ${r.missing.map((x) => `<tr><td>${fmtDate(x.date)}</td><td>${link(x)}</td><td data-noi18n>${esc(x.invoice_no || '—')}</td><td>${stBadge(x.result)}</td><td class="num">${sar(x.amount_h)}</td><td>${pay(x)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+        ${r.payments.length ? `<div class="card"><div class="card-h"><h2>Payments we made in these dates</h2><span class="muted">SAR ${sar(r.totals.paid_h)}</span></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Paid on</th><th>Request</th><th>Bank reference</th><th class="num">Amount SAR</th></tr></thead><tbody>
+          ${r.payments.map((x) => `<tr><td>${fmtDate(x.paid_date)}</td><td data-noi18n>${esc(x.number)}</td><td data-noi18n>${esc(x.payment_ref || '')}</td><td class="num">${sar(x.total_h)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+        <div class="muted">${r.includes_vat ? `Our amounts are shown with ${r.vat_rate_bp / 100}% VAT added to compare like with like.` : 'Amounts are compared before VAT.'} Differences of up to SAR 0.10 count as agreeing.</div></div>`;
+      wireExport($('#stout', main), `statement-check-${r.supplier.supplier_name}-${r.to}`, () => [{ name: 'Statement check', title: `${r.supplier.supplier_name} — ${r.from} to ${r.to}`, header: ['Invoice', 'Result', 'Our record', 'Date', 'Statement', 'Ours', 'Difference'],
+        rows: [...r.lines.map((l) => [l.invoice_no, ST_RESULT[l.result][0], l.ref || '', l.date || '', sarNum(l.statement_h), sarNum(l.ours_h), sarNum(l.diff_h)]),
+          ...r.missing.map((x) => [x.invoice_no || '', ST_RESULT[x.result][0], x.ref, x.date || '', '', sarNum(x.amount_h), ''])] }]);
+    });
+  };
 }

@@ -459,6 +459,15 @@ CREATE TABLE IF NOT EXISTS stock_lots (
 );
 CREATE INDEX IF NOT EXISTS ix_lots_item ON stock_lots(item_id, expiry_date);
 -- Factory recipes (v9): how much of each input one unit of a product should take
+CREATE TABLE IF NOT EXISTS budgets (
+  id INTEGER PRIMARY KEY,
+  month TEXT NOT NULL,                          -- YYYY-MM; a month without its own row uses the latest earlier one
+  area TEXT NOT NULL CHECK (area IN ('WAREHOUSE','FACTORY','MAINTENANCE')),
+  amount_h INTEGER NOT NULL CHECK (amount_h >= 0),
+  set_by INTEGER NOT NULL REFERENCES users(id),
+  set_at TEXT NOT NULL,
+  UNIQUE (month, area)
+);
 CREATE TABLE IF NOT EXISTS recipes (
   id INTEGER PRIMARY KEY,
   output_item_id INTEGER NOT NULL REFERENCES items(id),
@@ -704,7 +713,7 @@ const LATE_COLUMNS = {
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],
   supplier_receipt_items: ['unit_cost_h INTEGER', 'weight_g INTEGER'],   // weight in grams, optional (stock stays in units)
   production_lines: ['weight_g INTEGER'],
-  payment_requests: ['paid_from TEXT'],
+  payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
 };
 function ensureLateColumns(db) {

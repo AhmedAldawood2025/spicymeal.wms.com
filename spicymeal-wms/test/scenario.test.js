@@ -1299,3 +1299,76 @@ test('production plan: demand from orders and the usual day, less stock, with th
   assert.throws(() => FA.productionPlan(db, mgr, {}), /factory manager/);
   assert.throws(() => FA.productionPlan(db, fmgr, { date: S.addDays(T, -1) }), /today or a later day/);
 });
+
+test('payables calendar, second approval above a limit, budgets and the supplier statement check', () => {
+  const PY = require('../src/payables');
+  const { db, mgr, fmgr, acc, cfo, user, item } = setup();
+  const adm = user('admin'), FF = item('W0001'), RAW = item('FR001'), T = S.today();
+  const abc = db.prepare("SELECT id FROM suppliers WHERE supplier_name='ABC Food'").get().id;
+  F.saveSupplier(db, acc, abc, { supplier_name: 'ABC Food', payment_terms_days: 30 });
+  // one delivery 40 days ago (overdue on 30-day terms), one today, one unpriced; a factory supplier with no terms
+  const old = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-1', date: S.addDays(T, -40), lines: [{ item_id: FF, quantity: 10, unit_price: '100' }] });
+  const cur = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-2', date: T, lines: [{ item_id: FF, quantity: 20, unit_price: '100' }] });
+  S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: T, lines: [{ item_id: FF, quantity: 1 }] });
+  S.supplierReceipt(db, fmgr, { supplier_name: 'Farm Co', invoice_no: 'F-1', date: T, lines: [{ item_id: RAW, quantity: 10, unit_price: '10' }] });
+  let p = PY.payables(db, acc);
+  assert.equal(p.buckets.OVERDUE.amount_h, 115000, '1,000 + 15% VAT, due 10 days ago');
+  assert.equal(p.buckets.LATER.amount_h, 230000);
+  assert.equal(p.buckets.NO_DATE.count, 1, 'Farm Co has no payment terms');
+  assert.equal(p.unpriced, 1);
+  assert.equal(p.by_supplier[0].supplier_name, 'ABC Food');
+  assert.throws(() => PY.payables(db, mgr), /Accounts/);
+
+  // second approval: off by default; the administrator switches it on at SAR 2,000
+  assert.equal(PY.paymentSettings(db).owner_approval_above_h, null);
+  assert.throws(() => PY.setPaymentSettings(db, cfo, { owner_approval_above: '2000' }), /administrator/);
+  PY.setPaymentSettings(db, adm, { owner_approval_above: '2000' });
+  F.setInvoiceMatched(db, acc, old.id, { matched: true }); F.setInvoiceMatched(db, acc, cur.id, { matched: true });
+  const small = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [old.id] });   // 1,150
+  const big = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [cur.id] });     // 2,300
+  assert.equal(F.approveRequest(db, cfo, small.id).needs_owner, 0);
+  assert.equal(F.approveRequest(db, cfo, big.id).needs_owner, 1);
+  assert.throws(() => F.markPaid(db, cfo, big.id, { payment_ref: 'T', paid_from: 'Bank' }), /waiting for the administrator/);
+  assert.throws(() => F.ownerApprove(db, cfo, big.id), /administrator/);
+  assert.throws(() => F.ownerApprove(db, adm, small.id), /not waiting/);
+  assert.equal(PY.payables(db, cfo).rows.find((r) => r.ref === big.number).stage, 'WAITING_OWNER');
+  assert.equal(F.ownerApprove(db, adm, big.id).owner_approved_by_name, adm.name);
+  assert.equal(F.markPaid(db, cfo, big.id, { payment_ref: 'TRF-1', paid_from: 'Bank', paid_date: T }).status, 'PAID');
+  p = PY.payables(db, acc);
+  assert.ok(!p.rows.some((r) => r.ref === big.number), 'paid requests leave the calendar');
+  assert.equal(p.rows.find((r) => r.ref === small.number).stage, 'TO_PAY');
+  // the administrator can also send a large one back
+  const far = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-3', date: T, lines: [{ item_id: FF, quantity: 30, unit_price: '100' }] });
+  F.setInvoiceMatched(db, acc, far.id, { matched: true });
+  const big2 = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [far.id] });
+  assert.throws(() => F.rejectRequest(db, adm, big2.id, { reason: 'x' }), /not waiting/, 'not before the CFO');
+  F.approveRequest(db, cfo, big2.id);
+  assert.equal(F.rejectRequest(db, adm, big2.id, { reason: 'Too much this month' }).status, 'REJECTED');
+
+  // budgets: CFO sets, later months carry it forward, spending is before VAT
+  const m = T.slice(0, 7);
+  assert.throws(() => PY.setBudgets(db, acc, { month: m, lines: [{ area: 'WAREHOUSE', amount: '4000' }] }), /Only the CFO/);
+  const thisMonth = [cur, far].length * 0 + db.prepare("SELECT COALESCE(SUM(ri.quantity*ri.unit_cost_h),0) h FROM supplier_receipt_items ri JOIN supplier_receipts r ON r.id=ri.receipt_id WHERE r.warehouse_id=1 AND substr(r.received_date,1,7)=?").get(m).h;
+  const b = PY.setBudgets(db, cfo, { month: m, lines: [{ area: 'WAREHOUSE', amount: '4000' }, { area: 'FACTORY', amount: '50' }] });
+  const wh = b.areas.find((a) => a.area === 'WAREHOUSE'), fac = b.areas.find((a) => a.area === 'FACTORY');
+  assert.equal(wh.spent_h, thisMonth);
+  assert.equal(wh.over, thisMonth > 400000);
+  assert.deepEqual([fac.spent_h, fac.over, fac.used_pct], [10000, true, 200]);
+  assert.equal(wh.unpriced, 1);
+  assert.equal(b.areas.find((a) => a.area === 'MAINTENANCE').budget_h, null);
+  const next = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 1)).toISOString().slice(0, 7);
+  assert.equal(PY.budgetReport(db, acc, { month: next }).areas.find((a) => a.area === 'FACTORY').carried_from, m);
+  assert.ok(F.financeHome(db, cfo).over_budget >= 1);
+
+  // statement check: one right, one with a different amount, one we never received, one of ours they left out
+  const from = S.addDays(T, -60);
+  const st = PY.statementCheck(db, acc, { supplier_id: abc, from, to: T, includes_vat: true, lines: [
+    { invoice_no: 'inv 1', amount: '1,150.00' }, { invoice_no: 'INV-2', amount: '2400' }, { invoice_no: 'INV-99', amount: '500' }, { invoice_no: 'INV-1', amount: '1150' }] });
+  assert.deepEqual(st.lines.map((l) => l.result), ['MATCH', 'AMOUNT_DIFFERS', 'NOT_IN_OUR_RECORDS', 'DUPLICATE']);
+  assert.equal(st.lines[1].diff_h, 10000);
+  assert.deepEqual(st.missing.map((x) => x.result).sort(), ['NOT_ON_STATEMENT', 'NO_INVOICE_NUMBER'].sort());
+  assert.equal(st.payments.length, 1);
+  assert.equal(st.clean, false);
+  assert.throws(() => PY.statementCheck(db, acc, { supplier_id: abc, from, to: T, lines: [{ invoice_no: '', amount: '5' }] }), /invoice number and an amount/);
+  assert.throws(() => PY.statementCheck(db, mgr, { supplier_id: abc, from, to: T, lines: [{ invoice_no: 'A', amount: '5' }] }), /Accounts/);
+});
