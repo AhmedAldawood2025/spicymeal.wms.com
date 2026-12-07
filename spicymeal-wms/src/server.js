@@ -12,6 +12,7 @@ const M = require('./maintenance');
 const AD = require('./admin');
 const P = require('./purchasing');
 const BS = require('./branchstock');
+const FA = require('./factory');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -159,6 +160,14 @@ route('POST', '/api/photos', [BR], ({ db, user, body }) => BS.addPhoto(db, user,
 route('GET', '/api/photos/:id', BSEE, ({ db, user, params }) => BS.getPhoto(db, user, params.id));
 route('GET', '/api/expiring', [MGR], ({ db, user, query }) => S.expiringStock(db, user, query));
 route('GET', '/api/stock-counts/suggest', [MGR], ({ db, user, query }) => S.countSuggestions(db, user, query));
+
+// Factory: recipes, batch check against the recipe, production plan, labels (role checks are inside factory.js)
+const FAC_SEE = [MGR, ACC, CFO, ADM];
+route('GET', '/api/factory/recipes', FAC_SEE, ({ db, user }) => FA.listRecipes(db, user));
+route('PUT', '/api/factory/recipes/:id', [MGR], ({ db, user, params, body }) => FA.saveRecipe(db, user, params.id, body));
+route('GET', '/api/factory/yield-check', FAC_SEE, ({ db, user, query }) => FA.yieldCheck(db, user, query));
+route('GET', '/api/factory/batches/:id', FAC_SEE, ({ db, user, params }) => FA.getBatch(db, user, params.id));
+route('GET', '/api/factory/plan', [MGR], ({ db, user, query }) => FA.productionPlan(db, user, query));
 
 // Warehouse manager
 route('GET', '/api/manager/home', [MGR], ({ db, user }) => S.managerHome(db, user));

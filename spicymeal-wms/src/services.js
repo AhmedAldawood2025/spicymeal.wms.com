@@ -18,6 +18,17 @@ function today() {
 }
 const now = () => new Date().toISOString();
 
+// Optional weight typed in kg (up to 3 decimals), stored as whole grams. Stock itself stays in units.
+function grams(v, field = 'weight') {
+  if (v === '' || v === null || v === undefined) return null;
+  const t = String(v).trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,3})?$/.test(t)) throw bad(`Invalid ${field}: ${v} (kg, up to 3 decimals)`);
+  const g = Math.round(Number(t) * 1000);
+  if (g <= 0) return null;
+  if (g > 100_000_000) throw bad(`${field} is too large`);
+  return g;
+}
+
 function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)); }
 function reqDate(s, field = 'date') { if (!isDate(s)) throw bad(`Invalid ${field}`); return s; }
 function qty(v, field = 'quantity') {
@@ -632,6 +643,7 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
   const clean = new Map();
   const prices = new Map();
   const expiry = new Map();
+  const weights = new Map();
   for (const l of arr(lines)) {
     const q = qty(l.quantity);
     if (q <= 0) continue;
@@ -640,6 +652,7 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
     clean.set(it, q);
     prices.set(it, money(l.unit_price, 'unit price'));
     if (l.expiry_date) expiry.set(it, expiryDate(l.expiry_date, date));
+    weights.set(it, grams(l.weight_kg));
   }
   if (!clean.size) throw bad('Add at least one item with a quantity');
   const items = itemsById(db);
@@ -655,10 +668,10 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
     const inv = invoice_no ? String(invoice_no).trim().slice(0, 60) || null : null;
     const rid = Number(db.prepare('INSERT INTO supplier_receipts (supplier_id, received_date, received_by, created_at, notes, warehouse_id, invoice_no) VALUES (?,?,?,?,?,?,?)')
       .run(s.id, date, user.id, now(), notes ? String(notes).slice(0, 500) : null, whOf(user), inv || null).lastInsertRowid);
-    const ins = db.prepare('INSERT INTO supplier_receipt_items (receipt_id, item_id, quantity, unit_cost_h) VALUES (?,?,?,?)');
+    const ins = db.prepare('INSERT INTO supplier_receipt_items (receipt_id, item_id, quantity, unit_cost_h, weight_g) VALUES (?,?,?,?,?)');
     let total = 0;
     for (const [itemId, q] of clean) {
-      ins.run(rid, itemId, q, prices.get(itemId));
+      ins.run(rid, itemId, q, prices.get(itemId), weights.get(itemId) ?? null);
       total += q * (prices.get(itemId) || 0);
       post(db, user, { itemId, type: 'SUPPLIER_RECEIPT', delta: q, refType: 'SUPPLIER_RECEIPT', refId: rid, note: name });
       if (expiry.has(itemId)) addLot(db, { itemId, wh: whOf(user), sourceType: 'SUPPLIER_RECEIPT', sourceId: rid, date, expiry: expiry.get(itemId), quantity: q });
@@ -737,6 +750,8 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   const ins = collect(inputs, 'inputs');
   const outs = collect(outputs, 'outputs');
   if (!outs.size) throw bad('Enter at least one produced item');
+  const weightOf = (list) => { const m = new Map(); for (const l of list) { const g = grams(l.weight_kg); if (g && qty(l.quantity) > 0) { const k = id(l.item_id, 'item'); m.set(k, (m.get(k) || 0) + g); } } return m; };
+  const inW = weightOf(inputs), outW = weightOf(outputs);
   const outExpiry = new Map();
   for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date));
   const items = itemsById(db);
@@ -748,13 +763,13 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
     assertOpen(db, date);
     const bid = Number(db.prepare('INSERT INTO production_batches (warehouse_id, production_date, notes, created_by, created_at) VALUES (?,?,?,?,?)')
       .run(whOf(user), date, notes ? String(notes).slice(0, 500) : null, user.id, now()).lastInsertRowid);
-    const line = db.prepare('INSERT INTO production_lines (batch_id, item_id, direction, quantity) VALUES (?,?,?,?)');
+    const line = db.prepare('INSERT INTO production_lines (batch_id, item_id, direction, quantity, weight_g) VALUES (?,?,?,?,?)');
     for (const [k, q] of ins) {
-      line.run(bid, k, -1, q);
+      line.run(bid, k, -1, q, inW.get(k) ?? null);
       post(db, user, { itemId: k, type: 'PRODUCTION_INPUT', delta: -q, refType: 'PRODUCTION', refId: bid, note: notes ? String(notes).slice(0, 200) : null });
     }
     for (const [k, q] of outs) {
-      line.run(bid, k, 1, q);
+      line.run(bid, k, 1, q, outW.get(k) ?? null);
       post(db, user, { itemId: k, type: 'PRODUCTION_OUTPUT', delta: q, refType: 'PRODUCTION', refId: bid, note: notes ? String(notes).slice(0, 200) : null });
       if (outExpiry.has(k)) addLot(db, { itemId: k, wh: whOf(user), sourceType: 'PRODUCTION', sourceId: bid, date, expiry: outExpiry.get(k), quantity: q });
     }
@@ -766,7 +781,7 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
 function listProduction(db, user) {
   const rows = db.prepare(`SELECT p.id, p.production_date, p.notes, p.created_at, u.name AS created_by_name
     FROM production_batches p JOIN users u ON u.id=p.created_by WHERE p.warehouse_id=? ORDER BY p.production_date DESC, p.id DESC LIMIT 100`).all(whOf(user));
-  const lines = db.prepare(`SELECT i.item_code, i.item_name, l.direction, l.quantity FROM production_lines l JOIN items i ON i.id=l.item_id
+  const lines = db.prepare(`SELECT i.item_code, i.item_name, l.direction, l.quantity, l.weight_g FROM production_lines l JOIN items i ON i.id=l.item_id
     WHERE l.batch_id=? ORDER BY l.direction, i.sort_order`);
   for (const r of rows) r.lines = lines.all(r.id);
   return rows;
@@ -1022,7 +1037,7 @@ function driverProfile(db, user, driverId, range = {}) {
 }
 
 module.exports = {
-  money, audit, assertOpen, expiringStock, countSuggestions, post, itemsById, arr, cutoffSettings, orderDeadline, orderingClosed, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
+  money, grams, audit, assertOpen, expiringStock, countSuggestions, post, itemsById, arr, cutoffSettings, orderDeadline, orderingClosed, isLocked, id, qty, reqDate, bad, notFound, conflict, IN, COMMITTED, whOf, addDays, now,
   driverRoute, driverPickup, driverDeliver, listTasks, createTask, cancelTask, completeTask, driverStats, driverProfile, updateDriver,
   AppError, today, stockOf, setReorderLevel, stockMap, listItems, listSources, recordProduction, listProduction, setItemUnit, inventory, itemLedger,
   getOrder, branchOrderForDate, saveBranchOrder, newOrderInfo, listOrders, acceptOrder, rejectOrder,

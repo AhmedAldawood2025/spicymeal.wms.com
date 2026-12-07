@@ -1234,3 +1234,68 @@ test('expiry dates: what is on the shelf is estimated oldest-first; daily count 
   list = S.countSuggestions(db, mgr, { n: 10 });
   assert.deepEqual(list.map((x) => x.item_code), ['W0002', 'W0001']);
 });
+
+test('factory: recipes, batch check against the recipe, yield by weight', () => {
+  const FA = require('../src/factory');
+  const { db, mgr, fmgr, acc, item } = setup();
+  const RAW = item('FR001'), DIN = item('F0001'), NUG = item('F0006'), FLOUR = item('F0025'), T = S.today();
+  // recipes: a dinner bag takes 1 chicken; a nuggets bag takes half a chicken and 0.2 flour
+  FA.saveRecipe(db, fmgr, DIN, { lines: [{ item_id: RAW, quantity: '1' }] });
+  FA.saveRecipe(db, fmgr, NUG, { lines: [{ item_id: RAW, quantity: '0.5' }, { item_id: FLOUR, quantity: '0.2' }, { item_id: item('F0002'), quantity: '' }] });
+  assert.throws(() => FA.saveRecipe(db, mgr, DIN, { lines: [] }), /factory manager/);
+  assert.throws(() => FA.saveRecipe(db, fmgr, DIN, { lines: [{ item_id: DIN, quantity: 1 }] }), /ingredient of itself/);
+  assert.throws(() => FA.saveRecipe(db, fmgr, DIN, { lines: [{ item_id: RAW, quantity: '-1' }] }), /above 0/);
+  assert.throws(() => FA.saveRecipe(db, fmgr, DIN, { lines: [{ item_id: item('W0001'), quantity: 1 }] }), /Unknown or inactive/);
+  const rec = FA.listRecipes(db, acc);
+  assert.deepEqual(rec.products.find((p) => p.id === NUG).lines.map((l) => [l.item_code, l.quantity]).sort(), [['F0025', 0.2], ['FR001', 0.5]]);
+
+  // raw chicken bought by weight
+  S.supplierReceipt(db, fmgr, { supplier_name: 'Al Watania Poultry', date: T, lines: [{ item_id: RAW, quantity: 300, unit_price: '11.40', weight_kg: '360.5' }] });
+  assert.equal(db.prepare('SELECT weight_g FROM supplier_receipt_items WHERE item_id=?').get(RAW).weight_g, 360500);
+  S.confirmStockCount(db, fmgr, { date: T, reason: 'Opening', lines: [{ item_id: FLOUR, physical_quantity: 50 }] });
+
+  // batch 1 follows the recipe: 40 dinner + 60 nuggets → 40 + 30 = 70 chickens, 12 flour
+  const b1 = S.recordProduction(db, fmgr, { date: T, inputs: [{ item_id: RAW, quantity: 70, weight_kg: '84' }, { item_id: FLOUR, quantity: 12 }],
+    outputs: [{ item_id: DIN, quantity: 40, weight_kg: '44' }, { item_id: NUG, quantity: 60, weight_kg: '19' }] });
+  // batch 2 wastes chicken: 20 dinner bags from 26 chickens (30% over)
+  const b2 = S.recordProduction(db, fmgr, { date: T, inputs: [{ item_id: RAW, quantity: 26 }], outputs: [{ item_id: DIN, quantity: 20 }] });
+  assert.throws(() => S.recordProduction(db, fmgr, { date: T, inputs: [{ item_id: RAW, quantity: 1, weight_kg: 'heavy' }], outputs: [{ item_id: DIN, quantity: 1 }] }), /Invalid weight/);
+
+  const y = FA.yieldCheck(db, acc, { from: T, to: T });
+  const one = y.batches.find((b) => b.id === b1.id), two = y.batches.find((b) => b.id === b2.id);
+  assert.deepEqual(one.inputs.map((x) => [x.item_code, x.used, x.expected, x.difference]), [['F0025', 12, 12, 0], ['FR001', 70, 70, 0]]);
+  assert.equal(one.over, false);
+  assert.equal(one.input_kg, 84); assert.equal(one.output_kg, 63);
+  assert.equal(one.yield_pct, 75, '63 kg out of 84 kg');
+  assert.deepEqual([two.inputs[0].used, two.inputs[0].expected, two.inputs[0].difference, two.inputs[0].difference_pct], [26, 20, 6, 30]);
+  assert.equal(two.over, true, 'more than 5% over the recipe is flagged');
+  assert.equal(y.flagged, 1);
+  const raw = y.totals.find((x) => x.item_code === 'FR001');
+  assert.deepEqual([raw.used, raw.expected, raw.difference], [96, 90, 6]);
+  // label data: batch with outputs and their expiry
+  const b3 = S.recordProduction(db, fmgr, { date: T, inputs: [{ item_id: RAW, quantity: 5 }], outputs: [{ item_id: DIN, quantity: 5, expiry_date: S.addDays(T, 3) }] });
+  const lab = FA.getBatch(db, fmgr, b3.id);
+  assert.equal(lab.outputs[0].expiry_date, S.addDays(T, 3));
+  assert.throws(() => FA.getBatch(db, mgr, b3.id), /access/, 'the warehouse manager has no factory screens');
+});
+
+test('production plan: demand from orders and the usual day, less stock, with the raw material needed', () => {
+  const FA = require('../src/factory');
+  const { db, fmgr, mgr, user, item } = setup();
+  const RAW = item('FR001'), DIN = item('F0001'), NUG = item('F0006'), T = S.today(), D = S.addDays(T, 1);
+  FA.saveRecipe(db, fmgr, DIN, { lines: [{ item_id: RAW, quantity: '1' }] });
+  FA.saveRecipe(db, fmgr, NUG, { lines: [{ item_id: RAW, quantity: '0.5' }] });
+  S.confirmStockCount(db, fmgr, { date: T, reason: 'Opening', lines: [{ item_id: RAW, physical_quantity: 30 }, { item_id: DIN, physical_quantity: 10 }] });
+  // tomorrow: Jish and Awjam have asked for 25 + 15 dinner bags and 20 nuggets bags, not accepted yet
+  S.saveBranchOrder(db, user('jish'), { date: D, source: 2, submit: true, lines: [{ item_id: DIN, quantity: 25 }, { item_id: NUG, quantity: 20 }] });
+  S.saveBranchOrder(db, user('awjam'), { date: D, source: 2, submit: true, lines: [{ item_id: DIN, quantity: 15 }] });
+  const p = FA.productionPlan(db, fmgr, { date: D });
+  const din = p.lines.find((l) => l.item_code === 'F0001'), nug = p.lines.find((l) => l.item_code === 'F0006');
+  assert.deepEqual([din.ordered, din.stock, din.produce], [40, 10, 30]);
+  assert.deepEqual([nug.ordered, nug.stock, nug.produce], [20, 0, 20]);
+  // raw: 30 × 1 + 20 × 0.5 = 40 chickens, 30 in stock → 10 short
+  assert.deepEqual(p.raw.map((r) => [r.item_code, r.needed, r.stock, r.short]), [['FR001', 40, 30, 10]]);
+  assert.equal(p.to_produce, 50);
+  assert.throws(() => FA.productionPlan(db, mgr, {}), /factory manager/);
+  assert.throws(() => FA.productionPlan(db, fmgr, { date: S.addDays(T, -1) }), /today or a later day/);
+});

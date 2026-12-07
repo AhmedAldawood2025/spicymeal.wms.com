@@ -458,6 +458,17 @@ CREATE TABLE IF NOT EXISTS stock_lots (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_lots_item ON stock_lots(item_id, expiry_date);
+-- Factory recipes (v9): how much of each input one unit of a product should take
+CREATE TABLE IF NOT EXISTS recipes (
+  id INTEGER PRIMARY KEY,
+  output_item_id INTEGER NOT NULL REFERENCES items(id),
+  input_item_id INTEGER NOT NULL REFERENCES items(id),
+  quantity REAL NOT NULL CHECK (quantity > 0),
+  updated_by INTEGER NOT NULL REFERENCES users(id),
+  updated_at TEXT NOT NULL,
+  UNIQUE (output_item_id, input_item_id),
+  CHECK (output_item_id <> input_item_id)
+);
 CREATE TABLE IF NOT EXISTS inventory_transactions (
   id INTEGER PRIMARY KEY,
   item_id INTEGER NOT NULL REFERENCES items(id),
@@ -691,7 +702,8 @@ const LATE_COLUMNS = {
   items: ['reorder_level INTEGER'],
   suppliers: ['vat_number TEXT', 'cr_number TEXT', 'contact_name TEXT', 'phone TEXT', 'email TEXT', 'address TEXT', 'bank_name TEXT', 'iban TEXT', 'payment_terms_days INTEGER'],
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],
-  supplier_receipt_items: ['unit_cost_h INTEGER'],
+  supplier_receipt_items: ['unit_cost_h INTEGER', 'weight_g INTEGER'],   // weight in grams, optional (stock stays in units)
+  production_lines: ['weight_g INTEGER'],
   payment_requests: ['paid_from TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
 };

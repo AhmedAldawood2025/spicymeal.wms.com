@@ -129,6 +129,16 @@ Both show the temporary password and add it to `data/new-passwords.txt`.
   will soon. Quantities are an estimate that assumes the oldest stock leaves first.
 * **Daily count list:** on Stock Count, *Today's list* shows the 10 items that have gone longest without a count.
 
+## Factory: recipes, yield and labels
+
+- **Recipes** — for each product, what ONE unit should take (for example 0.25 of a whole chicken). Set by the factory manager or administrator.
+- **Production** — besides units, the kg used and produced can be entered. The screen warns live when a batch uses more than the recipe expects.
+- **Yield Check** — every batch against its recipes; batches more than 5% over are flagged. Visible to factory, accounts, CFO and admin.
+- **Production Plan** — what to produce tomorrow (orders and the usual quantity for that weekday, less stock) and the raw material it needs.
+- **Labels** — 60 × 40 mm labels per batch with product, batch number, dates and a Code 39 barcode.
+
+Stock is still kept in units; kg is recorded alongside for the yield figures.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -166,6 +176,7 @@ src/maintenance.js  maintenance: requests, mandatory schedules, licenses & docum
 src/db.js         schema and master-data seed
 src/admin.js      administrator: users, branches, items, settings; order suggestions
 src/branchstock.js branch counts, waste, transfers, usage report, photos
+src/factory.js     recipes, yield check, production plan, batch labels
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies

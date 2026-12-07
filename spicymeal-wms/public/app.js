@@ -108,27 +108,27 @@ const roleLabel = (me) => (me.role === 'WAREHOUSE_MANAGER' ? `${srcLabel(me.ware
 const NAV = {
   BRANCH: [['#/home', 'Home', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/stock', 'Stock & Waste', 'box'], ['#/maintenance', 'Maintenance', 'tool']],
   WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/expiry', 'Expiry Dates', 'clock'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
-  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
-  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  CFO: [['#/home', 'Home', 'home'], ['#/requests', 'Payment Requests', 'money'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
   DRIVER: [['#/home', 'Today', 'truck'], ['#/tasks', 'My Tasks', 'check'], ['#/maintenance', 'Maintenance', 'tool']],
   MAINT_SUPERVISOR: [['#/home', 'Home', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
   TECHNICIAN: [['#/home', 'My Jobs', 'tool']],
-  ADMIN: [['#/home', 'Home', 'home'], ['#/po', 'Purchase Orders', 'file'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
+  ADMIN: [['#/home', 'Home', 'home'], ['#/po', 'Purchase Orders', 'file'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield-check', 'Yield Check', 'report'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
 };
 
 const ROUTES = {
   BRANCH: { home: BranchHome, order: BranchOrder, 'order/new': OrderEditor, 'order/:id': OrderEditor, orders: BranchOrders, 'orders/:id': OrderDetail, receiving: BranchReceivingList, 'receive/:id': BranchReceive, stock: BranchStock, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
-  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, po: PurchaseOrders, 'po/new': POEditor, 'po/:id/edit': POEditor, 'po/:id/receive': POReceive, 'po/:id': PODetail, adjust: StockAdjustments, losses: LossesReport, expiry: ExpiryList, 'branch-stock': BranchStockReport, production: Production, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
+  WAREHOUSE_MANAGER: { home: ManagerHome, orders: ManagerOrders, 'orders/:id': OrderDetail, picking: Picking, drivers: Drivers, 'drivers/:id': DriverProfile, supplier: SupplierReceiving, po: PurchaseOrders, 'po/new': POEditor, 'po/:id/edit': POEditor, 'po/:id/receive': POReceive, 'po/:id': PODetail, adjust: StockAdjustments, losses: LossesReport, expiry: ExpiryList, 'branch-stock': BranchStockReport, production: Production, plan: ProductionPlan, recipes: Recipes, 'recipes/:id': RecipeEdit, 'yield-check': YieldCheck, 'labels/:id': BatchLabels, inventory: Inventory, 'inventory/:id': ItemLedger, count: StockCount, report: Report, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   ACCOUNTANT: null, CFO: null,
   DRIVER: { home: DriverToday, tasks: DriverTasks, maintenance: MaintRequests, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, account: Account },
   MAINT_SUPERVISOR: { home: SupHome, jobs: Jobs, 'maintenance/new': MaintNew, 'maintenance/:id': MaintJob, schedules: Schedules, documents: Documents, assets: Assets, technicians: Technicians, 'maint-costs': MaintCosts, account: Account },
   TECHNICIAN: { home: TechHome, 'maintenance/:id': MaintJob, account: Account },
-  ADMIN: { home: AdminHome, po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
+  ADMIN: { home: AdminHome, po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, recipes: Recipes, 'yield-check': YieldCheck, users: AdminUsers, branches: AdminBranches, items: AdminItems, settings: AdminSettings, account: Account },
 };
 
 const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetail, summary: BranchSummary, statement: Statement, 'stock-value': StockValue, costs: ItemCosts,
   invoices: Invoices, 'invoices/:id': InvoiceDetail, requests: Requests, 'requests/new': NewRequest, 'requests/:id': RequestDetail, yield: Yield, periods: Periods, audit: AuditLog, settings: Settings,
-  po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
+  po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, recipes: Recipes, 'yield-check': YieldCheck, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = FIN_ROUTES;
 const isFin = () => ['ACCOUNTANT', 'CFO'].includes(state.me?.role);
@@ -165,7 +165,7 @@ function renderShell(path) {
   let nav = NAV[me.role];
   if (isFactoryMgr()) {
     nav = nav.map((n) => (n[0] === '#/supplier' ? ['#/supplier', 'Purchases', 'inbox'] : n));
-    nav.splice(4, 0, ['#/production', 'Production', 'cut']);
+    nav.splice(4, 0, ['#/plan', 'Production Plan', 'cal'], ['#/production', 'Production', 'cut'], ['#/recipes', 'Recipes', 'list'], ['#/yield-check', 'Yield Check', 'report']);
   } else if (me.role === 'WAREHOUSE_MANAGER') {
     nav = [...nav.slice(0, 3), ['#/drivers', 'Drivers', 'user'], ...nav.slice(3)];
   }
@@ -869,7 +869,7 @@ async function SupplierReceiving(main) {
       <label class="f">Supplier invoice no.<input class="input" id="rinv" placeholder="If you have it"></label>
     </div>
     ${itemPicker(list)}
-    <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:50%">Item</th><th class="num">Quantity received</th><th class="num">Unit price SAR <span class="muted">(optional)</span></th><th>Expiry date <span class="muted">(optional)</span></th><th></th></tr></thead><tbody id="rl"></tbody></table></div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:50%">Item</th><th class="num">Quantity received</th><th class="num">Unit price SAR <span class="muted">(optional)</span></th><th>Expiry date <span class="muted">(optional)</span></th>${isFactoryMgr() ? '<th class="num">Weight kg <span class="muted">(optional)</span></th>' : ''}<th></th></tr></thead><tbody id="rl"></tbody></table></div>
     <div class="card-b row"><button class="btn" id="addl">+ Add line</button><span class="grow"></span>
       <label class="f grow">Note (optional)<input class="input" id="rnote" placeholder="Delivery note number, remarks"></label></div></div>
     <div class="actionbar"><div class="grow" id="rsum"></div><button class="btn primary lg" id="rsave">Confirm receipt</button></div>
@@ -882,7 +882,7 @@ async function SupplierReceiving(main) {
   const addLine = () => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><input class="input it" list="items-dl" placeholder="Type code or name…" style="width:100%"><div class="muted it-ok"></div></td>
-      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td class="num"><input class="money price" inputmode="decimal" placeholder="0.00"></td><td><input class="input exp" type="date" min="${state.me.today}" style="width:150px"></td><td><button class="btn sm ghost rm">Remove</button></td>`;
+      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td class="num"><input class="money price" inputmode="decimal" placeholder="0.00"></td><td><input class="input exp" type="date" min="${state.me.today}" style="width:150px"></td>${isFactoryMgr() ? '<td class="num"><input class="money kgw" inputmode="decimal" placeholder="kg" style="width:90px"></td>' : ''}<td><button class="btn sm ghost rm">Remove</button></td>`;
     $('#rl', main).appendChild(tr);
     $('.it', tr).focus();
   };
@@ -899,7 +899,7 @@ async function SupplierReceiving(main) {
       $('.it-ok', tr).innerHTML = it ? `<span class="ar">${esc(it.item_name_ar || '')}</span>` : ($('.it', tr).value.trim() ? '<span class="neg">Unknown item — pick from the list</span>' : '');
       const ok = empty || (it && Number.isInteger(q) && q > 0 && priceOk);
       $('.qty', tr).classList.toggle('err', !empty && !(Number.isInteger(q) && q > 0) && qv !== '');
-      if (!ok) bad++; else if (!empty) lines.push({ item: it, item_id: it.id, quantity: q, unit_price: pv || null, expiry_date: $('.exp', tr).value || null });
+      if (!ok) bad++; else if (!empty) lines.push({ item: it, item_id: it.id, quantity: q, unit_price: pv || null, expiry_date: $('.exp', tr).value || null, weight_kg: $('.kgw', tr)?.value.trim() || null });
     }
     const supOk = $('#sup', main).value.trim();
     $('#rsum', main).innerHTML = bad ? '<span class="note bad">Complete or remove incomplete lines</span>' : `<b>${lines.length}</b> line${lines.length === 1 ? '' : 's'} · <b>${lines.reduce((s, l) => s + l.quantity, 0)}</b> units`;
@@ -918,7 +918,7 @@ async function SupplierReceiving(main) {
       body: `<table class="t"><tbody>${lines.map((l) => `<tr><td class="code">${esc(l.item.item_code)}</td><td>${esc(l.item.item_name)}</td><td class="num pos">+${l.quantity}</td><td class="num muted">${l.unit_price ? '× ' + esc(l.unit_price) : ''}</td></tr>`).join('')}</tbody></table>` });
     if (!ok) return;
     await busy(e.target, async () => {
-      await api('POST', '/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price, expiry_date }) => ({ item_id, quantity, unit_price, expiry_date })) });
+      await api('POST', '/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price, expiry_date, weight_kg }) => ({ item_id, quantity, unit_price, expiry_date, weight_kg })) });
       state.dirty = false; toast('Receipt recorded — stock increased'); router();
     });
   };
@@ -927,8 +927,9 @@ async function SupplierReceiving(main) {
 
 async function Production(main) {
   if (!isFactoryMgr()) { location.replace('#/home'); return; }
-  const [list, recent] = await Promise.all([items(), GET('/api/production')]);
+  const [list, recent, rec] = await Promise.all([items(), GET('/api/production'), GET('/api/factory/recipes')]);
   const raw = list.filter((i) => !i.orderable);
+  const recipeOf = new Map(rec.products.map((p) => [p.id, p.lines]));
   main.innerHTML = head('Production', 'Record raw chicken used and the cuts produced — stock updates on confirm') + `<div class="stack">
     ${itemPicker(list)}
     <div class="card"><div class="card-b filters">
@@ -937,24 +938,24 @@ async function Production(main) {
       <label class="f">Expiry date of what is produced (optional)<input class="input" type="date" id="pexpiry" min="${state.me.today}"></label></div></div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h2>Used <span class="muted">(stock goes down)</span></h2></div>
-        <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:65%">Item</th><th class="num">Qty</th><th></th></tr></thead><tbody id="in"></tbody></table></div>
+        <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:55%">Item</th><th class="num">Qty</th><th class="num">Kg <span class="muted">(optional)</span></th><th></th></tr></thead><tbody id="in"></tbody></table></div>
         <div class="card-b"><button class="btn" data-add="in">+ Add item used</button></div></div>
       <div class="card"><div class="card-h"><h2>Produced <span class="muted">(stock goes up)</span></h2></div>
-        <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:65%">Item</th><th class="num">Qty</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
+        <div class="tbl-wrap"><table class="t"><thead><tr><th style="width:55%">Item</th><th class="num">Qty</th><th class="num">Kg <span class="muted">(optional)</span></th><th></th></tr></thead><tbody id="out"></tbody></table></div>
         <div class="card-b"><button class="btn" data-add="out">+ Add item produced</button></div></div>
     </div>
     <div class="actionbar"><div class="grow" id="psum"></div><button class="btn primary lg" id="psave">Confirm production</button></div>
     <div class="card"><div class="card-h"><h2>Recent production</h2></div><div class="tbl-wrap"><table class="t">
-      <thead><tr><th>Date</th><th>#</th><th>Used</th><th>Produced</th><th>Note</th><th>By</th></tr></thead><tbody>
+      <thead><tr><th>Date</th><th>#</th><th>Used</th><th>Produced</th><th>Note</th><th>By</th><th></th></tr></thead><tbody>
       ${recent.map((b) => `<tr><td>${fmtDate(b.production_date)}</td><td>${b.id}</td>
-        <td>${b.lines.filter((l) => l.direction < 0).map((l) => `<div>${esc(l.item_name)} <b class="neg">−${l.quantity}</b></div>`).join('') || '—'}</td>
-        <td>${b.lines.filter((l) => l.direction > 0).map((l) => `<div>${esc(l.item_name)} <b class="pos">+${l.quantity}</b></div>`).join('')}</td>
-        <td class="muted">${esc(b.notes || '')}</td><td class="muted">${esc(b.created_by_name)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No production recorded yet.</td></tr>'}
+        <td>${b.lines.filter((l) => l.direction < 0).map((l) => `<div>${esc(l.item_name)} <b class="neg">−${l.quantity}</b>${l.weight_g ? ` <span class="muted">${kg(l.weight_g)} kg</span>` : ''}</div>`).join('') || '—'}</td>
+        <td>${b.lines.filter((l) => l.direction > 0).map((l) => `<div>${esc(l.item_name)} <b class="pos">+${l.quantity}</b>${l.weight_g ? ` <span class="muted">${kg(l.weight_g)} kg</span>` : ''}</div>`).join('')}</td>
+        <td class="muted">${esc(b.notes || '')}</td><td class="muted">${esc(b.created_by_name)}</td><td><a class="btn sm" href="#/labels/${b.id}">Labels</a></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No production recorded yet.</td></tr>'}
       </tbody></table></div></div></div>`;
   const addLine = (where, preset) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><input class="input it" list="items-dl" placeholder="Type code or name…" style="width:100%" value="${preset ? esc(preset.item_code + ' · ' + preset.item_name) : ''}"><div class="muted it-ok"></div></td>
-      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td><button class="btn sm ghost rm">Remove</button></td>`;
+      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td><td class="num"><input class="money kgw" inputmode="decimal" placeholder="kg" style="width:84px"></td><td><button class="btn sm ghost rm">Remove</button></td>`;
     $('#' + where, main).appendChild(tr);
     return tr;
   };
@@ -969,8 +970,10 @@ async function Production(main) {
       $('.it-ok', tr).innerHTML = it ? `<span class="ar">${esc(it.item_name_ar || '')}</span>` : (txt ? '<span class="neg">Unknown item — pick from the list</span>' : '');
       const qtyBad = qv !== '' && !(Number.isInteger(q) && q > 0);
       $('.qty', tr).classList.toggle('err', qtyBad);
-      if ((txt && !it) || qtyBad || (!txt && qv !== '')) bad++;
-      else if (it && qv !== '') lines.push({ item: it, item_id: it.id, quantity: q }); // item with blank qty = ignored
+      const kv = $('.kgw', tr).value.trim().replace(/,/g, ''); const kgBad = kv !== '' && !/^\d+(\.\d{1,3})?$/.test(kv);
+      $('.kgw', tr).classList.toggle('err', kgBad);
+      if ((txt && !it) || qtyBad || kgBad || (!txt && qv !== '')) bad++;
+      else if (it && qv !== '') lines.push({ item: it, item_id: it.id, quantity: q, weight_kg: kv || null }); // item with blank qty = ignored
     }
     return { lines, bad };
   };
@@ -979,6 +982,15 @@ async function Production(main) {
     const bad = i.bad + o.bad;
     $('#psum', main).innerHTML = bad ? '<span class="note bad">Complete or remove incomplete lines</span>'
       : `Used <b>${i.lines.reduce((a, l) => a + l.quantity, 0)}</b> · Produced <b>${o.lines.reduce((a, l) => a + l.quantity, 0)}</b> across ${o.lines.length} item${o.lines.length === 1 ? '' : 's'}`;
+    // what the recipes expect for what is being produced, against what was entered as used
+    if (!bad && o.lines.length) {
+      const exp = new Map(); let noRecipe = 0;
+      for (const l of o.lines) { const rl = recipeOf.get(l.item_id) || []; if (!rl.length) noRecipe++; for (const r of rl) exp.set(r.input_item_id, { name: r.item_name, q: (exp.get(r.input_item_id)?.q || 0) + l.quantity * r.quantity }); }
+      const notes = [...exp].map(([k, e]) => { const used = i.lines.filter((x) => x.item_id === k).reduce((a, x) => a + x.quantity, 0); const over = e.q ? ((used - e.q) / e.q) * 100 : 0;
+        return `<span class="${over > 5 ? 'neg' : 'muted'}">Recipe expects ${q3(Math.round(e.q * 100) / 100)} ${esc(e.name)}${used ? ` · you entered ${used}${Math.abs(over) >= 1 ? ` (${over > 0 ? '+' : ''}${Math.round(over)}%)` : ''}` : ''}</span>`; });
+      if (noRecipe && !exp.size) notes.push('<span class="muted">No recipe for these products yet</span>');
+      $('#psum', main).innerHTML += notes.length ? '<div style="font-size:13px;margin-top:2px">' + notes.join(' · ') + '</div>' : '';
+    }
     $('#psave', main).disabled = !!bad || !o.lines.length;
     return { i, o };
   };
@@ -998,7 +1010,7 @@ async function Production(main) {
     if (!ok) return;
     await busy(e.target, async () => {
       await api('POST', '/api/production', { date: $('#pdate', main).value, notes: $('#pnote', main).value,
-        inputs: i.lines.map(({ item_id, quantity }) => ({ item_id, quantity })), outputs: o.lines.map(({ item_id, quantity }) => ({ item_id, quantity, expiry_date: $('#pexpiry', main).value || null })) });
+        inputs: i.lines.map(({ item_id, quantity, weight_kg }) => ({ item_id, quantity, weight_kg })), outputs: o.lines.map(({ item_id, quantity, weight_kg }) => ({ item_id, quantity, weight_kg, expiry_date: $('#pexpiry', main).value || null })) });
       state.dirty = false; toast('Production recorded — stock updated'); router();
     });
   };

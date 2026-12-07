@@ -412,7 +412,15 @@ checks the work).
   so current stock is made up of the lots that expire last. `expiringStock` lists lots expired or expiring within N days.
 * **Daily count list** (`countSuggestions`): items with movements that have gone longest without a stock count.
 
-## 20. Recommendations — NOT built (flagged per brief)
+## 20. Factory: recipes, yield, plan and labels — v9.0
+
+- `recipes(output_item_id, input_item_id, quantity REAL)`: what one unit of a product takes. Edited by the factory manager / admin; read by accounts and CFO.
+- Weights: optional `weight_g` on `supplier_receipt_items` and `production_lines`. Stock stays in integer units; kg only feeds the yield figures.
+- Yield check (`src/factory.js` `analyse`): expected input = Σ output quantity × recipe quantity. A batch is flagged when any input is more than 5% over. Yield by weight = kg produced ÷ kg used, when both were entered.
+- Production plan: demand per product = max(ordered and not yet accepted, usual quantity for that weekday − already accepted); to produce = demand − stock; raw need = Σ to produce × recipe, compared with raw stock.
+- Labels: one per output line (copies chosen on screen), Code 39 barcode `ITEMCODE-BATCH`, drawn as inline SVG; printing uses `body.print-labels` and a 60 × 40 mm label size.
+
+## 21. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.
