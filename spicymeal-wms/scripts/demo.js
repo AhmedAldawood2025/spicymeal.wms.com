@@ -56,7 +56,7 @@ for (let off = -10; off <= -1; off++) {
     const codes = common.filter(() => rnd() > 0.45);
     const qtys = pick(codes.length, 12);
     const o = S.saveBranchOrder(db, u, { date, source: 1, submit: true, lines: codes.map((c, k) => ({ item_id: byCode[c], quantity: qtys[k] })) });
-    S.acceptOrder(db, mgr, o.id, { lines: o.lines.map((l) => ({ item_id: l.item_id, accepted_quantity: rnd() > 0.85 ? Math.max(0, l.requested_quantity - 2) : l.requested_quantity })) });
+    S.acceptOrder(db, mgr, o.id, { version: o.version, lines: o.lines.map((l) => ({ item_id: l.item_id, accepted_quantity: rnd() > 0.85 ? Math.max(0, l.requested_quantity - 2) : l.requested_quantity })) });
     ids.push({ o, u });
   }
   S.applyDefaultRoutes(db, mgr, date);
@@ -76,7 +76,7 @@ const placed = day.map(([b, req, acc, rec, drv, seq]) => {
   const u = branchUser(b);
   const lines = [{ item_id: ff, quantity: req }, ...extra[b].map(([c, r]) => ({ item_id: byCode[c], quantity: r }))];
   const o = S.saveBranchOrder(db, u, { date: today, source: 1, submit: true, lines });
-  S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: ff, accepted_quantity: acc }, ...extra[b].map(([c, , a]) => ({ item_id: byCode[c], accepted_quantity: a }))] });
+  S.acceptOrder(db, mgr, o.id, { version: o.version, lines: [{ item_id: ff, accepted_quantity: acc }, ...extra[b].map(([c, , a]) => ({ item_id: byCode[c], accepted_quantity: a }))] });
   S.assignOrder(db, mgr, o.id, { driver_id: drivers[drv], sequence: seq });
   return { o, u, rec, b };
 });

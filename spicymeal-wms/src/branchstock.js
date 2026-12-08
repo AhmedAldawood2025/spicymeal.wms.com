@@ -44,6 +44,7 @@ function saveCount(db, user, { date, note, lines }) {
     clean.set(branchItem(db, l.item_id).id, qty(l.quantity));
   }
   if (!clean.size) throw bad('Enter at least one quantity');
+  S.assertOpen(db, date); // a closed month takes no new or changed counts
   return db.tx(() => {
     let c = db.prepare('SELECT id FROM branch_counts WHERE branch_id=? AND count_date=?').get(user.branch_id, date);
     if (c) {
@@ -186,7 +187,7 @@ function listTransfers(db, user, { branch_id } = {}) {
 }
 
 // ───────────────────────── usage between two counts ─────────────────────────
-// used = opening count + received + transfers in − transfers out − waste − closing count.
+// used = opening count + received + transfers in − transfers out − waste − returned to the warehouse/factory − closing count.
 // Only items counted in both counts can be worked out.
 function usage(db, user, { branch_id, count_id } = {}) {
   const b = scope(user, branch_id);
@@ -208,14 +209,16 @@ function usage(db, user, { branch_id, count_id } = {}) {
   const tout = sum(db.prepare(`SELECT ti.item_id, SUM(ti.quantity) n FROM branch_transfer_items ti JOIN branch_transfers t ON t.id=ti.transfer_id
     WHERE t.from_branch_id=? AND t.status='RECEIVED' AND t.decided_at > ? AND t.decided_at <= ? GROUP BY ti.item_id`).all(b, after, upto));
   const waste = sum(db.prepare('SELECT item_id, SUM(quantity) n FROM branch_waste WHERE branch_id=? AND waste_date > ? AND waste_date <= ? GROUP BY item_id').all(b, open.count_date, close.count_date));
+  const returned = sum(db.prepare(`SELECT item_id, SUM(quantity) n FROM stock_adjustments WHERE kind='BRANCH_RETURN' AND branch_id=? AND adj_date > ? AND adj_date <= ?
+    GROUP BY item_id`).all(b, open.count_date, close.count_date));
   const items = S.itemsById(db), cost = costAt(db), showCost = user.role !== BR;
   const lines = [];
   for (const [itemId, closeQty] of closing) {
     if (!opening.has(itemId)) continue;
     const it = items.get(itemId);
     const l = { item_id: itemId, item_code: it.item_code, item_name: it.item_name, item_name_ar: it.item_name_ar, opening: opening.get(itemId), received: received.get(itemId) || 0,
-      transfers_in: tin.get(itemId) || 0, transfers_out: tout.get(itemId) || 0, waste: waste.get(itemId) || 0, closing: closeQty };
-    l.used = l.opening + l.received + l.transfers_in - l.transfers_out - l.waste - l.closing;
+      transfers_in: tin.get(itemId) || 0, transfers_out: tout.get(itemId) || 0, waste: waste.get(itemId) || 0, returned: returned.get(itemId) || 0, closing: closeQty };
+    l.used = l.opening + l.received + l.transfers_in - l.transfers_out - l.waste - l.returned - l.closing;
     if (showCost) { const c = cost.get(itemId, close.count_date)?.unit_cost_h ?? null; l.unit_cost_h = c; l.used_value_h = c === null ? null : l.used * c; l.waste_value_h = c === null ? null : l.waste * c; }
     lines.push(l);
   }

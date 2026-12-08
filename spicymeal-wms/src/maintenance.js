@@ -65,6 +65,14 @@ function billState(j) {
   if (!j.invoice_no || !['DONE', 'CLOSED'].includes(j.status)) return 'INCOMPLETE';
   return 'TO_CHECK';
 }
+// A contractor bill that accounts have checked, or that is in a payment request (or paid), holds the job as it is.
+function billLock(j) {
+  if (j.request_status === 'PAID') return `This job's bill has been paid (payment request ${j.request_number})`;
+  if (j.request_status) return `This job's bill is in payment request ${j.request_number}`;
+  if (j.matched_at) return 'Accounts have checked this job\'s bill';
+  return null;
+}
+const lockedMsg = (j, what) => `${billLock(j)}, so the job cannot be ${what}${j.request_status ? '' : '. Ask accounts to remove the check first'}`;
 const decorate = (j, t = today()) => {
   j.category_label = CAT.get(j.category) || j.category;
   j.overdue = !!(j.due_date && j.due_date < t && ['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(j.status));
@@ -230,15 +238,15 @@ function getJob(db, user, jobId) {
   if (j.document_id) j.document = db.prepare('SELECT id, doc_type, title, reference_no, expires_on FROM maint_documents WHERE id=?').get(j.document_id);
   const sup = isSup(user);
   const mineTech = user.role === TECH && j.tech_id === user.id;
-  const locked = !!j.request_status || !!j.matched_at;
+  const locked = !!billLock(j);
   j.can = {
     edit: sup && OPEN_STATES.includes(j.status),
     start: (sup || mineTech) && j.status === 'ASSIGNED',
     finish: (sup || mineTech) && ['ASSIGNED', 'IN_PROGRESS'].includes(j.status),
     close: sup && j.status === 'DONE',
-    send_back: sup && j.status === 'DONE',
+    send_back: sup && j.status === 'DONE' && !locked,
     reject: sup && ['OPEN', 'ASSIGNED'].includes(j.status),
-    cancel: (sup && ['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(j.status)) || (j.requested_by === user.id && j.status === 'OPEN'),
+    cancel: !locked && ((sup && ['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(j.status)) || (j.requested_by === user.id && j.status === 'OPEN')),
     note: !['REJECTED', 'CANCELLED'].includes(j.status) && ![ACC, CFO].includes(user.role),
     cost: (sup || user.role === ACC) && !['REJECTED', 'CANCELLED'].includes(j.status) && !locked,
     check: user.role === ACC && !!j.contractor_id && j.cost_h != null && ['DONE', 'CLOSED'].includes(j.status) && !j.request_status,
@@ -326,8 +334,12 @@ function sendBack(db, user, jobId, { reason }) {
   supOnly(user);
   const r = str(reason, 500);
   if (!r) throw bad('Say what still needs doing');
-  transition(db, user, jobId, ['DONE'], 'IN_PROGRESS', { done_at: null, done_by: null }, 'MAINT_SENT_BACK', `sent back: ${r}`, `Sent back: ${r}`);
-  return getJob(db, user, jobId);
+  return db.tx(() => {
+    const j = loadJob(db, user, jobId);
+    if (billLock(j)) throw conflict(lockedMsg(j, 'sent back'));
+    transition(db, user, jobId, ['DONE'], 'IN_PROGRESS', { done_at: null, done_by: null }, 'MAINT_SENT_BACK', `sent back: ${r}`, `Sent back: ${r}`);
+    return getJob(db, user, jobId);
+  });
 }
 function rejectJob(db, user, jobId, { reason }) {
   supOnly(user);
@@ -338,6 +350,7 @@ function rejectJob(db, user, jobId, { reason }) {
 }
 function cancelJob(db, user, jobId, { reason } = {}) {
   const j = getJob(db, user, jobId);
+  if (isSup(user) && billLock(j)) throw conflict(lockedMsg(j, 'cancelled'));
   if (!j.can.cancel) throw new AppError(403, 'You cannot cancel this job');
   transition(db, user, j.id, ['OPEN', 'ASSIGNED', 'IN_PROGRESS'], 'CANCELLED', { closed_at: now(), closed_by: user.id }, 'MAINT_CANCELLED', `cancelled${str(reason, 300) ? `: ${str(reason, 300)}` : ''}`);
   return getJob(db, user, j.id);
@@ -379,15 +392,23 @@ function checkJobBill(db, user, jobId, { matched }) {
 }
 
 // ───────────────────────── schedules (mandatory, repeating) ─────────────────────────
-function addInterval(d, n, unit) {
+// anchorDay: for months, the day of the month the schedule keeps to (31 → 28 Feb → 31 Mar), so it does not drift.
+function addInterval(d, n, unit, anchorDay) {
   const x = new Date(d + 'T00:00:00Z');
   if (unit === 'DAY') x.setUTCDate(x.getUTCDate() + n);
   else if (unit === 'WEEK') x.setUTCDate(x.getUTCDate() + 7 * n);
-  else { const day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); }
+  else { const day = anchorDay || x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); }
   return x.toISOString().slice(0, 10);
+}
+// A schedule saved before the anchor day was kept takes it from its first due date.
+function anchorOf(db, s) {
+  if (s.anchor_day) return s.anchor_day;
+  const first = db.prepare('SELECT due_date FROM maint_jobs WHERE schedule_id=? AND due_date IS NOT NULL ORDER BY id LIMIT 1').get(s.id)?.due_date || s.next_due;
+  return Number(first.slice(8, 10));
 }
 
 // Creates the next job for every schedule that is due (one open job per schedule at a time).
+// A schedule that fell behind gets one job for the date it was due; the next due date then moves on to today or later.
 function generateDue(db) {
   const t = today();
   let created = 0;
@@ -396,11 +417,14 @@ function generateDue(db) {
   db.tx(() => {
     for (const s of due) {
       if (db.prepare(`SELECT 1 FROM maint_jobs WHERE schedule_id=? AND status IN (${IN(OPEN_STATES)})`).get(s.id, ...OPEN_STATES)) continue;
+      const anchor = anchorOf(db, s);
       const creator = { id: s.created_by };
       insertJob(db, creator, { kind: 'MANDATORY', category: s.category, priority: s.priority, title: s.title, description: s.details,
         location_type: s.location_type, branch_id: s.branch_id, asset_id: s.asset_id, schedule_id: s.id, due_date: s.next_due,
         requested_by: s.created_by, tech_id: s.tech_id, contractor_id: s.contractor_id });
-      db.prepare('UPDATE maint_schedules SET next_due=? WHERE id=?').run(addInterval(s.next_due, s.every_n, s.every_unit), s.id);
+      let next = addInterval(s.next_due, s.every_n, s.every_unit, anchor);
+      while (next < t) next = addInterval(next, s.every_n, s.every_unit, anchor);
+      db.prepare('UPDATE maint_schedules SET next_due=?, anchor_day=? WHERE id=?').run(next, anchor, s.id);
       created++;
     }
   });
@@ -435,13 +459,15 @@ function saveSchedule(db, user, scheduleId, body) {
     const loc = resolveLocation(db, user, { location_type: v.location_type, branch_id: v.branch_id, asset_id: v.asset_id });
     const row = [title, v.category, loc.location_type, loc.branch_id, loc.asset_id, n, v.every_unit, reqDate(v.next_due, 'next due date'), lead,
       PRIORITIES.includes(v.priority) ? v.priority : 'NORMAL', techId(db, v.tech_id), contractorId(db, user, v), str(v.details, 1000), v.active === false || v.active === 0 ? 0 : 1];
+    // the day of the month it keeps to: taken from the due date typed in; kept when that date is not changed
+    const anchor = cur && row[7] === cur.next_due ? anchorOf(db, cur) : Number(row[7].slice(8, 10));
     let sid = cur?.id;
     if (cur) {
       db.prepare(`UPDATE maint_schedules SET title=?, category=?, location_type=?, branch_id=?, asset_id=?, every_n=?, every_unit=?, next_due=?, lead_days=?,
-        priority=?, tech_id=?, contractor_id=?, details=?, active=? WHERE id=?`).run(...row, sid);
+        priority=?, tech_id=?, contractor_id=?, details=?, active=?, anchor_day=? WHERE id=?`).run(...row, anchor, sid);
     } else {
       sid = Number(db.prepare(`INSERT INTO maint_schedules (title, category, location_type, branch_id, asset_id, every_n, every_unit, next_due, lead_days,
-        priority, tech_id, contractor_id, details, active, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...row, user.id, now()).lastInsertRowid);
+        priority, tech_id, contractor_id, details, active, anchor_day, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...row, anchor, user.id, now()).lastInsertRowid);
     }
     audit(db, user, cur ? 'MAINT_SCHEDULE_UPDATED' : 'MAINT_SCHEDULE_ADDED', 'maint_schedule', sid, `Schedule "${title}" every ${n} ${v.every_unit.toLowerCase()}(s), next ${row[7]}${row[13] ? '' : ' (paused)'}`);
     generateDue(db);

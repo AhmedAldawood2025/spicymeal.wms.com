@@ -114,8 +114,9 @@ function getBatch(db, user, batchId) {
 }
 
 // ───────────────────────── production plan for a day ─────────────────────────
-// demand   = what branches have ordered for that day and is not accepted yet, or — when more — the usual
-//            quantity for that weekday (average of the last 4 such days) less what is already accepted.
+// demand   = what branches ordered for earlier days and is not accepted yet (it will take today's stock first), plus
+//            what they ordered for that day and is not accepted yet, or — when more — the usual quantity for that
+//            weekday (average of the last 4 such days) less what is already accepted.
 // produce  = demand − stock (stock already has accepted orders taken out).
 // raw need = Σ produce × recipe, compared with raw stock.
 function productionPlan(db, user, { date } = {}) {
@@ -125,8 +126,10 @@ function productionPlan(db, user, { date } = {}) {
   if (d < t) throw bad('Choose today or a later day');
   const stock = S.stockMap(db, FACTORY_ID);
   const sum = (rows) => new Map(rows.map((r) => [r.item_id, r.n]));
-  const pending = sum(db.prepare(`SELECT oi.item_id, SUM(oi.requested_quantity) n FROM orders o JOIN order_items oi ON oi.order_id=o.id
-    WHERE o.warehouse_id=? AND o.status='SUBMITTED' AND o.order_date<=? GROUP BY oi.item_id`).all(FACTORY_ID, d));
+  const pendingSql = `SELECT oi.item_id, SUM(oi.requested_quantity) n FROM orders o JOIN order_items oi ON oi.order_id=o.id
+    WHERE o.warehouse_id=? AND o.status='SUBMITTED' AND o.order_date`;
+  const earlier = sum(db.prepare(`${pendingSql}<? GROUP BY oi.item_id`).all(FACTORY_ID, d));
+  const pending = sum(db.prepare(`${pendingSql}=? GROUP BY oi.item_id`).all(FACTORY_ID, d));
   const accepted = sum(db.prepare(`SELECT oi.item_id, SUM(oi.accepted_quantity) n FROM orders o JOIN order_items oi ON oi.order_id=o.id
     WHERE o.warehouse_id=? AND o.order_date=? AND o.status IN ('ACCEPTED','ASSIGNED','DISPATCHED','RECEIVED') GROUP BY oi.item_id`).all(FACTORY_ID, d));
   const days = db.prepare(`SELECT DISTINCT order_date FROM orders WHERE warehouse_id=? AND status IN ('ACCEPTED','ASSIGNED','DISPATCHED','RECEIVED')
@@ -138,14 +141,15 @@ function productionPlan(db, user, { date } = {}) {
   const need = new Map();
   const lines = [];
   for (const p of products) {
-    const ordered = pending.get(p.id) || 0, acc = accepted.get(p.id) || 0, usu = usual.has(p.id) ? Math.round(usual.get(p.id)) : null;
-    const demand = Math.max(ordered, usu === null ? 0 : Math.max(0, usu - acc));
+    const before = earlier.get(p.id) || 0, onDay = pending.get(p.id) || 0, ordered = before + onDay;
+    const acc = accepted.get(p.id) || 0, usu = usual.has(p.id) ? Math.round(usual.get(p.id)) : null;
+    const demand = before + Math.max(onDay, usu === null ? 0 : Math.max(0, usu - acc));
     const have = stock.get(p.id) || 0;
     const produce = Math.max(0, demand - have);
     if (!ordered && !acc && !usu && have >= 0) continue; // nothing to say about this product
     const rl = recipes.filter((r) => r.output_item_id === p.id);
     if (produce) for (const r of rl) need.set(r.input_item_id, (need.get(r.input_item_id) || 0) + produce * r.quantity);
-    lines.push({ ...p, stock: have, ordered, accepted: acc, usual: usu, demand, produce, has_recipe: rl.length > 0 });
+    lines.push({ ...p, stock: have, ordered, ordered_earlier: before, accepted: acc, usual: usu, demand, produce, has_recipe: rl.length > 0 });
   }
   const items = S.itemsById(db);
   const raw = [...need].map(([k, q]) => { const it = items.get(k), have = stock.get(k) || 0, n = Math.ceil(round(q, 3)); return { item_id: k, item_code: it.item_code, item_name: it.item_name, item_name_ar: it.item_name_ar, unit: it.unit, needed: n, stock: have, short: Math.max(0, n - have) }; })

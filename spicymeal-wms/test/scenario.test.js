@@ -42,9 +42,9 @@ test('Section 24 — complete day', () => {
   const o3 = S.saveBranchOrder(db, dha, { date: D, submit: true, lines: [{ item_id: FF, quantity: 30 }] });
   assert.equal(S.stockOf(db, FF), 100, 'Rule 1: requested does not reduce stock');
 
-  S.acceptOrder(db, mgr, o1.id, { lines: [{ item_id: FF, accepted_quantity: 20 }] });
-  S.acceptOrder(db, mgr, o2.id, { lines: [{ item_id: FF, accepted_quantity: 15 }] });
-  S.acceptOrder(db, mgr, o3.id, { lines: [{ item_id: FF, accepted_quantity: 25 }] });
+  S.acceptOrder(db, mgr, o1.id, { version: o1.version, lines: [{ item_id: FF, accepted_quantity: 20 }] });
+  S.acceptOrder(db, mgr, o2.id, { version: o2.version, lines: [{ item_id: FF, accepted_quantity: 15 }] });
+  S.acceptOrder(db, mgr, o3.id, { version: o3.version, lines: [{ item_id: FF, accepted_quantity: 25 }] });
   assert.equal(S.stockOf(db, FF), 40);
 
   S.assignOrder(db, mgr, o1.id, { driver_id: driver('Driver 1'), sequence: 1 });
@@ -83,7 +83,7 @@ test('Rule 6 — revising an accepted order posts only the delta', () => {
   const FF = item('W0001');
   S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
   const o = S.saveBranchOrder(db, user('jish'), { date: D, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
-  S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 20 }] });
+  S.acceptOrder(db, mgr, o.id, { version: o.version, lines: [{ item_id: FF, accepted_quantity: 20 }] });
   assert.equal(S.stockOf(db, FF), 80);
   S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 15 }] });
   assert.equal(S.stockOf(db, FF), 85);
@@ -107,7 +107,7 @@ test('Rule 5 / drafts, stock guard, supplier receipt, stock count variance', () 
 
   // no stock yet → acceptance allowed, stock goes negative and is reported
   S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', date: D, lines: [{ item_id: OIL, quantity: 10 }] });
-  const acc = S.acceptOrder(db, mgr, sub.id, { lines: [{ item_id: FF, accepted_quantity: 7 }, { item_id: OIL, accepted_quantity: 0 }] });
+  const acc = S.acceptOrder(db, mgr, sub.id, { version: sub.version, lines: [{ item_id: FF, accepted_quantity: 7 }, { item_id: OIL, accepted_quantity: 0 }] });
   assert.equal(S.stockOf(db, FF), -7);
   assert.deepEqual(acc.negative_stock.map((x) => x.item_code), ['W0001']);
   assert.equal(S.stockOf(db, OIL), 10, 'removed line posts nothing');
@@ -117,9 +117,10 @@ test('Rule 5 / drafts, stock guard, supplier receipt, stock count variance', () 
   assert.equal(S.stockOf(db, FF), 180);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM suppliers').get().n, 1, 'supplier matched case-insensitively');
 
+  // the 7 accepted for Jish are not dispatched yet, so they are still on the shelf: 180 + 7 = 187 expected there
   const c = S.confirmStockCount(db, mgr, { date: D, reason: 'Monthly count', lines: [{ item_id: FF, physical_quantity: 174 }] });
-  assert.equal(c.results[0].variance, -6);
-  assert.equal(S.stockOf(db, FF), 174);
+  assert.deepEqual([c.results[0].system_quantity, c.results[0].awaiting_dispatch, c.results[0].variance], [187, 7, -13]);
+  assert.equal(S.stockOf(db, FF), 167);
 
   assert.equal(S.setItemUnit(db, mgr, FF, { unit: 'carton' }).unit, 'carton');
   assert.throws(() => S.setItemUnit(db, mgr, FF, { unit: '' }), /Unit is required/);
@@ -166,7 +167,7 @@ test('factory: separate orders, isolation between managers, production, accounta
   assert.equal(S.inventory(db, mgr).length, 87);
 
   // Factory flow to the branch — same drivers, own picking list
-  S.acceptOrder(db, fmgr, fo.id, { lines: [{ item_id: WINGS, accepted_quantity: 25 }] });
+  S.acceptOrder(db, fmgr, fo.id, { version: fo.version, lines: [{ item_id: WINGS, accepted_quantity: 25 }] });
   assert.equal(S.stockOf(db, WINGS), 135);
   assert.equal(S.stockOf(db, NUG), 40, 'untouched line accepted at requested qty');
   const l = S.itemLedger(db, fmgr, WINGS);
@@ -975,7 +976,7 @@ test('order cut-off: branches cannot send or change orders after the deadline', 
   // the deadline for that order passes → the branch can no longer change it, the manager still can
   AD.setSettings(db, admin, { cutoff_time: '00:00', cutoff_days: 2 });
   assert.throws(() => S.saveBranchOrder(db, jish, { order_id: o.id, submit: true, lines: [{ item_id: FF, quantity: 9 }] }), /call the warehouse/);
-  S.acceptOrder(db, mgr, o.id, { lines: [{ item_id: FF, accepted_quantity: 4 }] });
+  S.acceptOrder(db, mgr, o.id, { version: o.version, lines: [{ item_id: FF, accepted_quantity: 4 }] });
   assert.equal(S.getOrder(db, mgr, o.id).status, 'ACCEPTED');
   assert.throws(() => AD.setSettings(db, admin, { cutoff_time: '25:00' }), /Time must look like/);
   // a draft that missed its deadline does not block the next order
@@ -2573,4 +2574,229 @@ test('Security audit fixes — bank details frozen on payment requests, split ap
     if (saved === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = saved;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('stock count between accept and dispatch: accepted goods still on the shelf are expected there', () => {
+  const { db, mgr, user, item, driver } = setup();
+  const FF = item('W0001');
+  S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
+  const o = S.saveBranchOrder(db, user('jish'), { date: D, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
+  S.acceptOrder(db, mgr, o.id, { version: o.version, lines: [{ item_id: FF, accepted_quantity: 20 }] });
+  S.assignOrder(db, mgr, o.id, { driver_id: driver('Driver 1'), sequence: 1 });
+  assert.equal(S.stockOf(db, FF), 80);
+  assert.equal(S.inventory(db, mgr).find((i) => i.id === FF).awaiting_dispatch, 20, 'the count screen shows what is still waiting to go');
+  // the shelf still holds all 100: no difference, nothing posted
+  const c = S.confirmStockCount(db, mgr, { date: D, reason: 'TEST daily count', lines: [{ item_id: FF, physical_quantity: 100 }] });
+  assert.deepEqual([c.results[0].system_quantity, c.results[0].awaiting_dispatch, c.results[0].variance], [100, 20, 0]);
+  assert.equal(S.stockOf(db, FF), 80);
+  assert.equal(S.listStockCounts(db, mgr)[0].awaiting_dispatch, 20);
+  // once the van leaves, 80 are on the shelf and the ledger agrees
+  S.dispatch(db, mgr, { order_ids: [o.id] });
+  assert.equal(S.stockOf(db, FF), 80);
+  assert.equal(S.inventory(db, mgr).find((i) => i.id === FF).awaiting_dispatch, 0);
+});
+
+test('accepting an order the branch changed while it was being reviewed is refused', () => {
+  const { db, mgr, user, item } = setup();
+  const A = item('W0001'), B = item('W0002'), C = item('W0003'), jish = user('jish');
+  S.confirmStockCount(db, mgr, { date: D, reason: 'Opening', lines: [{ item_id: A, physical_quantity: 100 }, { item_id: B, physical_quantity: 100 }, { item_id: C, physical_quantity: 100 }] });
+  const o = S.saveBranchOrder(db, jish, { date: D, submit: true, lines: [{ item_id: A, quantity: 10 }, { item_id: B, quantity: 5 }] });
+  // the manager opens the order (A 10, B 5) ...
+  const page = S.getOrder(db, mgr, o.id);
+  const shown = page.lines.map((l) => ({ item_id: l.item_id, requested_quantity: l.requested_quantity, accepted_quantity: l.requested_quantity }));
+  // ... and meanwhile the branch changes it: A 10 → 2 and 40 of C added
+  S.saveBranchOrder(db, jish, { order_id: o.id, lines: [{ item_id: A, quantity: 2 }, { item_id: B, quantity: 5 }, { item_id: C, quantity: 40 }] });
+  assert.throws(() => S.acceptOrder(db, mgr, o.id, { version: page.version, lines: shown }), /changed this order.*reload/);
+  // an older screen that sends no version: the lines it showed are compared instead
+  assert.throws(() => S.acceptOrder(db, mgr, o.id, { lines: shown }), /reload/);
+  // a change of quantity only is caught too
+  const page2 = S.getOrder(db, mgr, o.id);
+  S.saveBranchOrder(db, jish, { order_id: o.id, lines: [{ item_id: A, quantity: 3 }, { item_id: B, quantity: 5 }, { item_id: C, quantity: 40 }] });
+  assert.throws(() => S.acceptOrder(db, mgr, o.id, { version: page2.version, lines: [] }), /reload/);
+  assert.throws(() => S.acceptOrder(db, mgr, o.id, { lines: page2.lines.map((l) => ({ item_id: l.item_id, requested_quantity: l.requested_quantity, accepted_quantity: l.requested_quantity })) }), /reload/);
+  assert.equal(S.getOrder(db, mgr, o.id).status, 'SUBMITTED');
+  assert.deepEqual([S.stockOf(db, A), S.stockOf(db, B), S.stockOf(db, C)], [100, 100, 100], 'nothing taken from stock');
+  // after reloading, the order as it is now is accepted
+  const fresh = S.getOrder(db, mgr, o.id);
+  const r = S.acceptOrder(db, mgr, o.id, { version: fresh.version, lines: fresh.lines.map((l) => ({ item_id: l.item_id, accepted_quantity: l.requested_quantity })) });
+  assert.equal(r.status, 'ACCEPTED');
+  assert.deepEqual([S.stockOf(db, A), S.stockOf(db, B), S.stockOf(db, C)], [97, 95, 60]);
+});
+
+test('supplier receipt: the same invoice number from the same supplier again needs a reason', () => {
+  const { db, mgr, acc, item } = setup();
+  const FF = item('W0001');
+  const body = { supplier_name: 'TEST Supplier', date: D, invoice_no: 'TEST-INV-555', lines: [{ item_id: FF, quantity: 50, unit_price: '10' }] };
+  const r1 = S.supplierReceipt(db, mgr, body);
+  // entered a second time (spaces and capitals do not matter): refused, nothing saved
+  assert.throws(() => S.supplierReceipt(db, mgr, { ...body, invoice_no: ' test-inv-555 ' }), (e) => {
+    assert.equal(e.status, 409);
+    assert.match(e.message, /already recorded for this supplier/);
+    assert.equal(e.data.duplicate, true);
+    assert.equal(e.data.duplicates.length, 1);
+    assert.match(e.data.duplicates[0].what, new RegExp(`#${r1.id} `));
+    return true;
+  });
+  assert.throws(() => S.supplierReceipt(db, mgr, { ...body, override_reason: '   ' }), /already recorded/);
+  assert.equal(S.stockOf(db, FF), 50);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM supplier_receipts').get().n, 1);
+  // another supplier may use the same number; receipts without a number are not compared
+  S.supplierReceipt(db, mgr, { ...body, supplier_name: 'TEST Other Supplier' });
+  S.supplierReceipt(db, mgr, { ...body, invoice_no: '' });
+  S.supplierReceipt(db, mgr, { ...body, invoice_no: '' });
+  assert.equal(S.stockOf(db, FF), 200);
+  // a real second delivery under the same number is saved with the reason, which goes into the change log
+  const r2 = S.supplierReceipt(db, mgr, { ...body, override_reason: 'Supplier used the same number for a second delivery' });
+  assert.ok(r2.id > r1.id);
+  assert.equal(S.stockOf(db, FF), 250);
+  const log = F.listAudit(db, acc, { action: 'DUPLICATE_OVERRIDDEN' }).entries;
+  assert.equal(log.length, 1);
+  assert.equal(log[0].entity_id, r2.id);
+  assert.match(log[0].summary, /TEST-INV-555.*because: Supplier used the same number/);
+});
+
+test('purchase order receiving books to the order\'s own supplier, whatever its name looks like', () => {
+  const P = require('../src/purchasing');
+  const { db, mgr, acc, item } = setup();
+  const FF = item('W0001');
+  const sup = F.saveSupplier(db, acc, null, { supplier_name: 'TEST  Double Space Foods', payment_terms_days: 30 });
+  const before = db.prepare('SELECT COUNT(*) n FROM suppliers').get().n;
+  const po = P.savePO(db, mgr, { supplier_id: sup.id, place: true, lines: [{ item_id: FF, quantity: 10, unit_price: '5' }] });
+  const r = P.receivePO(db, mgr, po.id, { date: D, invoice_no: 'TEST-AW-1', lines: [{ item_id: FF, quantity: 5 }] });
+  assert.equal(db.prepare('SELECT supplier_id FROM supplier_receipts WHERE id=?').get(r.receipt_id).supplier_id, sup.id);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM suppliers').get().n, before, 'no new supplier is made');
+  assert.equal(F.payableReceipts(db, acc, { supplier_id: sup.id }).length, 1);
+  // the same invoice number on the next delivery of the order needs a reason too
+  assert.throws(() => P.receivePO(db, mgr, po.id, { date: D, invoice_no: 'TEST-AW-1', lines: [{ item_id: FF, quantity: 5 }] }), /already recorded/);
+  assert.equal(P.receivePO(db, mgr, po.id, { date: D, invoice_no: 'TEST-AW-1', override_reason: 'One invoice for both deliveries', lines: [{ item_id: FF, quantity: 5 }] }).status, 'RECEIVED');
+  assert.equal(S.stockOf(db, FF), 10);
+});
+
+test('production plan: earlier orders not yet accepted are added to the day\'s demand', () => {
+  const FA = require('../src/factory');
+  const { db, fmgr, user, branch, item } = setup();
+  const DIN = item('F0001'), T = S.today(), TM = S.addDays(T, 1), jish = user('jish');
+  S.confirmStockCount(db, fmgr, { date: T, reason: 'Opening', lines: [{ item_id: DIN, physical_quantity: 100 }] });
+  // tomorrow's weekday usually takes 80
+  const past = db.prepare("INSERT INTO orders (branch_id, warehouse_id, order_date, status, created_by, created_at) VALUES (?, 2, ?, 'RECEIVED', ?, ?)");
+  for (const back of [7, 14]) {
+    const oid = Number(past.run(branch('Safwa'), S.addDays(TM, -back), jish.id, S.now()).lastInsertRowid);
+    db.prepare('INSERT INTO order_items (order_id, item_id, requested_quantity, accepted_quantity) VALUES (?,?,80,80)').run(oid, DIN);
+  }
+  // today's 100 are ordered but not accepted yet: they will take all 100 in stock
+  S.saveBranchOrder(db, jish, { date: T, source: 2, submit: true, lines: [{ item_id: DIN, quantity: 100 }] });
+  let l = FA.productionPlan(db, fmgr, { date: TM }).lines.find((x) => x.id === DIN);
+  assert.deepEqual([l.stock, l.ordered_earlier, l.usual, l.demand, l.produce], [100, 100, 80, 180, 80]);
+  // tomorrow's own orders still count against the usual day, not on top of it
+  S.saveBranchOrder(db, user('awjam'), { date: TM, source: 2, submit: true, lines: [{ item_id: DIN, quantity: 30 }] });
+  l = FA.productionPlan(db, fmgr, { date: TM }).lines.find((x) => x.id === DIN);
+  assert.deepEqual([l.ordered, l.demand, l.produce], [130, 180, 80]);
+});
+
+test('maintenance: a job whose bill accounts have checked, put in a payment request or paid cannot be sent back or cancelled', () => {
+  const { db, sup, acc, cfo } = setup();
+  let j = M.createJob(db, sup, { category: 'PLUMBING', title: 'TEST pipe repair', location_type: 'COMPANY', contractor_name: 'TEST Pipe Co' });
+  M.finishJob(db, sup, j.id, { work_note: 'Pipe replaced' });
+  j = M.setJobCost(db, sup, j.id, { cost: '1000', invoice_no: 'TEST-P-1' });
+  assert.equal(j.can.send_back, true, 'not checked yet');
+  M.checkJobBill(db, acc, j.id, { matched: true });
+  j = M.getJob(db, sup, j.id);
+  assert.deepEqual([j.can.send_back, j.can.cancel], [false, false]);
+  assert.throws(() => M.sendBack(db, sup, j.id, { reason: 'Not really done' }), /Accounts have checked.*cannot be sent back/);
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: j.contractor_id, job_ids: [j.id], add_vat: false });
+  assert.throws(() => M.sendBack(db, sup, j.id, { reason: 'Not really done' }), /in payment request/);
+  F.approveRequest(db, cfo, pr.id);
+  F.markPaid(db, cfo, pr.id, { payment_ref: 'TEST-T-9', paid_from: 'Bank' });
+  j = M.getJob(db, sup, j.id);
+  assert.deepEqual([j.status, j.can.send_back, j.can.cancel], ['DONE', false, false]);
+  assert.throws(() => M.sendBack(db, sup, j.id, { reason: 'Not really done' }), /has been paid/);
+  assert.equal(M.costReport(db, acc, { from: S.addDays(D, -1), to: S.addDays(D, 1) }).total_h, 100000, 'the paid cost stays in the cost report');
+  // a paid job that was sent back before this rule existed still cannot be cancelled
+  db.prepare("UPDATE maint_jobs SET status='IN_PROGRESS' WHERE id=?").run(j.id);
+  assert.equal(M.getJob(db, sup, j.id).can.cancel, false);
+  assert.throws(() => M.cancelJob(db, sup, j.id, { reason: 'Gave up' }), /has been paid.*cannot be cancelled/);
+  assert.equal(M.getJob(db, sup, j.id).status, 'IN_PROGRESS');
+  assert.equal(F.getPaymentRequest(db, acc, pr.id).jobs.length, 1);
+});
+
+test('branch returns: taken off branch usage, the branch statement and the all-branches summary', () => {
+  const P = require('../src/purchasing'), BS = require('../src/branchstock');
+  const { db, mgr, acc, user, item, driver } = setup();
+  const T = S.today(), FF = item('W0001'), jish = user('jish');
+  F.setItemCosts(db, acc, { effective_from: S.addDays(T, -30), lines: [{ item_id: FF, unit_cost: '10.00' }] });
+  S.confirmStockCount(db, mgr, { date: T, reason: 'Opening', lines: [{ item_id: FF, physical_quantity: 100 }] });
+  BS.saveCount(db, jish, { date: S.addDays(T, -1), lines: [{ item_id: FF, quantity: 10 }] });
+  // 20 delivered, 10 given back to the warehouse unused, 15 counted
+  const o = S.saveBranchOrder(db, jish, { date: T, submit: true, lines: [{ item_id: FF, quantity: 20 }] });
+  S.acceptOrder(db, mgr, o.id, { version: o.version, lines: [{ item_id: FF, accepted_quantity: 20 }] });
+  S.assignOrder(db, mgr, o.id, { driver_id: driver('Driver 1'), sequence: 1 });
+  S.dispatch(db, mgr, { order_ids: [o.id] });
+  S.confirmReceiving(db, jish, o.id, { lines: [{ item_id: FF, received_quantity: 20 }] });
+  P.addAdjustment(db, mgr, { kind: 'BRANCH_RETURN', date: T, reason: 'NOT_NEEDED', branch_id: jish.branch_id, lines: [{ item_id: FF, quantity: 10 }] });
+  assert.equal(S.stockOf(db, FF), 90);
+  BS.saveCount(db, jish, { date: T, lines: [{ item_id: FF, quantity: 15 }] });
+  // used = 10 opening + 20 received − 10 returned − 15 closing = 5
+  const u = BS.usage(db, acc, { branch_id: jish.branch_id });
+  assert.deepEqual([u.lines[0].returned, u.lines[0].used], [10, 5]);
+  assert.equal(u.used_value_h, 5 * 1000);
+  // the branch is charged for 20 and credited for the 10 it gave back
+  const st = F.branchStatement(db, acc, { branch_id: jish.branch_id, month: T.slice(0, 7) });
+  assert.deepEqual([st.totals.wh_h, st.totals.returns_h, st.totals.total_h], [20000, 10000, 10000]);
+  assert.deepEqual(st.returns.map((r) => [r.item_code, r.quantity, r.value_h]), [['W0001', 10, 10000]]);
+  const sum = F.branchesSummary(db, acc, { from: T, to: T });
+  const row = sum.branches.find((b) => b.branch_id === jish.branch_id);
+  assert.deepEqual([row.wh_value_h, row.returned_qty, row.returned_value_h, row.total_value_h], [20000, 10, 10000, 10000]);
+  assert.deepEqual([sum.totals.returned_value_h, sum.totals.total_value_h], [10000, 10000]);
+});
+
+test('maintenance schedules: monthly due dates keep their day of the month', () => {
+  const { db, sup, tech } = setup();
+  const monthLen = (d) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
+  const keepsDay = (d, day) => Number(d.slice(8, 10)) === Math.min(day, monthLen(d));
+  assert.equal(M.addInterval('2027-01-31', 1, 'MONTH', 31), '2027-02-28');
+  assert.equal(M.addInterval('2027-02-28', 1, 'MONTH', 31), '2027-03-31', 'back to the 31st after February');
+  assert.equal(M.addInterval('2027-04-30', 3, 'MONTH', 31), '2027-07-31');
+  // a schedule on the 31st keeps the 31st (or the month's last day)
+  const sch = M.saveSchedule(db, sup, null, { title: 'TEST month-end check', category: 'HARDWARE', location_type: 'WAREHOUSE', every_n: 1, every_unit: 'MONTH', next_due: '2025-01-31', lead_days: 0, tech_id: tech.id });
+  const row = () => db.prepare('SELECT next_due, anchor_day FROM maint_schedules WHERE id=?').get(sch.id);
+  assert.equal(row().anchor_day, 31);
+  assert.ok(row().next_due >= D && keepsDay(row().next_due, 31), row().next_due);
+  // editing it without changing the date keeps the day
+  M.saveSchedule(db, sup, sch.id, { title: 'TEST month-end check (renamed)' });
+  assert.equal(row().anchor_day, 31);
+  // a schedule saved before the day was kept (and already slipped to the 28th) takes it from its first job
+  const job = M.listJobs(db, sup, { kind: 'MANDATORY' })[0];
+  M.finishJob(db, tech, job.id, { work_note: 'Checked' });
+  M.closeJob(db, sup, job.id, {});
+  db.prepare("UPDATE maint_schedules SET anchor_day=NULL, next_due='2025-02-28' WHERE id=?").run(sch.id);
+  assert.equal(M.generateDue(db), 1);
+  assert.equal(row().anchor_day, 31);
+  assert.ok(keepsDay(row().next_due, 31), row().next_due);
+});
+
+test('maintenance schedules: a schedule that fell behind moves on to today, not one period at a time', () => {
+  const { db, sup, tech } = setup();
+  const sch = M.saveSchedule(db, sup, null, { title: 'TEST freezer check', category: 'HARDWARE', location_type: 'WAREHOUSE', every_n: 1, every_unit: 'WEEK', next_due: S.addDays(D, -35), lead_days: 0, tech_id: tech.id });
+  // one job for the missed date, and the next one is due today — not five more overdue jobs in a row
+  let jobs = M.listJobs(db, sup, { kind: 'MANDATORY' });
+  assert.deepEqual(jobs.map((j) => [j.due_date, j.overdue]), [[S.addDays(D, -35), true]]);
+  const next = () => db.prepare('SELECT next_due FROM maint_schedules WHERE id=?').get(sch.id).next_due;
+  assert.equal(next(), D);
+  M.finishJob(db, tech, jobs[0].id, { work_note: 'Done late' });
+  M.closeJob(db, sup, jobs[0].id, {});
+  assert.equal(M.generateDue(db), 1);
+  jobs = M.listJobs(db, sup, { kind: 'MANDATORY', status: 'ASSIGNED' });
+  assert.deepEqual(jobs.map((j) => [j.due_date, j.overdue]), [[D, false]]);
+  assert.equal(next(), S.addDays(D, 7));
+});
+
+test('branch stock counts are refused in a month closed by accounts', () => {
+  const BS = require('../src/branchstock');
+  const { db, acc, user, item } = setup();
+  const jish = user('jish'), FF = item('W0001'), month = D.slice(0, 7);
+  F.lockPeriod(db, acc, { month });
+  assert.throws(() => BS.saveCount(db, jish, { date: D, lines: [{ item_id: FF, quantity: 7 }] }), /closed by accounts/);
+  assert.equal(BS.listCounts(db, jish).length, 0);
+  F.unlockPeriod(db, acc, { month, reason: 'TEST late branch count' });
+  assert.ok(BS.saveCount(db, jish, { date: D, lines: [{ item_id: FF, quantity: 7 }] }).id);
 });

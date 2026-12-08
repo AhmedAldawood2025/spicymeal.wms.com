@@ -63,7 +63,7 @@ Full DDL lives in `src/db.js`. Summary:
 | `receiving_items` | id, receiving_id, item_id, accepted_quantity, received_quantity | Accepted is snapshotted; discrepancy = accepted − received. |
 | `supplier_receipts` | id, supplier_id, received_date, received_by, created_at, notes | |
 | `supplier_receipt_items` | id, receipt_id, item_id, quantity | |
-| `stock_counts` | id, count_date, item_id, system_quantity, physical_quantity, variance, reason, created_by, status, created_at | Rows written on confirmation (status CONFIRMED). |
+| `stock_counts` | id, count_date, item_id, system_quantity, physical_quantity, variance, reason, created_by, status, created_at, awaiting_dispatch | Rows written on confirmation (status CONFIRMED). system_quantity is the expected shelf figure (ledger + awaiting_dispatch). |
 | `inventory_transactions` | id, item_id, transaction_type, quantity, direction, reference_type, reference_id, warehouse_id, branch_id, note, created_by, created_at | **Append-only ledger.** `quantity` > 0, `direction` ∈ {+1, −1}. |
 
 Indexes: ledger on (item_id), (reference_type, reference_id); orders on
@@ -160,7 +160,9 @@ Rules implemented:
 * Dispatch and branch receiving post **nothing** (Rule 4). Received qty is
   stored separately; accepted is never changed by receiving (Rule 2).
 * Stock count posts an adjustment only on confirm, with system qty
-  re-computed server-side at that moment (Rule 7).
+  re-computed server-side at that moment (Rule 7). The expected shelf figure is
+  system stock + accepted quantity of orders still ACCEPTED/ASSIGNED (taken from
+  stock but not yet dispatched); that part is stored in `stock_counts.awaiting_dispatch`.
 * Stock **may go negative** (confirmed 15/09/2026). The review screen warns
   which lines will go below zero; the next supplier receipt or stock count
   brings it back. Negative items appear in the manager's stock alerts.
@@ -250,6 +252,8 @@ An accepted order where every accepted qty is 0 cannot be accepted — reject it
 * **Submitted orders can be edited until the manager accepts them.** After acceptance they are locked (move to My Orders).
 * **One open order per source** (enforced on the server). The order date defaults to the first free date (today, else tomorrow…, up to 7 days).
 * If a branch changes an order while the manager is reviewing it, the manager's accept is refused with "reload the page".
+  `getOrder` returns a `version` (hash of item + requested quantity); the review screen sends it back on accept. A client
+  that sends no version must send each line's `requested_quantity` as shown, and the item set must match.
 
 ## 12. Drivers — v3.0
 
@@ -337,14 +341,16 @@ Government requirements, Other. **Priority:** Urgent, High, Normal, Low. The sup
 **Job life cycle:** New → Assigned (a technician and/or contractor is set) → In progress → Done → **Closed** (the supervisor
 checks the work).
 * The supervisor can *send a job back* (Done → In progress), *reject* a new or assigned job (with a reason), or
-  *cancel* it.
+  *cancel* it. A job whose contractor bill accounts have checked, or that is in a payment request or paid, can be
+  neither sent back nor cancelled.
 * A requester can cancel their own request while it is still New.
 * Every step is recorded in the job's notes and history and in the change log.
 
 **Mandatory work**
 * **Schedules** repeat every N days, weeks or months (for example van oil service, fire extinguisher checks, freezer
   service). A job is created automatically *lead days* before each due date, and the due date then moves to the next
-  period. Only one open job exists per schedule. The check runs when the server starts, every hour, and whenever the
+  period (on or after today, so a schedule that fell behind does not produce a run of overdue jobs). Monthly schedules
+  keep their day of the month (`anchor_day`: 31 Jan → 28 Feb → 31 Mar). Only one open job exists per schedule. The check runs when the server starts, every hour, and whenever the
   supervisor opens a page.
 * **Licenses & Documents register** holds Baladiya, Civil Defense, CR, health certificates, Istimara, insurance, Fahas and
   similar, each with a reference number and expiry date.
@@ -389,7 +395,10 @@ checks the work).
   close a partly delivered order with a reason. Managers see only their own source; accounts and the CFO read; drafts are
   private to the manager.
 * **Receiving against an order** (`supplier_receipts.po_id`): a normal supplier receipt (stock +, invoice for accounts)
-  limited to the order's items, priced at the order price unless the delivery shows another.
+  limited to the order's items, priced at the order price unless the delivery shows another, and booked to the order's
+  own supplier (by id, never by name). Any supplier receipt whose invoice number (trimmed, any capitals) is already
+  recorded for that supplier is refused (409, `duplicate`) unless a reason is given; the reason goes to the change log
+  (`DUPLICATE_OVERRIDDEN`).
 * **Comparison for accounts** (`poMatch`): per line, ordered vs delivered so far vs order price vs invoice price. Issues:
   PRICE_HIGHER, MORE_THAN_ORDERED, NOT_ORDERED. An invoice with issues needs a note before it can be marked checked.
 * **Reorder suggestions:** daily usage = stock issued to branches and production over the last 28 days. An item is
@@ -405,7 +414,8 @@ checks the work).
   items entered are counted. **Waste** (`branch_waste`): item, quantity, reason, note, cost on that date.
   **Transfers** (`branch_transfers`): SENT → RECEIVED / REJECTED by the receiving branch, or CANCELLED by the sender.
 * **Usage** between two counts, for items in both: opening + received (branch receiving) + transfers in − transfers out
-  − waste − closing. A negative figure means a count or receipt is wrong. Costs are added for head office only.
+  − waste − returned to the warehouse/factory (BRANCH_RETURN) − closing. Returns are also credited on the branch
+  statement and the all-branches summary, at cost on the day returned. A negative figure means a count or receipt is wrong. Costs are added for head office only.
   This is the branch-side figure a later link to POS sales would be compared with.
 * **Photos** (`attachments`, files in `uploads/` next to the database): JPEG/PNG only (checked by file signature), at most
   1.5 MB and 3 per record, added only by the owning branch; readable by that branch, managers, accounts, the CFO and the
@@ -420,7 +430,7 @@ checks the work).
 - `recipes(output_item_id, input_item_id, quantity REAL)`: what one unit of a product takes. Edited by the factory manager / admin; read by accounts and CFO.
 - Weights: optional `weight_g` on `supplier_receipt_items` and `production_lines`. Stock stays in integer units; kg only feeds the yield figures.
 - Yield check (`src/factory.js` `analyse`): expected input = Σ output quantity × recipe quantity. A batch is flagged when any input is more than 5% over. Yield by weight = kg produced ÷ kg used, when both were entered.
-- Production plan: demand per product = max(ordered and not yet accepted, usual quantity for that weekday − already accepted); to produce = demand − stock; raw need = Σ to produce × recipe, compared with raw stock.
+- Production plan: demand per product = ordered for earlier days and not yet accepted + max(ordered for the day and not yet accepted, usual quantity for that weekday − already accepted); to produce = demand − stock; raw need = Σ to produce × recipe, compared with raw stock.
 - Labels: one per output line (copies chosen on screen), Code 39 barcode `ITEMCODE-BATCH`, drawn as inline SVG; printing uses `body.print-labels` and a 60 × 40 mm label size.
 
 ## 21. Finance planning — v10.0

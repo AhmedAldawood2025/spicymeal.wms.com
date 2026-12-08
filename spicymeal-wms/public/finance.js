@@ -109,19 +109,19 @@ async function BranchSummary(main, _p, query) {
       <div><div class="k">Total SAR</div><div class="v">${sar(r.totals.total_value_h)}</div></div>
       <div><div class="k">Orders</div><div class="v">${r.totals.wh_orders + r.totals.fac_orders}</div></div></div>
     <div class="card"><div class="tbl-wrap"><table class="t">
-      <thead><tr><th>Branch</th><th class="num">WH orders</th><th class="num">WH qty</th><th class="num">WH value</th><th class="num">Factory orders</th><th class="num">Factory qty</th><th class="num">Factory value</th><th class="num">Total SAR</th></tr></thead>
+      <thead><tr><th>Branch</th><th class="num">WH orders</th><th class="num">WH qty</th><th class="num">WH value</th><th class="num">Factory orders</th><th class="num">Factory qty</th><th class="num">Factory value</th><th class="num">Returned</th><th class="num">Total SAR</th></tr></thead>
       <tbody>${r.branches.map((b) => `<tr class="click" data-href="#/statement?branch_id=${b.branch_id}&month=${month}"><td><b>${esc(b.branch_name)}</b></td>
         <td class="num">${b.wh_orders || '—'}</td><td class="num">${b.wh_qty ? n0(b.wh_qty) : '—'}</td><td class="num">${sar(b.wh_value_h)}</td>
-        <td class="num">${b.fac_orders || '—'}</td><td class="num">${b.fac_qty ? n0(b.fac_qty) : '—'}</td><td class="num">${sar(b.fac_value_h)}</td><td class="num"><b>${sar(b.total_value_h)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="num">${r.totals.wh_orders}</td><td></td><td class="num">${sar(r.totals.wh_value_h)}</td><td class="num">${r.totals.fac_orders}</td><td></td><td class="num">${sar(r.totals.fac_value_h)}</td><td class="num">${sar(r.totals.total_value_h)}</td></tr></tfoot>
+        <td class="num">${b.fac_orders || '—'}</td><td class="num">${b.fac_qty ? n0(b.fac_qty) : '—'}</td><td class="num">${sar(b.fac_value_h)}</td><td class="num">${b.returned_qty ? sar(-b.returned_value_h || 0) : '—'}</td><td class="num"><b>${sar(b.total_value_h)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${r.totals.wh_orders}</td><td></td><td class="num">${sar(r.totals.wh_value_h)}</td><td class="num">${r.totals.fac_orders}</td><td></td><td class="num">${sar(r.totals.fac_value_h)}</td><td class="num">${sar(-r.totals.returned_value_h || 0)}</td><td class="num">${sar(r.totals.total_value_h)}</td></tr></tfoot>
     </table></div><div class="card-b muted no-print">Click a branch to open its statement for ${monthName(month)}.</div></div></div>`;
   onFilter(main, 'sf', '#/summary');
   clickRows(main);
   wireExport(main, `branches-${r.from}-to-${r.to}`, () => [{
     name: 'Branches', title: `All branches — accepted value, ${r.from} to ${r.to} (SAR)`,
-    header: ['Branch', 'WH orders', 'WH qty', 'WH value', 'Factory orders', 'Factory qty', 'Factory value', 'Total'],
-    rows: r.branches.map((b) => [b.branch_name, b.wh_orders, b.wh_qty, sarNum(b.wh_value_h), b.fac_orders, b.fac_qty, sarNum(b.fac_value_h), sarNum(b.total_value_h)]),
-    footer: [['Total', r.totals.wh_orders, '', sarNum(r.totals.wh_value_h), r.totals.fac_orders, '', sarNum(r.totals.fac_value_h), sarNum(r.totals.total_value_h)]],
+    header: ['Branch', 'WH orders', 'WH qty', 'WH value', 'Factory orders', 'Factory qty', 'Factory value', 'Returned', 'Total'],
+    rows: r.branches.map((b) => [b.branch_name, b.wh_orders, b.wh_qty, sarNum(b.wh_value_h), b.fac_orders, b.fac_qty, sarNum(b.fac_value_h), sarNum(-b.returned_value_h || 0), sarNum(b.total_value_h)]),
+    footer: [['Total', r.totals.wh_orders, '', sarNum(r.totals.wh_value_h), r.totals.fac_orders, '', sarNum(r.totals.fac_value_h), sarNum(-r.totals.returned_value_h || 0), sarNum(r.totals.total_value_h)]],
   }]);
 }
 
@@ -142,6 +142,7 @@ async function Statement(main, _p, query) {
     ${T.missing ? `<div class="note warn no-print">${T.missing} line(s) have no cost price and count as 0.</div>` : ''}
     <div class="summary" style="margin:14px 0"><div><div class="k">Orders</div><div class="v">${r.orders.length}</div></div>
       <div><div class="k">Warehouse</div><div class="v">${sar(T.wh_h)}</div></div><div><div class="k">Factory</div><div class="v">${sar(T.fac_h)}</div></div>
+      ${r.returns.length ? `<div><div class="k">Returned from branch</div><div class="v">${sar(-T.returns_h || 0)}</div></div>` : ''}
       <div><div class="k">Total SAR</div><div class="v">${sar(T.total_h)}</div></div>
       <div><div class="k">Receiving differences</div><div class="v">${T.diff_lines ? `${T.diff_lines} line(s) · ${sar(T.diff_value_h)}` : 'None'}</div></div></div>
     ${r.orders.map((o) => `<div class="doc-sec"><div class="row" style="justify-content:space-between"><div><b>${fmtDate(o.order_date)}</b> · Order #${o.id} · ${srcTag(o.source_code, o.source_name)}${o.driver_name ? ` · ${esc(o.driver_name)}` : ''}</div>
@@ -150,14 +151,20 @@ async function Statement(main, _p, query) {
       ${o.lines.map((l) => `<tr><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}</td><td class="muted">${esc(l.unit || '')}</td><td class="num"><b>${l.accepted_quantity}</b></td>
         <td class="num ${l.received_quantity != null && l.received_quantity !== l.accepted_quantity ? 'neg' : ''}">${l.received_quantity ?? '—'}</td><td class="num">${sar(l.unit_cost_h)}</td><td class="num">${sar(l.value_h)}</td></tr>`).join('')}
       </tbody></table></div></div>`).join('') || '<div class="empty">No accepted orders in this month.</div>'}
-    <table class="t doc-total"><tbody><tr><td>Warehouse</td><td class="num">${sar(T.wh_h)}</td></tr><tr><td>Factory</td><td class="num">${sar(T.fac_h)}</td></tr><tr><th>Total (SAR, at cost)</th><th class="num">${sar(T.total_h)}</th></tr></tbody></table>
+    ${r.returns.length ? `<div class="doc-sec"><div class="row" style="justify-content:space-between"><div><b>Returned from branch</b></div><div><b>${sar(-T.returns_h || 0)}</b></div></div>
+      <div class="tbl-wrap"><table class="t compact"><thead><tr><th>Date</th><th>Code</th><th>Item</th><th>Unit</th><th class="num">Quantity</th><th class="num">Unit cost</th><th class="num">Value</th></tr></thead><tbody>
+      ${r.returns.map((l) => `<tr><td>${fmtDate(l.adj_date)} ${srcTag(l.source_code, l.source_name)}</td><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}</td><td class="muted">${esc(l.unit || '')}</td><td class="num"><b>${l.quantity}</b></td>
+        <td class="num">${sar(l.unit_cost_h)}</td><td class="num">${sar(l.value_h == null ? null : -l.value_h || 0)}</td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
+    <table class="t doc-total"><tbody><tr><td>Warehouse</td><td class="num">${sar(T.wh_h)}</td></tr><tr><td>Factory</td><td class="num">${sar(T.fac_h)}</td></tr>${r.returns.length ? `<tr><td>Returned from branch</td><td class="num">${sar(-T.returns_h || 0)}</td></tr>` : ''}<tr><th>Total (SAR, at cost)</th><th class="num">${sar(T.total_h)}</th></tr></tbody></table>
     <div class="muted" style="margin-top:10px">Values use the item cost price effective on each order date. Generated ${fmtTime(r.generated_at)} by ${esc(state.me.name)}.</div>
   </div>`;
   wireExport(main, `statement-${r.branch.branch_name}-${r.month}`, () => [{
     name: r.branch.branch_name, title: `${r.company.company_name} — ${r.branch.branch_name} statement ${r.month} (SAR at cost)`,
     header: ['Date', 'Order', 'Source', 'Code', 'Item', 'Item (AR)', 'Unit', 'Accepted', 'Received', 'Unit cost', 'Value'],
-    rows: r.orders.flatMap((o) => o.lines.map((l) => [o.order_date, o.id, srcLabel(o.source_code, o.source_name), l.item_code, l.item_name, l.item_name_ar || '', l.unit || '', l.accepted_quantity, l.received_quantity ?? '', sarNum(l.unit_cost_h), sarNum(l.value_h)])),
-    footer: [['Warehouse', '', '', '', '', '', '', '', '', '', sarNum(T.wh_h)], ['Factory', '', '', '', '', '', '', '', '', '', sarNum(T.fac_h)], ['Total', '', '', '', '', '', '', '', '', '', sarNum(T.total_h)]],
+    rows: [...r.orders.flatMap((o) => o.lines.map((l) => [o.order_date, o.id, srcLabel(o.source_code, o.source_name), l.item_code, l.item_name, l.item_name_ar || '', l.unit || '', l.accepted_quantity, l.received_quantity ?? '', sarNum(l.unit_cost_h), sarNum(l.value_h)])),
+      ...r.returns.map((l) => [l.adj_date, 'Returned from branch', srcLabel(l.source_code, l.source_name), l.item_code, l.item_name, l.item_name_ar || '', l.unit || '', -l.quantity, '', sarNum(l.unit_cost_h), sarNum(l.value_h == null ? null : -l.value_h || 0)])],
+    footer: [['Warehouse', '', '', '', '', '', '', '', '', '', sarNum(T.wh_h)], ['Factory', '', '', '', '', '', '', '', '', '', sarNum(T.fac_h)], ...(r.returns.length ? [['Returned from branch', '', '', '', '', '', '', '', '', '', sarNum(-T.returns_h || 0)]] : []), ['Total', '', '', '', '', '', '', '', '', '', sarNum(T.total_h)]],
   }]);
 }
 
