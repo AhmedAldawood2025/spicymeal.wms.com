@@ -2204,3 +2204,191 @@ test('Staff stage 3 — schedules: loaded exactly as in the file, seen, changed 
   assert.ok(!F.listAudit(db, acc, {}).entries.some((e) => /^staff/.test(e.entity)));
   assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST (Cashier|Support|Kitchen)|Agent (One|Two|Three)/.test(a.summary)));
 });
+
+test('Messages and requests — to a person, a role or a team; passed on; done; private to the people in them', () => {
+  const IB = require('../src/inbox'), N = require('../src/notify');
+  const { db, acc, user } = setup();
+  const admin = user('admin'), cfo = user('cfo'), wh = user('warehouse'), fac = user('factory'), safwa = user('safwa');
+  // teams are set up by the administrator only
+  assert.throws(() => IB.saveTeam(db, cfo, null, { name: 'TEST Procurement', members: [acc.id] }), /Only the administrator/);
+  const proc = IB.saveTeam(db, admin, null, { name: 'TEST Procurement', members: [acc.id, fac.id] }).id;
+  assert.throws(() => IB.saveTeam(db, admin, null, { name: 'test procurement', members: [] }), /already exists/);
+  const ppl = IB.people(db, safwa);
+  assert.ok(ppl.people.some((p) => p.id === wh.id && p.job === 'Warehouse manager')); assert.ok(ppl.teams.some((t) => t.name === 'TEST Procurement' && t.members.length === 2));
+  // the CFO asks the warehouse manager directly
+  assert.throws(() => IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'x', body: 'y', to: [] }), /Choose who/);
+  assert.throws(() => IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'x', body: 'y', to: [{ user: cfo.id }] }), /other than yourself/);
+  assert.throws(() => IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'x', body: 'y', to: [{ user: wh.id }], link: 'javascript:alert(1)' }), /Invalid link/);
+  const r1 = IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'TEST stock count for oil', body: 'Please count the oil today', to: [{ user: wh.id }], due_date: '2030-01-01', priority: 'URGENT', link: '#/inventory' }).id;
+  let t = IB.getThread(db, wh, r1);
+  assert.deepEqual([t.thread.assignee_id, t.thread.status, t.thread.priority, t.posts.length, t.can.done, t.can.cancel, t.can.pass], [wh.id, 'OPEN', 'URGENT', 1, true, false, true]);
+  assert.equal(N.counts(db, wh).unread_threads, 0); // opened it
+  assert.equal(N.listNotifications(db, wh).notifications[0].title, 'URGENT — Request from CFO: TEST stock count for oil');
+  // nobody else can read it — not even the administrator
+  for (const u of [admin, safwa, acc]) assert.throws(() => IB.getThread(db, u, r1), /not found/);
+  assert.equal(IB.listThreads(db, admin).threads.length, 0);
+  // the warehouse manager passes it to the procurement team, with a note
+  assert.throws(() => IB.forward(db, safwa, r1, { to: [{ team: proc }] }), /not found/);
+  IB.forward(db, wh, r1, { to: [{ team: proc }], note: 'TEST procurement please order more' });
+  t = IB.getThread(db, acc, r1);
+  assert.deepEqual([t.thread.assignee_id, t.members.length, t.posts.map((p) => p.kind)], [null, 4, ['TEXT', 'FORWARD']]);
+  assert.equal(IB.listThreads(db, acc, { box: 'todo' }).threads.length, 1);
+  assert.equal(N.counts(db, cfo).unread_threads, 1); // the CFO sees it moved
+  IB.take(db, fac, r1);
+  assert.throws(() => IB.take(db, acc, r1), /already on it/);
+  assert.throws(() => IB.setStatus(db, acc, r1, { status: 'DONE' }), /Only the person it is with/);
+  assert.throws(() => IB.setStatus(db, fac, r1, { status: 'CANCELLED' }), /Only the one who asked/);
+  IB.reply(db, fac, r1, { body: 'TEST ordered' });
+  IB.setStatus(db, fac, r1, { status: 'DONE', note: 'TEST arrives tomorrow' });
+  assert.equal(IB.listThreads(db, cfo, { box: 'done' }).threads.length, 1);
+  assert.throws(() => IB.reply(db, safwa, r1, { body: 'x' }), /not found/);
+  assert.throws(() => IB.setStatus(db, acc, r1, { status: 'OPEN' }), /Only the one who asked/);
+  IB.setStatus(db, cfo, r1, { status: 'OPEN' }); IB.setStatus(db, cfo, r1, { status: 'CANCELLED' });
+  // a message to everyone with a role; archive, and it comes back when someone writes
+  const m1 = IB.createThread(db, safwa, { subject: 'TEST hello drivers', body: 'TEST', to: [{ role: 'DRIVER' }] }).id;
+  const d1 = user('driver1');
+  assert.equal(IB.listThreads(db, d1).threads[0].unread, 1);
+  IB.setArchived(db, d1, m1, { archived: true }); assert.equal(IB.listThreads(db, d1).threads.length, 0);
+  IB.reply(db, safwa, m1, { body: 'TEST again' }); assert.equal(IB.listThreads(db, d1).threads.length, 1);
+  assert.throws(() => IB.setStatus(db, safwa, m1, { status: 'DONE' }), /Only a request/);
+  // the request reminder goes once a day, from 08:00 Riyadh time, to the person it is with
+  const r2 = IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'TEST due report', body: 'x', to: [{ user: acc.id }], due_date: '2030-03-10' }).id;
+  const before = N.listNotifications(db, acc).notifications.length;
+  assert.equal(N.runReminders(db, new Date('2030-03-10T04:30:00Z')).requests, 0); // 07:30 Riyadh
+  assert.equal(N.runReminders(db, new Date('2030-03-10T05:00:00Z')).requests, 1);
+  assert.equal(N.runReminders(db, new Date('2030-03-10T09:00:00Z')).requests, 0);
+  assert.equal(N.runReminders(db, new Date('2030-03-11T06:00:00Z')).requests, 1);
+  assert.equal(N.listNotifications(db, acc).notifications[0].title, 'Late request: TEST due report');
+  assert.equal(N.listNotifications(db, acc).notifications.length, before + 2);
+  IB.setStatus(db, acc, r2, { status: 'DONE' }); assert.equal(N.runReminders(db, new Date('2030-03-12T06:00:00Z')).requests, 0);
+  // the bell
+  assert.ok(N.counts(db, acc).unread_notifications > 0); N.markRead(db, acc, { all: true }); assert.equal(N.counts(db, acc).unread_notifications, 0);
+  // nothing typed in a conversation goes to the system's change log
+  assert.ok(!db.prepare('SELECT summary FROM audit_log').all().some((a) => /TEST (stock count|ordered|hello)/.test(a.summary)));
+});
+
+test('Calendar — private, shared with people, for everyone; repeats; answers; reminders once', () => {
+  const CA = require('../src/calendar'), N = require('../src/notify'), IB = require('../src/inbox');
+  const { db, acc, user } = setup();
+  const admin = user('admin'), cfo = user('cfo'), wh = user('warehouse'), safwa = user('safwa');
+  assert.throws(() => CA.createEvent(db, cfo, { title: 'x', starts_at: '2030-05-01 10:00' }), /when it starts/);
+  assert.throws(() => CA.createEvent(db, cfo, { title: 'x', starts_at: '2030-05-01T10:00', ends_at: '2030-05-01T09:00' }), /end is before/);
+  assert.throws(() => CA.createEvent(db, cfo, { title: 'x', starts_at: '2030-05-01T10:00', visibility: 'PEOPLE', share: [] }), /Choose who/);
+  const priv = CA.createEvent(db, cfo, { title: 'TEST dentist', starts_at: '2030-05-01T09:00', ends_at: '2030-05-01T10:00' }).id;
+  const meet = CA.createEvent(db, cfo, { title: 'TEST stock meeting', starts_at: '2030-05-01T11:00', visibility: 'PEOPLE', share: [{ user: wh.id }, { role: 'ACCOUNTANT' }], location: 'HQ', remind_minutes: 15 }).id;
+  const all = CA.createEvent(db, admin, { title: 'TEST national day', all_day: true, starts_at: '2030-05-02', visibility: 'EVERYONE' }).id;
+  const weekly = CA.createEvent(db, wh, { title: 'TEST weekly count', starts_at: '2030-05-03T08:00', ends_at: '2030-05-03T09:00', repeat: 'WEEKLY', repeat_until: '2030-05-31', visibility: 'EVERYONE' }).id;
+  const titles = (u, q) => CA.listRange(db, u, q).items.map((i) => `${i.start} ${i.title}`);
+  const may = { from: '2030-05-01', to: '2030-05-31' };
+  assert.deepEqual(titles(cfo, may).slice(0, 4), ['2030-05-01T09:00 TEST dentist', '2030-05-01T11:00 TEST stock meeting', '2030-05-02T00:00 TEST national day', '2030-05-03T08:00 TEST weekly count']);
+  assert.ok(!titles(wh, may).some((x) => /dentist/.test(x))); assert.ok(titles(wh, may).some((x) => /stock meeting/.test(x)));
+  assert.ok(!titles(safwa, may).some((x) => /dentist|stock meeting/.test(x))); assert.ok(titles(safwa, may).some((x) => /national day/.test(x)));
+  assert.equal(titles(safwa, may).filter((x) => /weekly count/.test(x)).length, 5); // 3, 10, 17, 24, 31 May
+  assert.throws(() => CA.getEvent(db, safwa, priv), /not found/); assert.throws(() => CA.getEvent(db, admin, priv), /not found/);
+  // someone else's calendar: only what is shared with me
+  assert.deepEqual(titles(safwa, { ...may, who: String(cfo.id) }), []);
+  assert.deepEqual(titles(acc, { ...may, who: String(cfo.id) }), ['2030-05-01T11:00 TEST stock meeting']);
+  // invitations and answers
+  assert.equal(N.listNotifications(db, wh).notifications[0].title, 'CFO invited you: TEST stock meeting');
+  assert.throws(() => CA.respond(db, safwa, meet, { response: 'YES' }), /not found/);
+  CA.respond(db, wh, meet, { response: 'NO' });
+  assert.equal(CA.getEvent(db, cfo, meet).invites.find((i) => i.user_id === wh.id).response, 'NO');
+  assert.ok(!titles(wh, { ...may, who: 'mine' }).some((x) => /stock meeting/.test(x)));
+  // only the owner changes it; moving it asks again and tells the people invited
+  assert.throws(() => CA.updateEvent(db, wh, meet, { title: 'x', starts_at: '2030-05-01T11:00' }), /Only the person who made it/);
+  CA.updateEvent(db, cfo, meet, { title: 'TEST stock meeting', starts_at: '2030-05-01T12:00', visibility: 'PEOPLE', share: [{ user: wh.id }, { role: 'ACCOUNTANT' }], location: 'HQ', remind_minutes: 15 });
+  assert.equal(CA.getEvent(db, cfo, meet).invites.find((i) => i.user_id === wh.id).response, 'INVITED');
+  assert.equal(N.listNotifications(db, acc).notifications[0].title, 'Changed: TEST stock meeting');
+  // the reminder: once, 15 minutes before (Riyadh 11:45 = 08:45 UTC)
+  assert.equal(N.runReminders(db, new Date('2030-05-01T08:40:00Z')).events, 0);
+  assert.equal(N.runReminders(db, new Date('2030-05-01T08:45:00Z')).events, 1);
+  assert.equal(N.runReminders(db, new Date('2030-05-01T08:50:00Z')).events, 0);
+  assert.match(N.listNotifications(db, acc).notifications[0].title, /^Reminder: TEST stock meeting at 12:00/);
+  // monthly on the 31st only in months that have one
+  const m31 = CA.createEvent(db, acc, { title: 'TEST month end', all_day: true, starts_at: '2030-01-31', repeat: 'MONTHLY' }).id;
+  assert.deepEqual(CA.listRange(db, acc, { from: '2030-01-01', to: '2030-04-30' }).items.filter((i) => i.id === m31).map((i) => i.start.slice(0, 10)), ['2030-01-31', '2030-03-31']);
+  // requests with a due date appear for the people they concern
+  IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'TEST due thing', body: 'x', to: [{ user: wh.id }], due_date: '2030-05-20' });
+  assert.ok(CA.listRange(db, wh, may).items.some((i) => i.request_id && i.title === 'TEST due thing'));
+  assert.ok(!CA.listRange(db, safwa, may).items.some((i) => i.request_id));
+  // removing tells the people invited
+  assert.throws(() => CA.removeEvent(db, wh, meet), /Only the person who made it/);
+  CA.removeEvent(db, cfo, meet); assert.throws(() => CA.getEvent(db, cfo, meet), /not found/);
+  assert.equal(N.listNotifications(db, wh).notifications[0].title, 'Cancelled: TEST stock meeting');
+  assert.throws(() => CA.listRange(db, cfo, { from: '2030-01-01', to: '2030-12-31' }), /four months/);
+});
+
+test('WhatsApp — only for people who switched it on; sent through a template; replies join the conversation; off without keys', async () => {
+  const crypto = require('node:crypto');
+  const IB = require('../src/inbox'), N = require('../src/notify'), WA = require('../src/whatsapp');
+  const { db, acc, user } = setup();
+  const admin = user('admin'), cfo = user('cfo'), wh = user('warehouse');
+  const ENV = { WHATSAPP_TOKEN: 'TEST-token', WHATSAPP_PHONE_NUMBER_ID: '1234567890', WHATSAPP_APP_SECRET: 'TEST-secret', WHATSAPP_VERIFY_TOKEN: 'TEST-verify' };
+  // each person's own number and choice
+  assert.throws(() => N.saveMyContact(db, wh, { phone: 'abc', wa_on: true }), /digits only/);
+  assert.throws(() => N.saveMyContact(db, wh, { phone: '', wa_on: true }), /Add your phone number/);
+  assert.equal(N.saveMyContact(db, wh, { phone: '050 123 4567', wa_on: true }).phone, '966501234567');
+  assert.equal(N.saveMyContact(db, acc, { phone: '+44 7700 900123', wa_on: true, kinds: ['REQUEST'] }).phone, '447700900123');
+  N.saveMyContact(db, cfo, { phone: '0551112222', wa_on: false });
+  // without the keys nothing is queued or sent, and the settings page says what is missing
+  assert.throws(() => WA.getStatus(db, cfo), /Only the administrator/);
+  WA.saveSettings(db, admin, { enabled: true, template: 'spicymeal_notice', lang: 'ar', digest_hour: '07:00' });
+  assert.throws(() => WA.saveSettings(db, admin, { template: 'Bad Name!' }), /Template name/);
+  assert.deepEqual(WA.getStatus(db, admin).keys, { token: false, phone_id: false, app_secret: false, verify_token: false });
+  IB.createThread(db, cfo, { subject: 'TEST before keys', body: 'x', to: [{ user: wh.id }] });
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM wa_outbox').get().n, 0);
+  // with the keys (in the server's environment only)
+  const saved = { ...process.env }; Object.assign(process.env, ENV);
+  try {
+    const r1 = IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'TEST count the oil', body: 'Line one\n\nLine two', to: [{ user: wh.id }, { user: acc.id }, { user: admin.id }] }).id;
+    IB.reply(db, cfo, r1, { body: 'TEST and the rice' }); // joins the waiting message instead of a second one
+    IB.createThread(db, cfo, { subject: 'TEST plain message', body: 'x', to: [{ user: acc.id }] }); // the accountant chose requests only
+    const q = db.prepare("SELECT user_id, phone, text, status FROM wa_outbox WHERE status='QUEUED' ORDER BY id").all();
+    assert.deepEqual(q.map((x) => [x.user_id, x.phone]), [[wh.id, '966501234567'], [acc.id, '447700900123']]);
+    assert.match(q[0].text, /TEST count the oil.*\| .*TEST and the rice/);
+    const calls = [];
+    const fake = (status, j) => async (url, o) => { calls.push({ url, body: JSON.parse(o.body), auth: o.headers.Authorization }); return { ok: status < 300, status, json: async () => j }; };
+    let out = await WA.processOutbox(db, { fetchImpl: fake(200, { messages: [{ id: 'wamid.TEST1' }] }) });
+    assert.equal(out.sent, 2);
+    assert.equal(calls[0].url, 'https://graph.facebook.com/v21.0/1234567890/messages'); assert.equal(calls[0].auth, 'Bearer TEST-token');
+    assert.deepEqual([calls[0].body.type, calls[0].body.template.name, calls[0].body.template.language.code], ['template', 'spicymeal_notice', 'ar']);
+    assert.ok(!/[\n\t]/.test(calls[0].body.template.components[0].parameters[0].text));
+    // a refused number fails at once; a busy server is tried again later
+    IB.reply(db, cfo, r1, { body: 'TEST again' });
+    out = await WA.processOutbox(db, { fetchImpl: fake(400, { error: { message: 'TEST invalid number' } }) });
+    assert.equal(out.failed, 2);
+    IB.reply(db, cfo, r1, { body: 'TEST once more' });
+    out = await WA.processOutbox(db, { fetchImpl: fake(503, {}) });
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM wa_outbox WHERE status='QUEUED' AND tries=1").get().n, 2);
+    // Meta checks the address once
+    assert.deepEqual(WA.verifyHook({ 'hub.mode': 'subscribe', 'hub.verify_token': 'TEST-verify', 'hub.challenge': '12345' }), { text: '12345' });
+    assert.throws(() => WA.verifyHook({ 'hub.mode': 'subscribe', 'hub.verify_token': 'wrong', 'hub.challenge': '1' }), /Not allowed/);
+    // a reply on WhatsApp — only accepted when signed with the app secret — joins the conversation it answers
+    const hook = (payload, secret = 'TEST-secret') => { const raw = Buffer.from(JSON.stringify(payload)); return WA.receiveHook(db, raw, 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex')); };
+    const msg = (from, text, ctx) => ({ entry: [{ changes: [{ value: { messages: [{ from, type: 'text', text: { body: text }, ...(ctx ? { context: { id: ctx } } : {}) }], statuses: [{ id: 'wamid.TEST1', status: 'read' }] } }] }] });
+    assert.throws(() => hook(msg('966501234567', 'TEST hacked', 'wamid.TEST1'), 'wrong-secret'), /Not allowed/);
+    assert.deepEqual(hook(msg('966501234567', 'TEST counted: 12 tins', 'wamid.TEST1')), { replies: 1, unmatched: 0, statuses: 2 });
+    const posts = IB.getThread(db, cfo, r1).posts;
+    assert.deepEqual([posts[posts.length - 1].kind, posts[posts.length - 1].name, posts[posts.length - 1].body], ['WHATSAPP', wh.name, 'TEST counted: 12 tins']);
+    // a message that answers nothing is kept as a private note; an unknown number is ignored
+    assert.deepEqual(hook(msg('966501234567', 'TEST loose note')), { replies: 0, unmatched: 1, statuses: 2 });
+    assert.equal(IB.listThreads(db, wh).threads[0].subject, 'Sent from WhatsApp');
+    assert.equal(IB.listThreads(db, cfo).threads.filter((x) => x.subject === 'Sent from WhatsApp').length, 0);
+    assert.deepEqual(hook(msg('966599999999', 'TEST stranger', 'wamid.TEST1')), { replies: 0, unmatched: 0, statuses: 2 });
+    // the admin page never shows message text or full numbers
+    const st = WA.getStatus(db, admin);
+    assert.ok(st.ready); assert.ok(!JSON.stringify(st).includes('TEST count the oil')); assert.ok(!JSON.stringify(st).includes('966501234567'));
+    assert.ok(!JSON.stringify(st).includes('TEST-token'));
+    // switched off by its owner: nothing more goes to them
+    N.saveMyContact(db, wh, { phone: '0501234567', wa_on: false });
+    const n0 = db.prepare('SELECT COUNT(*) n FROM wa_outbox WHERE user_id=?').get(wh.id).n;
+    IB.reply(db, cfo, r1, { body: 'TEST after off' });
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM wa_outbox WHERE user_id=?').get(wh.id).n, n0);
+    // the morning summary at 07:00 Riyadh for people who asked for it
+    N.saveMyContact(db, wh, { phone: '0501234567', wa_on: true });
+    assert.equal(N.runReminders(db, new Date('2030-06-01T03:30:00Z')).digests, 0);
+    assert.equal(N.runReminders(db, new Date('2030-06-01T04:00:00Z')).digests, 1);
+    assert.equal(N.runReminders(db, new Date('2030-06-01T05:00:00Z')).digests, 0);
+    assert.match(N.listNotifications(db, wh).notifications[0].body, /request\(s\) waiting for you/);
+  } finally { for (const k of Object.keys(ENV)) delete process.env[k]; Object.assign(process.env, saved); }
+});

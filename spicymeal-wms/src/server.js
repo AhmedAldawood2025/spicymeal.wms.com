@@ -16,6 +16,10 @@ const PR = require('./payreports');
 const ST = require('./staff');
 const SF = require('./stafffacts');
 const SC = require('./schedules');
+const N = require('./notify');
+const IB = require('./inbox');
+const CA = require('./calendar');
+const WA = require('./whatsapp');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -32,7 +36,7 @@ const routes = [];
 function route(method, pattern, roles, handler, opts = {}) {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  routes.push({ method, pattern, re, keys, roles, handler, maxBody: opts.maxBody || 1e6 });
+  routes.push({ method, pattern, re, keys, roles, handler, maxBody: opts.maxBody || 1e6, raw: !!opts.raw });
 }
 
 // Until a temporary password is replaced, only these routes answer.
@@ -309,6 +313,37 @@ route('GET', '/api/pay/calendar', RSEE, ({ db, user, query }) => PR.calendar(db,
 route('GET', '/api/pay/alerts', RSEE, ({ db, user }) => PR.alerts(db, user));
 route('GET', '/api/pay/reminders', RSEE, ({ db, user }) => PR.reminders(db, user));
 route('POST', '/api/pay/reminders/read', RSEE, ({ db, user, body }) => PR.markReminders(db, user, body));
+// Messages, requests, the bell, the calendar — every signed-in person; each only ever sees their own
+route('GET', '/api/people', [], ({ db, user }) => IB.people(db, user));
+route('GET', '/api/counts', [], ({ db, user }) => N.counts(db, user));
+route('GET', '/api/notifications', [], ({ db, user, query }) => N.listNotifications(db, user, query));
+route('POST', '/api/notifications/read', [], ({ db, user, body }) => N.markRead(db, user, body));
+route('GET', '/api/me/contact', [], ({ db, user }) => N.getMyContact(db, user));
+route('PUT', '/api/me/contact', [], ({ db, user, body }) => N.saveMyContact(db, user, body));
+route('GET', '/api/inbox', [], ({ db, user, query }) => IB.listThreads(db, user, query));
+route('POST', '/api/inbox', [], ({ db, user, body }) => IB.createThread(db, user, body));
+route('GET', '/api/inbox/:id', [], ({ db, user, params }) => IB.getThread(db, user, params.id));
+route('POST', '/api/inbox/:id/reply', [], ({ db, user, params, body }) => IB.reply(db, user, params.id, body));
+route('POST', '/api/inbox/:id/forward', [], ({ db, user, params, body }) => IB.forward(db, user, params.id, body));
+route('POST', '/api/inbox/:id/take', [], ({ db, user, params }) => IB.take(db, user, params.id));
+route('POST', '/api/inbox/:id/status', [], ({ db, user, params, body }) => IB.setStatus(db, user, params.id, body));
+route('POST', '/api/inbox/:id/archive', [], ({ db, user, params, body }) => IB.setArchived(db, user, params.id, body));
+route('GET', '/api/teams', [ADM], ({ db, user }) => IB.listTeams(db, user));
+route('POST', '/api/teams', [ADM], ({ db, user, body }) => IB.saveTeam(db, user, null, body));
+route('PUT', '/api/teams/:id', [ADM], ({ db, user, params, body }) => IB.saveTeam(db, user, Number(params.id), body));
+route('GET', '/api/calendar', [], ({ db, user, query }) => CA.listRange(db, user, query));
+route('POST', '/api/calendar', [], ({ db, user, body }) => CA.createEvent(db, user, body));
+route('GET', '/api/calendar/:id', [], ({ db, user, params }) => CA.getEvent(db, user, params.id));
+route('PUT', '/api/calendar/:id', [], ({ db, user, params, body }) => CA.updateEvent(db, user, params.id, body));
+route('POST', '/api/calendar/:id/delete', [], ({ db, user, params }) => CA.removeEvent(db, user, params.id));
+route('POST', '/api/calendar/:id/respond', [], ({ db, user, params, body }) => CA.respond(db, user, params.id, body));
+// WhatsApp: the administrator's page, and the two addresses Meta calls (no sign-in; the call itself is signed)
+route('GET', '/api/whatsapp', [ADM], ({ db, user }) => WA.getStatus(db, user));
+route('PUT', '/api/whatsapp', [ADM], ({ db, user, body }) => WA.saveSettings(db, user, body));
+route('POST', '/api/whatsapp/test', [ADM], ({ db, user }) => WA.sendTest(db, user));
+route('GET', '/api/whatsapp/webhook', null, ({ query }) => WA.verifyHook(query));
+route('POST', '/api/whatsapp/webhook', null, ({ db, body, req }) => WA.receiveHook(db, body, req.headers['x-hub-signature-256']), { raw: true, maxBody: 512 * 1024 });
+
 // Schedules (administrator only; checked again inside schedules.js)
 route('GET', '/api/schedules', [ADM], ({ db, user, query }) => SC.listSchedules(db, user, query));
 route('POST', '/api/schedules/import', [ADM], ({ db, user, body }) => SC.importSchedule(db, user, body), { maxBody: 4 * 1024 * 1024 });
@@ -408,6 +443,14 @@ function cookie(req, name) {
   return m ? m[1] : null;
 }
 
+function readRaw(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > max) { reject(new S.AppError(413, 'Request too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
 function readBody(req, max = 1e6) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
@@ -448,6 +491,13 @@ function createServer({ dbFile }) {
   tick();
   const timer = setInterval(() => { tick(); changes += 1; }, 3600e3);
   timer.unref();
+  // every minute: reminders (requests due, calendar, morning summary) and WhatsApp messages waiting to go out
+  const minute = async () => {
+    try { const r = N.runReminders(db); if (r.requests || r.events || r.digests) changes += 1; } catch (e) { console.error('Reminder check failed:', e.message); }
+    try { await WA.processOutbox(db); } catch (e) { console.error('WhatsApp sending failed:', e.message); }
+  };
+  const minuteTimer = setInterval(minute, 60e3);
+  minuteTimer.unref();
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -483,15 +533,16 @@ function createServer({ dbFile }) {
         if (r.roles.length && !r.roles.includes(s.role)) throw new S.AppError(403, 'You do not have access to this');
         user = s;
       }
-      const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
+      const body = req.method === 'GET' ? {} : r.raw ? await readRaw(req, r.maxBody) : await readBody(req, r.maxBody);
       const query = Object.fromEntries(url.searchParams);
-      const out = r.handler({ db, user, body, query, params, token, req, res, failedLogins });
+      const out = await r.handler({ db, user, body, query, params, token, req, res, failedLogins });
       if (req.method !== 'GET' && r.pattern !== '/api/login' && r.pattern !== '/api/logout') changes += 1; // open screens re-check only when this moves
       if (out && out.file) { // a stored photo or document; documents open on their own, sandboxed
         res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600',
           'Content-Disposition': out.name ? `inline; filename*=UTF-8''${encodeURIComponent(out.name)}` : 'inline', ...(out.name ? { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'self'" } : {}) });
         return fs.createReadStream(out.file).on('error', () => res.destroy()).pipe(res);
       }
+      if (out && typeof out.text === 'string' && Object.keys(out).length === 1) { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(out.text); }
       send(200, out ?? { ok: true });
     } catch (e) {
       if (e instanceof S.AppError) return send(e.status, { ...(e.data || {}), error: e.message });

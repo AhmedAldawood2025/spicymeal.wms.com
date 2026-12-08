@@ -945,6 +945,139 @@ CREATE TABLE IF NOT EXISTS schedule_changes (
   details TEXT
 );
 CREATE INDEX IF NOT EXISTS schedule_changes_s ON schedule_changes(schedule_id, version);
+-- Messages and requests between people. Only the members of a conversation can read it.
+CREATE TABLE IF NOT EXISTS teams (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  note TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS team_members (
+  team_id INTEGER NOT NULL REFERENCES teams(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  PRIMARY KEY (team_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS msg_threads (
+  id INTEGER PRIMARY KEY,
+  subject TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('MESSAGE','REQUEST')),
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','DONE','CANCELLED')),
+  priority TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('NORMAL','URGENT')),
+  due_date TEXT,
+  assignee_id INTEGER REFERENCES users(id),
+  link TEXT,
+  to_label TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  closed_by INTEGER REFERENCES users(id),
+  closed_at TEXT,
+  reminded_on TEXT
+);
+CREATE TABLE IF NOT EXISTS msg_members (
+  thread_id INTEGER NOT NULL REFERENCES msg_threads(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  added_by INTEGER REFERENCES users(id),
+  added_at TEXT NOT NULL,
+  last_read INTEGER NOT NULL DEFAULT 0,
+  archived INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (thread_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS msg_members_user ON msg_members(user_id, archived);
+CREATE TABLE IF NOT EXISTS msg_posts (
+  id INTEGER PRIMARY KEY,
+  thread_id INTEGER NOT NULL REFERENCES msg_threads(id),
+  user_id INTEGER REFERENCES users(id),
+  kind TEXT NOT NULL CHECK (kind IN ('TEXT','FORWARD','STATUS','WHATSAPP')),
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  details TEXT
+);
+CREATE INDEX IF NOT EXISTS msg_posts_thread ON msg_posts(thread_id, id);
+-- The bell, each person's own WhatsApp choice, and what is waiting to go out on WhatsApp.
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT,
+  link TEXT,
+  thread_id INTEGER REFERENCES msg_threads(id),
+  event_id INTEGER,
+  created_at TEXT NOT NULL,
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read_at);
+CREATE TABLE IF NOT EXISTS user_contact (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  phone TEXT,
+  wa_on INTEGER NOT NULL DEFAULT 0,
+  wa_kinds TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS wa_outbox (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  notification_id INTEGER REFERENCES notifications(id),
+  thread_id INTEGER REFERENCES msg_threads(id),
+  event_id INTEGER,
+  phone TEXT NOT NULL,
+  text TEXT NOT NULL,
+  free INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('QUEUED','SENT','FAILED','SKIPPED')),
+  tries INTEGER NOT NULL DEFAULT 0,
+  next_try_at TEXT,
+  last_error TEXT,
+  wamid TEXT,
+  delivery TEXT,
+  created_at TEXT NOT NULL,
+  sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS wa_outbox_status ON wa_outbox(status, id);
+CREATE INDEX IF NOT EXISTS wa_outbox_wamid ON wa_outbox(wamid);
+CREATE TABLE IF NOT EXISTS digest_sent (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  day TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+-- The shared calendar (Riyadh time, "YYYY-MM-DDTHH:MM").
+CREATE TABLE IF NOT EXISTS cal_events (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  all_day INTEGER NOT NULL DEFAULT 0,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  location TEXT,
+  notes TEXT,
+  visibility TEXT NOT NULL CHECK (visibility IN ('PRIVATE','PEOPLE','EVERYONE')),
+  share_label TEXT,
+  repeat TEXT NOT NULL DEFAULT 'NONE' CHECK (repeat IN ('NONE','DAILY','WEEKLY','MONTHLY')),
+  repeat_until TEXT,
+  remind_minutes INTEGER,
+  color TEXT,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (starts_at <= ends_at)
+);
+CREATE INDEX IF NOT EXISTS cal_events_start ON cal_events(starts_at);
+CREATE TABLE IF NOT EXISTS cal_invites (
+  event_id INTEGER NOT NULL REFERENCES cal_events(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  response TEXT NOT NULL DEFAULT 'INVITED' CHECK (response IN ('INVITED','YES','NO','MAYBE')),
+  responded_at TEXT,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS cal_invites_user ON cal_invites(user_id);
+CREATE TABLE IF NOT EXISTS cal_reminders_sent (
+  event_id INTEGER NOT NULL REFERENCES cal_events(id),
+  occ_start TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, occ_start)
+);
 `;
 
 const DEFAULT_PASSWORD = '1234';

@@ -1,0 +1,138 @@
+'use strict';
+// WhatsApp, through Meta's official WhatsApp Business Cloud API. It is off until the owner connects
+// a WhatsApp Business account. The keys are never kept in the code or the database: they are read
+// from the server's environment (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET,
+// WHATSAPP_VERIFY_TOKEN). Only people who typed their own number and switched WhatsApp on get
+// anything. Messages the company starts must use a message template approved by Meta; the template
+// has one text slot, filled with the notification.
+const crypto = require('node:crypto');
+const S = require('./services');
+const { AppError, audit, bad, now } = S;
+
+const DEFAULTS = { enabled: false, template: 'spicymeal_notice', lang: 'en', digest_hour: '07:00' };
+const API = 'https://graph.facebook.com';
+function env(e = process.env) {
+  return { token: e.WHATSAPP_TOKEN || '', phone_id: e.WHATSAPP_PHONE_NUMBER_ID || '', app_secret: e.WHATSAPP_APP_SECRET || '', verify_token: e.WHATSAPP_VERIFY_TOKEN || '', version: /^v\d{1,3}\.\d$/.test(e.WHATSAPP_API_VERSION || '') ? e.WHATSAPP_API_VERSION : 'v21.0' };
+}
+function settings(db) {
+  try { return { ...DEFAULTS, ...JSON.parse(db.prepare("SELECT value FROM app_meta WHERE key='wa.settings'").get()?.value || '{}') }; } catch { return { ...DEFAULTS }; }
+}
+const ready = (db, e = env()) => { const s = settings(db); return !!(s.enabled && s.template && e.token && e.phone_id); };
+const admOnly = (u) => { if (u.role !== 'ADMIN') throw new AppError(403, 'Only the administrator can do this'); };
+const mask = (p) => (p ? p.slice(0, 4) + '•••' + p.slice(-3) : null);
+// a template slot cannot hold line breaks, tabs or long runs of spaces
+const slot = (t) => String(t || '').replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 1000) || '-';
+
+// ───────────────────────── the administrator's screen ─────────────────────────
+function getStatus(db, user) {
+  admOnly(user);
+  const e = env(), s = settings(db);
+  const stats = Object.fromEntries(db.prepare('SELECT status, COUNT(*) n FROM wa_outbox GROUP BY status').all().map((r) => [r.status, r.n]));
+  const recent = db.prepare(`SELECT o.id, o.status, o.tries, o.last_error, o.delivery, o.created_at, o.sent_at, o.phone, u.name, n.kind FROM wa_outbox o JOIN users u ON u.id=o.user_id
+    LEFT JOIN notifications n ON n.id=o.notification_id ORDER BY o.id DESC LIMIT 100`).all().map((r) => ({ ...r, phone: mask(r.phone) }));
+  const people = db.prepare('SELECT u.name, c.phone, c.wa_on FROM user_contact c JOIN users u ON u.id=c.user_id WHERE u.active=1 AND c.wa_on=1 ORDER BY u.name COLLATE NOCASE').all().map((r) => ({ name: r.name, phone: mask(r.phone) }));
+  return { settings: s, keys: { token: !!e.token, phone_id: !!e.phone_id, app_secret: !!e.app_secret, verify_token: !!e.verify_token }, ready: ready(db, e), stats, recent, people };
+}
+function saveSettings(db, user, b) {
+  admOnly(user);
+  const s = settings(db);
+  const template = String(b.template ?? s.template).trim();
+  if (!/^[a-z0-9_]{1,512}$/.test(template)) throw bad('Template name: small letters, numbers and _ only (as written in Meta)');
+  const lang = String(b.lang ?? s.lang).trim();
+  if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(lang)) throw bad('Template language: for example en, en_US or ar');
+  const hour = String(b.digest_hour ?? s.digest_hour);
+  if (!/^([01]\d|2[0-3]):00$/.test(hour)) throw bad('Morning summary: choose a whole hour');
+  const next = { enabled: b.enabled === true || (b.enabled == null && s.enabled), template, lang, digest_hour: hour };
+  db.prepare("INSERT INTO app_meta (key, value) VALUES ('wa.settings', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(next));
+  audit(db, user, 'WHATSAPP_SETTINGS', 'whatsapp', null, `WhatsApp ${next.enabled ? 'switched on' : 'switched off'}; template ${template} (${lang}); morning summary at ${hour}`);
+  return getStatus(db, user);
+}
+async function sendTest(db, user, opts = {}) {
+  admOnly(user);
+  const c = db.prepare('SELECT phone FROM user_contact WHERE user_id=?').get(user.id);
+  if (!c || !c.phone) throw bad('First add your own phone number under My notifications');
+  if (!ready(db, opts.env)) throw bad('WhatsApp is not ready yet — see what is missing on this page');
+  db.prepare("INSERT INTO wa_outbox (user_id, phone, text, status, tries, created_at) VALUES (?,?,?,'QUEUED',0,?)").run(user.id, c.phone, 'SpicyMeal ERP test message: WhatsApp is connected.', now());
+  await processOutbox(db, opts);
+  return getStatus(db, user);
+}
+
+// ───────────────────────── sending (every minute) ─────────────────────────
+let running = false;
+async function processOutbox(db, { fetchImpl = globalThis.fetch, env: e = env(), at = new Date() } = {}) {
+  if (running) return { sent: 0, failed: 0 };
+  running = true;
+  const out = { sent: 0, failed: 0, skipped: 0 };
+  try {
+    // anything older than a day is no longer useful
+    out.skipped = db.prepare("UPDATE wa_outbox SET status='SKIPPED', last_error='Too old to send' WHERE status='QUEUED' AND created_at<?").run(new Date(at.getTime() - 864e5).toISOString()).changes;
+    if (!ready(db, e)) return out;
+    const s = settings(db);
+    const rows = db.prepare("SELECT * FROM wa_outbox WHERE status='QUEUED' AND (next_try_at IS NULL OR next_try_at<=?) ORDER BY id LIMIT 20").all(at.toISOString());
+    for (const r of rows) {
+      const body = r.free ? { messaging_product: 'whatsapp', to: r.phone, type: 'text', text: { body: String(r.text).slice(0, 4000) } }
+        : { messaging_product: 'whatsapp', to: r.phone, type: 'template', template: { name: s.template, language: { code: s.lang }, components: [{ type: 'body', parameters: [{ type: 'text', text: slot(r.text) }] }] } };
+      let ok = false, err = null, wamid = null, retry = true;
+      try {
+        const res = await fetchImpl(`${API}/${e.version}/${encodeURIComponent(e.phone_id)}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${e.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+        const j = await res.json().catch(() => ({}));
+        if (res.ok && j.messages && j.messages[0]) { ok = true; wamid = String(j.messages[0].id).slice(0, 200); }
+        else { err = String(j.error?.message || `HTTP ${res.status}`).slice(0, 300); retry = res.status === 429 || res.status >= 500; }
+      } catch (x) { err = String(x.message || x).slice(0, 300); }
+      if (ok) { db.prepare("UPDATE wa_outbox SET status='SENT', wamid=?, sent_at=?, tries=tries+1, last_error=NULL WHERE id=?").run(wamid, new Date().toISOString(), r.id); out.sent++; }
+      else {
+        const tries = r.tries + 1, give = !retry || tries >= 5;
+        db.prepare('UPDATE wa_outbox SET status=?, tries=?, last_error=?, next_try_at=? WHERE id=?').run(give ? 'FAILED' : 'QUEUED', tries, err, give ? null : new Date(at.getTime() + tries * tries * 60e3).toISOString(), r.id);
+        if (give) out.failed++;
+      }
+    }
+    return out;
+  } finally { running = false; }
+}
+
+// ───────────────────────── Meta calls the server back ─────────────────────────
+// 1. once, to check the address: it must answer with the "challenge" it was given
+function verifyHook(query, e = env()) {
+  if (query['hub.mode'] === 'subscribe' && e.verify_token && query['hub.verify_token'] === e.verify_token && /^[\w-]{1,200}$/.test(query['hub.challenge'] || '')) return { text: query['hub.challenge'] };
+  throw new AppError(403, 'Not allowed');
+}
+// 2. for every reply and delivery report. Only calls signed with the app secret are accepted.
+function receiveHook(db, raw, signature, e = env()) {
+  if (!e.app_secret) throw new AppError(403, 'Not allowed');
+  const want = 'sha256=' + crypto.createHmac('sha256', e.app_secret).update(raw).digest('hex');
+  const got = String(signature || '');
+  if (got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) throw new AppError(403, 'Not allowed');
+  let data;
+  try { data = JSON.parse(raw.toString('utf8')); } catch { throw bad('Invalid data'); }
+  const IB = require('./inbox'), N = require('./notify');
+  const out = { replies: 0, unmatched: 0, statuses: 0 };
+  for (const entry of Array.isArray(data.entry) ? data.entry.slice(0, 50) : []) for (const ch of Array.isArray(entry?.changes) ? entry.changes.slice(0, 50) : []) {
+    const v = ch?.value || {};
+    for (const st of Array.isArray(v.statuses) ? v.statuses.slice(0, 200) : []) {
+      if (typeof st?.id !== 'string' || !['sent', 'delivered', 'read', 'failed'].includes(st.status)) continue;
+      out.statuses += db.prepare('UPDATE wa_outbox SET delivery=? WHERE wamid=?').run(st.status, st.id.slice(0, 200)).changes;
+    }
+    for (const m of Array.isArray(v.messages) ? v.messages.slice(0, 100) : []) {
+      const from = String(m?.from || '').replace(/\D/g, '');
+      const body = m?.type === 'text' ? m.text?.body : m?.type === 'button' ? m.button?.text : m?.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title) : null;
+      if (!from || typeof body !== 'string' || !body.trim()) continue;
+      const who = db.prepare('SELECT c.user_id FROM user_contact c JOIN users u ON u.id=c.user_id WHERE c.phone=? AND c.wa_on=1 AND u.active=1').all(from);
+      if (who.length !== 1) continue; // unknown or shared number: ignored
+      const uid = who[0].user_id;
+      const ctx = typeof m.context?.id === 'string' ? db.prepare('SELECT thread_id FROM wa_outbox WHERE wamid=? AND user_id=?').get(m.context.id.slice(0, 200), uid) : null;
+      db.tx(() => {
+        if (ctx && ctx.thread_id && IB.replyFromWhatsApp(db, uid, ctx.thread_id, body)) { out.replies++; return; }
+        // no conversation to join: kept as a private note the person can pass on from the app
+        const t = now();
+        const tid = Number(db.prepare("INSERT INTO msg_threads (subject, kind, status, priority, to_label, created_by, created_at, updated_at) VALUES ('Sent from WhatsApp','MESSAGE','OPEN','NORMAL','Only you',?,?,?)").run(uid, t, t).lastInsertRowid);
+        db.prepare('INSERT INTO msg_members (thread_id, user_id, added_by, added_at, last_read) VALUES (?,?,?,?,0)').run(tid, uid, uid, t);
+        db.prepare("INSERT INTO msg_posts (thread_id, user_id, kind, body, created_at) VALUES (?,?,'WHATSAPP',?,?)").run(tid, uid, String(body).slice(0, 4000), t);
+        N.notify(db, [uid], { kind: 'MESSAGE', title: 'Your WhatsApp message was saved', body: 'It did not answer a particular conversation, so it is kept as a note only you can see. Open it to pass it on, or reply to a notification by swiping it.', link: `#/inbox/${tid}`, thread_id: tid });
+        out.unmatched++;
+      });
+    }
+  }
+  return out;
+}
+
+module.exports = { getStatus, saveSettings, sendTest, processOutbox, verifyHook, receiveHook, ready, settings, internal: { env, slot, mask } };
