@@ -149,13 +149,20 @@ function setReorderLevel(db, user, itemId, { reorder_level }) {
 
 const needsReorder = (stock, level) => level !== null && level !== undefined && stock <= level;
 
+// Accepted orders leave stock when they are accepted, but the goods stay on the shelf until they are dispatched.
+function awaitingDispatch(db, wh) {
+  return new Map(db.prepare(`SELECT oi.item_id, SUM(oi.accepted_quantity) n FROM orders o JOIN order_items oi ON oi.order_id=o.id
+    WHERE o.warehouse_id=? AND o.status IN ('ACCEPTED','ASSIGNED') AND oi.accepted_quantity>0 GROUP BY oi.item_id`).all(wh).map((r) => [r.item_id, r.n]));
+}
+
 function inventory(db, user) {
   const wh = whOf(user);
   const stock = stockMap(db, wh);
+  const waiting = awaitingDispatch(db, wh);
   const last = new Map(db.prepare('SELECT item_id, MAX(created_at) t FROM inventory_transactions WHERE warehouse_id=? GROUP BY item_id').all(wh).map((r) => [r.item_id, r.t]));
   return listItems(db, { warehouse_id: wh }).map((i) => {
     const st = stock.get(i.id) ?? 0;
-    return { ...i, stock: st, last_movement: last.get(i.id) ?? null, needs_reorder: needsReorder(st, i.reorder_level) };
+    return { ...i, stock: st, awaiting_dispatch: waiting.get(i.id) || 0, last_movement: last.get(i.id) ?? null, needs_reorder: needsReorder(st, i.reorder_level) };
   });
 }
 
@@ -207,12 +214,20 @@ function orderLines(db, orderId) {
     WHERE oi.order_id=? ORDER BY i.sort_order`).all(orderId);
 }
 
+// A short code for what the branch asked for (items and requested quantities). The manager's page sends it back on
+// accept, so an order the branch changed after the page was opened is refused instead of accepted unseen.
+function orderVersion(lines) {
+  const key = lines.map((l) => `${l.item_id}:${l.requested_quantity}`).sort().join(',');
+  return require('node:crypto').createHash('sha256').update(key).digest('hex').slice(0, 16);
+}
+
 function getOrder(db, user, orderId) {
   const o = orderHeader(db, id(orderId));
   if (!o) throw notFound('Order not found');
   if (user.role === 'BRANCH' && o.branch_id !== user.branch_id) throw notFound('Order not found');
   if (isMgr(user) && o.warehouse_id !== whOf(user)) throw notFound('Order not found');
   const lines = orderLines(db, o.id);
+  o.version = orderVersion(lines);
   const committed = COMMITTED.includes(o.status);
   if (user.role === 'BRANCH' && !committed) lines.forEach((l) => { l.accepted_quantity = null; });
   if (user.role === 'WAREHOUSE_MANAGER') {
@@ -369,10 +384,15 @@ function ownOrder(db, user, orderId, cols = '*') {
 }
 
 // Manager: accept a SUBMITTED order, or revise accepted quantities on an ACCEPTED/ASSIGNED order.
-function acceptOrder(db, user, orderId, { lines }) {
+// version: the order's version from the page the manager reviewed (see orderVersion).
+function acceptOrder(db, user, orderId, { lines, version }) {
   orderId = id(orderId);
-  const input = new Map();
-  for (const l of arr(lines)) input.set(id(l.item_id, 'item'), qty(l.accepted_quantity, 'accepted quantity'));
+  const input = new Map(), shown = new Map();
+  for (const l of arr(lines)) {
+    const k = id(l.item_id, 'item');
+    input.set(k, qty(l.accepted_quantity, 'accepted quantity'));
+    if (l.requested_quantity !== undefined && l.requested_quantity !== null) shown.set(k, qty(l.requested_quantity, 'requested quantity'));
+  }
 
   return db.tx(() => {
     const o = ownOrder(db, user, orderId);
@@ -383,7 +403,15 @@ function acceptOrder(db, user, orderId, { lines }) {
     }
     const existing = db.prepare('SELECT * FROM order_items WHERE order_id=?').all(orderId);
     const known = new Set(existing.map((e) => e.item_id));
-    for (const k of input.keys()) if (!known.has(k)) throw conflict('The branch changed this order while you were reviewing it — reload the page');
+    const changed = () => conflict('The branch changed this order while you were reviewing it — reload the page');
+    if (version !== undefined && version !== null && version !== '') {
+      if (String(version) !== orderVersion(existing)) throw changed();
+    } else if (first && input.size) {
+      // No version (a page opened before versions existed): every line must show the requested quantity it was
+      // reviewed with, and the lines must be exactly the order's items.
+      if (input.size !== existing.length || existing.some((e) => !input.has(e.item_id) || shown.get(e.item_id) !== e.requested_quantity)) throw changed();
+    }
+    for (const k of input.keys()) if (!known.has(k)) throw changed();
 
     const items = itemsById(db);
     const plan = existing.map((e) => {
@@ -636,9 +664,11 @@ function listSuppliers(db) {
   return db.prepare('SELECT id, supplier_name FROM suppliers WHERE active=1 ORDER BY supplier_name').all();
 }
 
-function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_no }) {
+// supplier_id (receiving against a purchase order) is used as it is; otherwise the supplier is found or added by name.
+// override_reason: why an invoice number already recorded for this supplier is recorded again.
+function supplierReceipt(db, user, { supplier_id, supplier_name, date, lines, notes, invoice_no, override_reason }) {
   const name = String(supplier_name || '').trim().replace(/\s+/g, ' ');
-  if (!name) throw bad('Supplier name is required');
+  if (!supplier_id && !name) throw bad('Supplier name is required');
   reqDate(date);
   const clean = new Map();
   const prices = new Map();
@@ -663,9 +693,26 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
 
   return db.tx(() => {
     assertOpen(db, date);
-    let s = db.prepare('SELECT id FROM suppliers WHERE supplier_name=?').get(name);
-    if (!s) s = { id: Number(db.prepare('INSERT INTO suppliers (supplier_name) VALUES (?)').run(name.slice(0, 120)).lastInsertRowid) };
+    let s;
+    if (supplier_id) {
+      s = db.prepare('SELECT id, supplier_name FROM suppliers WHERE id=?').get(id(supplier_id, 'supplier'));
+      if (!s) throw bad('Unknown supplier');
+    } else {
+      s = db.prepare('SELECT id, supplier_name FROM suppliers WHERE supplier_name=?').get(name)
+        || { id: Number(db.prepare('INSERT INTO suppliers (supplier_name) VALUES (?)').run(name.slice(0, 120)).lastInsertRowid), supplier_name: name.slice(0, 120) };
+    }
+    const sname = s.supplier_name;
     const inv = invoice_no ? String(invoice_no).trim().slice(0, 60) || null : null;
+    // The same invoice number from the same supplier is usually the same delivery entered twice.
+    let dupReason = null;
+    const dups = inv ? db.prepare('SELECT id, received_date, invoice_no FROM supplier_receipts WHERE supplier_id=? AND TRIM(invoice_no)=? COLLATE NOCASE ORDER BY id LIMIT 10').all(s.id, inv) : [];
+    if (dups.length) {
+      dupReason = override_reason ? String(override_reason).trim().slice(0, 300) || null : null;
+      if (!dupReason) {
+        throw new AppError(409, 'This invoice number is already recorded for this supplier', {
+          duplicate: true, duplicates: dups.map((d) => ({ what: `Receipt #${d.id} · ${sname}`, detail: `${d.invoice_no} · ${d.received_date}` })) });
+      }
+    }
     const rid = Number(db.prepare('INSERT INTO supplier_receipts (supplier_id, received_date, received_by, created_at, notes, warehouse_id, invoice_no) VALUES (?,?,?,?,?,?,?)')
       .run(s.id, date, user.id, now(), notes ? String(notes).slice(0, 500) : null, whOf(user), inv || null).lastInsertRowid);
     const ins = db.prepare('INSERT INTO supplier_receipt_items (receipt_id, item_id, quantity, unit_cost_h, weight_g) VALUES (?,?,?,?,?)');
@@ -673,10 +720,11 @@ function supplierReceipt(db, user, { supplier_name, date, lines, notes, invoice_
     for (const [itemId, q] of clean) {
       ins.run(rid, itemId, q, prices.get(itemId), weights.get(itemId) ?? null);
       total += q * (prices.get(itemId) || 0);
-      post(db, user, { itemId, type: 'SUPPLIER_RECEIPT', delta: q, refType: 'SUPPLIER_RECEIPT', refId: rid, note: name });
+      post(db, user, { itemId, type: 'SUPPLIER_RECEIPT', delta: q, refType: 'SUPPLIER_RECEIPT', refId: rid, note: sname });
       if (expiry.has(itemId)) addLot(db, { itemId, wh: whOf(user), sourceType: 'SUPPLIER_RECEIPT', sourceId: rid, date, expiry: expiry.get(itemId), quantity: q });
     }
-    audit(db, user, 'SUPPLIER_RECEIPT', 'supplier_receipt', rid, `Received from ${name}${inv ? ` (invoice ${inv})` : ''}: ${clean.size} item(s)${total ? `, SAR ${(total / 100).toFixed(2)}` : ''}`);
+    audit(db, user, 'SUPPLIER_RECEIPT', 'supplier_receipt', rid, `Received from ${sname}${inv ? ` (invoice ${inv})` : ''}: ${clean.size} item(s)${total ? `, SAR ${(total / 100).toFixed(2)}` : ''}`);
+    if (dupReason) audit(db, user, 'DUPLICATE_OVERRIDDEN', 'supplier_receipt', rid, `Receipt #${rid}: invoice ${inv} from ${sname} was already recorded (receipt ${dups.map((d) => '#' + d.id).join(', ')}) — recorded again because: ${dupReason}`);
     return { id: rid, lines: clean.size };
   });
 }
@@ -710,16 +758,19 @@ function confirmStockCount(db, user, { date, reason, lines }) {
 
   return db.tx(() => {
     assertOpen(db, date);
-    const ins = db.prepare(`INSERT INTO stock_counts (count_date, item_id, system_quantity, physical_quantity, variance, reason, created_by, status, created_at)
-      VALUES (?,?,?,?,?,?,?,'CONFIRMED',?)`);
+    const ins = db.prepare(`INSERT INTO stock_counts (count_date, item_id, system_quantity, physical_quantity, variance, reason, created_by, status, created_at, awaiting_dispatch)
+      VALUES (?,?,?,?,?,?,?,'CONFIRMED',?,?)`);
+    const waiting = awaitingDispatch(db, whOf(user));
     const results = [];
     for (const [itemId, physical] of input) {
-      const system = stockOf(db, itemId); // re-computed at confirmation time
+      // re-computed at confirmation time. Accepted orders not yet dispatched are still on the shelf, so they are expected there.
+      const away = waiting.get(itemId) || 0;
+      const system = stockOf(db, itemId) + away;
       const variance = physical - system;
-      const cid = Number(ins.run(date, itemId, system, physical, variance, why.slice(0, 200), user.id, now()).lastInsertRowid);
+      const cid = Number(ins.run(date, itemId, system, physical, variance, why.slice(0, 200), user.id, now(), away).lastInsertRowid);
       post(db, user, { itemId, type: 'STOCK_ADJUSTMENT', delta: variance, refType: 'STOCK_COUNT', refId: cid, note: why.slice(0, 200) });
       const it = items.get(itemId);
-      results.push({ item_code: it.item_code, item_name: it.item_name, system_quantity: system, physical_quantity: physical, variance });
+      results.push({ item_code: it.item_code, item_name: it.item_name, system_quantity: system, awaiting_dispatch: away, physical_quantity: physical, variance });
     }
     const adj = results.filter((r) => r.variance !== 0);
     audit(db, user, 'STOCK_COUNT', 'stock_count', null, `Stock count (${why.slice(0, 80)}): ${results.length} counted, ${adj.length} adjusted` + (adj.length ? ' — ' + adj.slice(0, 10).map((r) => `${r.item_code} ${r.system_quantity}→${r.physical_quantity}`).join(', ') : ''), adj);
@@ -728,7 +779,7 @@ function confirmStockCount(db, user, { date, reason, lines }) {
 }
 
 function listStockCounts(db, user) {
-  return db.prepare(`SELECT c.id, c.count_date, c.created_at, i.item_code, i.item_name, c.system_quantity, c.physical_quantity, c.variance, c.reason, u.name AS created_by_name
+  return db.prepare(`SELECT c.id, c.count_date, c.created_at, i.item_code, i.item_name, c.system_quantity, c.awaiting_dispatch, c.physical_quantity, c.variance, c.reason, u.name AS created_by_name
     FROM stock_counts c JOIN items i ON i.id=c.item_id JOIN users u ON u.id=c.created_by
     WHERE i.warehouse_id=? ORDER BY c.id DESC LIMIT 200`).all(whOf(user));
 }

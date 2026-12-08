@@ -206,7 +206,7 @@ function closePO(db, user, poId, { reason } = {}) {
 }
 
 // ───────────────────────── receiving against an order ─────────────────────────
-function receivePO(db, user, poId, { date, invoice_no, notes, lines }) {
+function receivePO(db, user, poId, { date, invoice_no, notes, lines, override_reason }) {
   mgrOnly(user);
   return db.tx(() => {
     const po = getPO(db, user, poId);
@@ -222,7 +222,7 @@ function receivePO(db, user, poId, { date, invoice_no, notes, lines }) {
       const price = l.unit_price === undefined || l.unit_price === null || l.unit_price === '' ? (pl.unit_price_h / 100).toFixed(2) : l.unit_price;
       out.push({ item_id: pl.item_id, quantity: q, unit_price: price, expiry_date: l.expiry_date || null, weight_kg: l.weight_kg ?? null });
     }
-    const r = S.supplierReceipt(db, user, { supplier_name: po.supplier_name, date, invoice_no, notes, lines: out });
+    const r = S.supplierReceipt(db, user, { supplier_id: po.supplier_id, date, invoice_no, notes, lines: out, override_reason });
     db.prepare('UPDATE supplier_receipts SET po_id=? WHERE id=?').run(po.id, r.id);
     const after = getPO(db, user, po.id);
     const done = after.lines.every((l) => l.received >= l.quantity);

@@ -201,7 +201,8 @@ async function POReceive(main, { id }) {
     const lines = read();
     if (!await modal({ title: `Confirm delivery from ${po.supplier_name}?`, ok: 'Confirm & add to stock', body: `<p>${lines.reduce((a, l) => a + l.quantity, 0)} units will be added to stock.</p>` })) return;
     await busy(e.target, async () => {
-      const r = await api('POST', `/api/po/${po.id}/receive`, { date: $('#rdate', main).value, invoice_no: $('#rinv', main).value, notes: $('#rnote', main).value, lines });
+      const r = await sendReceipt(`/api/po/${po.id}/receive`, { date: $('#rdate', main).value, invoice_no: $('#rinv', main).value, notes: $('#rnote', main).value, lines });
+      if (!r) return;
       state.dirty = false; toast(r.status === 'RECEIVED' ? 'Order fully delivered — stock increased' : 'Delivery recorded — stock increased'); location.hash = '#/po/' + po.id;
     });
   };

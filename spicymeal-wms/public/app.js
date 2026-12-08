@@ -457,7 +457,7 @@ function ManagerReview(main, o) {
       const ok = await modal({ title: first ? `Accept ${o.branch_name}'s order?` : 'Save changes?', body: warn + (first ? `<p><b>${n0(total)}</b> units will be deducted from warehouse stock and the order will be ready for picking.</p>` : '<p>Stock will be corrected by the difference for each changed line.</p>'), ok: first ? 'Accept & finalize' : 'Save' });
       if (!ok) return;
       await busy(t, async () => {
-        await api('POST', `/api/orders/${o.id}/accept`, { lines });
+        await api('POST', `/api/orders/${o.id}/accept`, { lines, version: o.version });
         state.dirty = false;
         toast(first ? 'Order accepted — stock updated' : 'Changes saved — stock corrected');
         router();
@@ -936,6 +936,19 @@ const findItem = (list, s) => {
   return list.find((i) => i.item_code === code) || list.find((i) => i.item_name.toLowerCase() === String(s).trim().toLowerCase());
 };
 
+// Sends a supplier receipt. When that supplier's invoice number is already recorded, shows the earlier receipt(s) and
+// sends again only with a reason, which is kept in the change log. Returns null when nothing was saved.
+async function sendReceipt(path, body) {
+  try { return await api('POST', path, body); } catch (err) {
+    if (!err.data?.duplicate) throw err;
+    const found = `<div class="note warn"><b>${esc(err.message)}</b></div><ul style="margin:10px 0;padding-inline-start:18px">${err.data.duplicates.map((d) => `<li data-noi18n><b>${esc(d.what)}</b> — ${esc(d.detail)}</li>`).join('')}</ul><div class="muted">Nothing was saved. Save it only if this really is another delivery.</div>`;
+    const reason = await modal({ title: 'Possible duplicate', body: found, ok: 'Save anyway', okClass: 'danger', input: 'Reason' });
+    if (reason === false) return null;
+    if (!reason) { toast('A reason is required', true); return null; }
+    return api('POST', path, { ...body, override_reason: reason });
+  }
+}
+
 async function SupplierReceiving(main) {
   const [list, suppliers, recent] = await Promise.all([items(), GET('/api/suppliers'), GET('/api/supplier-receipts')]);
   main.innerHTML = head(isFactoryMgr() ? 'Purchases' : 'Supplier Receiving', isFactoryMgr() ? 'Record raw chicken and other goods bought — stock increases on confirm' : 'Record goods received — stock increases on confirm') + `<div class="stack">
@@ -995,7 +1008,8 @@ async function SupplierReceiving(main) {
       body: `<table class="t"><tbody>${lines.map((l) => `<tr><td class="code">${esc(l.item.item_code)}</td><td>${esc(l.item.item_name)}</td><td class="num pos">+${l.quantity}</td><td class="num muted">${l.unit_price ? '× ' + esc(l.unit_price) : ''}</td></tr>`).join('')}</tbody></table>` });
     if (!ok) return;
     await busy(e.target, async () => {
-      await api('POST', '/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price, expiry_date, weight_kg }) => ({ item_id, quantity, unit_price, expiry_date, weight_kg })) });
+      const r = await sendReceipt('/api/supplier-receipts', { supplier_name: sup, date: $('#rdate', main).value, notes: $('#rnote', main).value, invoice_no: $('#rinv', main).value, lines: lines.map(({ item_id, quantity, unit_price, expiry_date, weight_kg }) => ({ item_id, quantity, unit_price, expiry_date, weight_kg })) });
+      if (!r) return;
       state.dirty = false; toast('Receipt recorded — stock increased'); router();
     });
   };
@@ -1179,8 +1193,8 @@ async function StockCount(main) {
       <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" id="only"> Only counted</label>
       <button class="btn" id="todays" type="button">Today’s list (${sugg.length})</button></div>
     <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th class="num">System</th><th class="num">Physical</th><th class="num">Variance</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr data-id="${r.id}" data-sys="${r.stock}" data-cat="${esc(r.category)}" data-s="${esc((r.item_code + ' ' + r.item_name + ' ' + (r.item_name_ar || '')).toLowerCase())}">
-      <td class="code">${esc(r.item_code)}</td><td>${itemCell(r)}</td><td class="num">${n0(r.stock)}</td>
+    <tbody>${rows.map((r) => `<tr data-id="${r.id}" data-sys="${r.stock + r.awaiting_dispatch}" data-cat="${esc(r.category)}" data-s="${esc((r.item_code + ' ' + r.item_name + ' ' + (r.item_name_ar || '')).toLowerCase())}">
+      <td class="code">${esc(r.item_code)}</td><td>${itemCell(r)}</td><td class="num">${n0(r.stock + r.awaiting_dispatch)}${r.awaiting_dispatch ? `<div class="muted">incl. ${n0(r.awaiting_dispatch)} not yet dispatched</div>` : ''}</td>
       <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" placeholder="—"></td><td class="num var">—</td></tr>`).join('')}</tbody></table></div></div>
     <div class="actionbar"><div class="grow" id="csum"></div><button class="btn primary lg" id="csave">Review & confirm</button></div>
     <div class="card"><div class="card-h"><h2>Recent counts</h2></div><div class="tbl-wrap"><table class="t">

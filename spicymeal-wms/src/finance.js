@@ -197,9 +197,17 @@ function branchesSummary(db, user, { from, to }) {
     LEFT JOIN orders o ON o.branch_id=b.id AND o.order_date BETWEEN ? AND ? AND o.status IN (${IN(COMMITTED)})
     LEFT JOIN order_items oi ON oi.order_id=o.id AND oi.accepted_quantity>0
     WHERE b.active=1 GROUP BY b.id ORDER BY b.branch_name`).all(from, to, ...COMMITTED);
-  for (const r of rows) r.total_value_h = r.wh_value_h + r.fac_value_h;
+  // goods the branch gave back to the warehouse / factory are taken off what it is charged
+  const ret = new Map(db.prepare(`SELECT a.branch_id, SUM(a.quantity) qty, COALESCE(SUM(a.quantity * ${COST_AT('a.item_id', 'a.adj_date')}),0) value_h,
+      SUM(CASE WHEN ${COST_AT('a.item_id', 'a.adj_date')} IS NULL THEN 1 ELSE 0 END) missing
+    FROM stock_adjustments a WHERE a.kind='BRANCH_RETURN' AND a.adj_date BETWEEN ? AND ? GROUP BY a.branch_id`).all(from, to).map((r) => [r.branch_id, r]));
+  for (const r of rows) {
+    const x = ret.get(r.branch_id);
+    r.returned_qty = x?.qty || 0; r.returned_value_h = x?.value_h || 0; r.missing += x?.missing || 0;
+    r.total_value_h = r.wh_value_h + r.fac_value_h - r.returned_value_h;
+  }
   const t = (k) => rows.reduce((a, r) => a + r[k], 0);
-  return { from, to, branches: rows, totals: { wh_orders: t('wh_orders'), fac_orders: t('fac_orders'), wh_value_h: t('wh_value_h'), fac_value_h: t('fac_value_h'), total_value_h: t('total_value_h') }, missing_costs: t('missing') };
+  return { from, to, branches: rows, totals: { wh_orders: t('wh_orders'), fac_orders: t('fac_orders'), wh_value_h: t('wh_value_h'), fac_value_h: t('fac_value_h'), returned_value_h: t('returned_value_h'), total_value_h: t('total_value_h') }, missing_costs: t('missing') };
 }
 
 function branchStatement(db, user, { branch_id, month }) {
@@ -221,7 +229,7 @@ function branchStatement(db, user, { branch_id, month }) {
     FROM order_items oi JOIN items i ON i.id=oi.item_id JOIN orders o ON o.id=oi.order_id
     LEFT JOIN receivings r ON r.order_id=o.id LEFT JOIN receiving_items ri ON ri.receiving_id=r.id AND ri.item_id=oi.item_id
     WHERE oi.order_id=? AND oi.accepted_quantity>0 ORDER BY i.sort_order`);
-  const totals = { wh_h: 0, fac_h: 0, total_h: 0, diff_lines: 0, diff_value_h: 0, missing: 0 };
+  const totals = { wh_h: 0, fac_h: 0, returns_h: 0, total_h: 0, diff_lines: 0, diff_value_h: 0, missing: 0 };
   for (const o of orders) {
     o.lines = lines.all(o.id);
     o.value_h = 0;
@@ -236,8 +244,19 @@ function branchStatement(db, user, { branch_id, month }) {
     }
     if (o.source_code === 'FAC') totals.fac_h += o.value_h; else totals.wh_h += o.value_h;
   }
-  totals.total_h = totals.wh_h + totals.fac_h;
-  return { company: getCompany(db), branch: b, month, from, to, orders, totals, locked: S.isLocked(db, from), generated_at: now() };
+  // goods the branch gave back to the warehouse / factory in the month, valued at cost on the day returned, are credited
+  const returns = db.prepare(`
+    SELECT a.id, a.adj_date, a.reason, a.note, i.item_code, i.item_name, i.item_name_ar, i.unit, a.quantity, w.name AS source_name, w.code AS source_code,
+      ${COST_AT('a.item_id', 'a.adj_date')} AS unit_cost_h
+    FROM stock_adjustments a JOIN items i ON i.id=a.item_id JOIN warehouses w ON w.id=a.warehouse_id
+    WHERE a.kind='BRANCH_RETURN' AND a.branch_id=? AND a.adj_date BETWEEN ? AND ? ORDER BY a.adj_date, a.id`).all(b.id, from, to);
+  for (const l of returns) {
+    l.value_h = l.unit_cost_h == null ? null : l.unit_cost_h * l.quantity;
+    if (l.unit_cost_h == null) totals.missing++;
+    totals.returns_h += l.value_h || 0;
+  }
+  totals.total_h = totals.wh_h + totals.fac_h - totals.returns_h;
+  return { company: getCompany(db), branch: b, month, from, to, orders, returns, totals, locked: S.isLocked(db, from), generated_at: now() };
 }
 
 function stockValue(db, user, { date, source }) {
