@@ -34,26 +34,21 @@ const docHead = (c, title, right = '') => `<div class="doc-head">
     <div class="muted">${c.cr_number ? `CR ${esc(c.cr_number)}` : ''}${c.cr_number && c.vat_number ? ' · ' : ''}${c.vat_number ? `VAT ${esc(c.vat_number)}` : ''}</div></div></div>
   <div class="doc-title"><h2>${title}</h2>${right}</div></div>`;
 
-// Simple form in a modal. fields: [{name,label,value,type,options:[[v,l]],required,full,readonly}]
-function formModal({ title, fields, ok = 'Save', note = '' }) {
-  return new Promise((resolve) => {
-    const bg = document.createElement('div');
-    bg.className = 'modal-bg';
-    const input = (f) => f.options
-      ? `<select class="input" name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(([v, l]) => opt(v, l, f.value)).join('')}</select>`
-      : f.type === 'textarea' ? `<textarea class="input" name="${f.name}" rows="2" ${f.required ? 'required' : ''}>${esc(f.value ?? '')}</textarea>`
-      : `<input class="input" name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.required ? 'required' : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.attrs || ''}>`;
-    bg.innerHTML = `<form class="modal wide" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><div class="mb">${note}<div class="form-grid">
-      ${fields.map((f) => `<label class="f ${f.full ? 'full' : ''}">${esc(f.label)}${input(f)}</label>`).join('')}</div></div>
-      <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">${esc(ok)}</button></div></form>`;
-    const close = (v) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const key = (e) => { if (e.key === 'Escape') close(null); };
-    bg.addEventListener('click', (e) => { if (e.target === bg || e.target.hasAttribute('data-x')) close(null); });
-    $('form', bg).onsubmit = (e) => { e.preventDefault(); close(Object.fromEntries(new FormData(e.target))); };
-    document.addEventListener('keydown', key);
-    document.body.appendChild(bg);
-    $('input, select, textarea', bg)?.focus();
-  });
+// Simple form in a pop-up. fields: [{name,label,value,type,options:[[v,l]],required,full,readonly}]
+// save(values): called while the pop-up is still open. If the server says no, its message shows inside the pop-up
+// and nothing typed is lost; the pop-up closes only when saving worked. Resolves the values (null when cancelled).
+function formModal({ title, fields, ok = 'Save', note = '', save }) {
+  const input = (f) => f.options
+    ? `<select class="input" name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(([v, l]) => opt(v, l, f.value)).join('')}</select>`
+    : f.type === 'textarea' ? `<textarea class="input" name="${f.name}" rows="2" ${f.required ? 'required' : ''}>${esc(f.value ?? '')}</textarea>`
+    : `<input class="input" name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.required ? 'required' : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} ${f.attrs || ''}>`;
+  return dialog({ title, ok, wide: true,
+    body: `${note}<div class="form-grid">${fields.map((f) => `<label class="f ${f.full ? 'full' : ''}">${esc(f.label)}${input(f)}</label>`).join('')}</div>`,
+    onOk: async (form) => {
+      const v = Object.fromEntries(new FormData(form));
+      if (save && (await save(v)) === false) return false; // false: stay open (the caller said why)
+      return v;
+    } });
 }
 
 // ───────────────────────── home ─────────────────────────
@@ -316,7 +311,7 @@ async function InvoiceDetail(main, { id }) {
   const state_ = r.request_status === 'PAID' ? 'PAID' : r.request_status ? 'IN_REQUEST' : r.matched_at ? 'MATCHED' : r.unpriced || !r.invoice_no ? 'INCOMPLETE' : 'TO_CHECK';
   const editable = isAcc() && !r.matched_at && !r.request_status;
   main.innerHTML = head(`Receipt #${r.id} · ${esc(r.supplier_name)}`, `${fmtDate(r.received_date)} · received by ${esc(r.received_by_name)} · ${srcTag(r.source_code, r.source_name)}`,
-    '<a class="btn" href="javascript:history.back()">Back</a>') + `<div class="stack">
+    '<a class="btn" href="#/invoices" data-back>Back</a>') + `<div class="stack">
     <div class="card card-b summary"><div><div class="k">Status</div><div class="v">${invBadge(state_)}</div></div>
       <div><div class="k">Invoice no.</div><div class="v">${editable ? `<input class="input" id="invno" value="${esc(r.invoice_no || '')}" placeholder="Supplier invoice number">` : esc(r.invoice_no || '—')}</div></div>
       <div><div class="k">Amount (SAR)</div><div class="v" id="tot">${sar(r.total_h)}</div></div>
@@ -364,9 +359,10 @@ async function InvoiceDetail(main, { id }) {
   $('#icheck', main).onclick = async (e) => {
     const diff = r.po_match && r.po_match.issues;
     const note = await formModal({ title: 'Mark invoice as checked', ok: 'Mark as checked', note: diff ? '<p class="neg">This invoice differs from the purchase order. Say why it is accepted.</p>' : '<p>Confirm the supplier invoice matches the quantities received and the prices entered.</p>',
-      fields: [diff ? { name: 'note', label: 'Why is it accepted? (required)', full: true, required: true } : { name: 'note', label: 'Note (optional)', full: true }] });
+      fields: [diff ? { name: 'note', label: 'Why is it accepted? (required)', full: true, required: true } : { name: 'note', label: 'Note (optional)', full: true }],
+      save: async (v) => { await save(); await api('POST', `/api/finance/invoices/${r.id}/check`, { matched: true, note: v.note }); } });
     if (!note) return;
-    await busy(e.target, async () => { await save(); await api('POST', `/api/finance/invoices/${r.id}/check`, { matched: true, note: note.note }); toast('Invoice checked'); router(); });
+    toast('Invoice checked'); router();
   };
 }
 
@@ -430,13 +426,14 @@ async function NewRequest(main, _p, query) {
     return { ids: picked.filter((c) => c.dataset.kind === 'r').map((c) => Number(c.value)), jids: picked.filter((c) => c.dataset.kind === 'j').map((c) => Number(c.value)), total: sub + vat };
   };
   main.addEventListener('change', calc);
+  main.addEventListener('input', (e) => { if (e.target.matches('#pnote, #pdue')) state.dirty = true; }); // a note typed and not sent yet
   $('#pall', main).onclick = () => { $$('.pick:not(:disabled)', main).forEach((c) => { c.checked = true; }); calc(); };
   $('#psend', main).onclick = async (e) => {
     const { ids, jids, total } = calc();
     if (!(await modal({ title: `Send ${ids.length + jids.length} invoice(s) to the CFO?`, body: `${esc(sup.supplier_name)} — <b>SAR ${sar(total)}</b>`, ok: 'Send to CFO' }))) return;
     await busy(e.target, async () => {
       const pr = await api('POST', '/api/finance/requests', { supplier_id: sup.id, receipt_ids: ids, job_ids: jids, add_vat: $('#pvat', main).checked, due_date: $('#pdue', main).value || null, notes: $('#pnote', main).value });
-      toast(`${pr.number} sent to the CFO`); location.hash = '#/requests/' + pr.id;
+      state.dirty = false; toast(`${pr.number} sent to the CFO`); location.hash = '#/requests/' + pr.id;
     });
   };
   calc();
@@ -508,10 +505,13 @@ async function RequestDetail(main, { id }) {
         accts.length
           ? { name: 'paid_from', label: 'Paid from (our bank account)', full: true, required: true, value: accts.length === 1 ? acctLabel(accts[0]) : '', options: [['', 'Select bank account ▾'], ...accts.map((a) => [acctLabel(a), acctLabel(a)])] }
           : { name: 'paid_from', label: 'Paid from (our bank / account)', full: true, required: true, placeholder: 'e.g. Al Rajhi Bank · SA03…' },
-        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }] });
+        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }],
+      save: async (v) => {
+        if (!v.paid_from) throw new Error('Choose the bank account the payment was made from');
+        await api('POST', `/api/finance/requests/${p.id}/paid`, v);
+      } });
     if (!v) return;
-    if (!v.paid_from) { toast('Choose the bank account the payment was made from', true); return; }
-    go(b, 'paid', v, 'Marked as paid');
+    toast('Marked as paid'); router();
   });
   wireExport(main, p.number, () => [{
     name: p.number, title: `${c.company_name} — Payment request ${p.number} — ${s.supplier_name}${s.iban ? ` — IBAN ${s.iban}` : ''}`,
@@ -651,11 +651,14 @@ async function Settings(main) {
       { name: 'bank_name', label: 'Bank', value: s?.bank_name }, { name: 'iban', label: 'IBAN', value: s?.iban, placeholder: 'SA…' },
       { name: 'address', label: 'Address', value: s?.address, full: true },
       ...(s ? [{ name: 'active', label: 'Status', value: s.active ? '1' : '', options: [['1', 'Active'], ['', 'Inactive']] }] : []),
-    ] });
+    ], save: (v) => {
+      const body = { ...v };
+      if (body.payment_terms_days === '') body.payment_terms_days = null;
+      if (s) body.active = !!body.active;
+      return api(s ? 'PUT' : 'POST', '/api/finance/suppliers' + (s ? '/' + s.id : ''), body);
+    } });
     if (!v) return;
-    if (v.payment_terms_days === '') v.payment_terms_days = null;
-    if (s) v.active = !!v.active;
-    try { await api(s ? 'PUT' : 'POST', '/api/finance/suppliers' + (s ? '/' + s.id : ''), v); toast('Supplier saved'); router(); } catch (err) { toast(err.message, true); }
+    toast('Supplier saved'); router();
   };
   $('#sadd', main).onclick = () => edit(null);
   main.addEventListener('click', (e) => { const id = e.target.dataset.edit; if (id) edit(sups.find((s) => String(s.id) === id)); });

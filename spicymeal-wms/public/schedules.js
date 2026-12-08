@@ -229,9 +229,9 @@ async function ScheduleView(main, { id }, query) {
   const ps = $('#scperson', main); if (ps) ps.onchange = () => scGo(s.id, { ...q, person: ps.value });
   on('#scadd', async () => {
     const free = d.options.staff.filter((x) => !d.people.some((p) => p.job === job && p.staff_id === x.id));
-    const v = await formModal({ title: 'Add a person to this schedule', ok: 'Add', note: `<div class="muted" style="margin-bottom:10px"><span>They are added to:</span> <b>${SC_JOB[job]}</b>. <span>They start with every day off; press a day to give them a shift.</span></div>`, fields: [{ name: 'staff_id', label: 'Person', required: true, full: true, options: [['', 'Choose…'], ...free.map((x) => [x.id, `${x.staff_no} — ${x.name}`])] }] });
+    const v = await formModal({ title: 'Add a person to this schedule', ok: 'Add', note: `<div class="muted" style="margin-bottom:10px"><span>They are added to:</span> <b>${SC_JOB[job]}</b>. <span>They start with every day off; press a day to give them a shift.</span></div>`, fields: [{ name: 'staff_id', label: 'Person', required: true, full: true, options: [['', 'Choose…'], ...free.map((x) => [x.id, `${x.staff_no} — ${x.name}`])] }], save: (v) => { return api('POST', `/api/schedules/${s.id}/people`, { job, staff_id: v.staff_id }); } });
     if (!v) return;
-    try { await api('POST', `/api/schedules/${s.id}/people`, { job, staff_id: v.staff_id }); toast('Added'); scGo(s.id, { ...q, view: 'person', person: v.staff_id }); } catch (e) { toast(e.message, true); }
+    toast('Added'); scGo(s.id, { ...q, view: 'person', person: v.staff_id });
   });
   on('#scoff', async () => {
     const p = find(job, query.person) || people[0];
@@ -239,23 +239,25 @@ async function ScheduleView(main, { id }, query) {
     try { await api('POST', `/api/schedules/${s.id}/people/remove`, { job, staff_id: p.staff_id }); toast('Saved'); scGo(s.id, { ...q, view: 'people', person: '' }); } catch (e) { toast(e.message, true); }
   });
   on('#scset', async () => {
-    const v = await formModal({ title: 'Name of the schedule', fields: [{ name: 'name', label: 'Name', value: s.name, required: true, full: true, attrs: 'maxlength="120"' }] });
+    const v = await formModal({ title: 'Name of the schedule', fields: [{ name: 'name', label: 'Name', value: s.name, required: true, full: true, attrs: 'maxlength="120"' }], save: (v) => { return api('PUT', `/api/schedules/${s.id}`, { name: v.name }); } });
     if (!v) return;
-    try { await api('PUT', `/api/schedules/${s.id}`, { name: v.name }); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
+    toast('Saved'); router();
   });
   on('#scsup', async () => {
     const rank = new Map(d.places.filter((p) => p.support_rank).map((p) => [p.ref, p.support_rank])), inPlan = new Set(d.places.map((p) => p.ref));
     const list = [...d.places.filter((p) => p.branch), ...d.options.places.filter((p) => p.active && !inPlan.has(p.ref))];
     const v = await formModal({ title: 'Branches that need support every night', note: '<div class="muted" style="margin-bottom:10px">Give each branch that should have support services every night a number: 1 is the most important. Leave the others empty.</div>',
-      fields: list.map((p, i) => ({ name: 'r' + i, label: p.label, type: 'number', value: rank.get(p.ref) ?? '', attrs: 'min="1" max="99" step="1"' })) });
-    if (!v) return;
-    const support = list.map((p, i) => [p.ref, Number(v['r' + i])]).filter(([, n]) => Number.isInteger(n) && n > 0).sort((a, b) => a[1] - b[1]).map(([r]) => r);
-    try { await api('PUT', `/api/schedules/${s.id}`, { support }); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
+      fields: list.map((p, i) => ({ name: 'r' + i, label: p.label, type: 'number', value: rank.get(p.ref) ?? '', attrs: 'min="1" max="99" step="1"' })),
+      save: (v) => {
+        const support = list.map((p, i) => [p.ref, Number(v['r' + i])]).filter(([, n]) => Number.isInteger(n) && n > 0).sort((a, b) => a[1] - b[1]).map(([r]) => r);
+        return api('PUT', `/api/schedules/${s.id}`, { support });
+      } });
+    if (v) { toast('Saved'); router(); }
   });
   on('#scarch', async () => {
-    const v = await formModal({ title: 'Put this schedule away?', ok: 'Put away', note: '<div class="muted" style="margin-bottom:10px">It is kept exactly as it is, with its change log, and can no longer be changed. Nothing is deleted. You can bring it back later.</div>', fields: [{ name: 'reason', label: 'Reason (optional)', full: true }] });
+    const v = await formModal({ title: 'Put this schedule away?', ok: 'Put away', note: '<div class="muted" style="margin-bottom:10px">It is kept exactly as it is, with its change log, and can no longer be changed. Nothing is deleted. You can bring it back later.</div>', fields: [{ name: 'reason', label: 'Reason (optional)', full: true }], save: (v) => { return api('POST', `/api/schedules/${s.id}/archive`, { archived: true, reason: v.reason }); } });
     if (!v) return;
-    try { await api('POST', `/api/schedules/${s.id}/archive`, { archived: true, reason: v.reason }); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
+    toast('Saved'); router();
   });
   on('#scunarch', async () => {
     if (!(await modal({ title: 'Bring this schedule back into use?', body: '<span>It can then be changed again.</span>', ok: 'Bring back' }))) return;

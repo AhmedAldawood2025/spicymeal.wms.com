@@ -91,7 +91,8 @@ async function MaintJob(main, { id }) {
   const role = state.me.role;
   const sup = isSupv();
   const m = sup ? await mMeta() : null;
-  const back = sup ? '#/jobs' : isTech() ? '#/home' : ['ACCOUNTANT', 'CFO'].includes(role) ? 'javascript:history.back()' : '#/maintenance';
+  const back = sup ? '#/jobs' : isTech() ? '#/home' : role === 'ACCOUNTANT' ? '#/maint-bills' : role === 'CFO' ? '#/maint-costs' : '#/maintenance';
+  const backAttr = ['ACCOUNTANT', 'CFO'].includes(role) ? 'data-back' : ''; // accounts arrive from several screens: go back to where they were
   const acts = [];
   if (j.can.start) acts.push('<button class="btn primary" data-a="start">Start work</button>');
   if (j.can.finish) acts.push('<button class="btn primary" data-a="finish">Mark as done</button>');
@@ -102,7 +103,7 @@ async function MaintJob(main, { id }) {
   const nextStep = { OPEN: sup ? 'Assign a technician or contractor.' : 'Waiting for the maintenance supervisor.', ASSIGNED: 'Waiting for the work to start.', IN_PROGRESS: 'Work in progress.',
     DONE: sup ? 'Work is done — check it and close the job.' : 'Work is done — the supervisor will check it.', CLOSED: 'Finished.', REJECTED: `Rejected: ${esc(j.reject_reason || '')}`, CANCELLED: 'Cancelled.' }[j.status];
   const info = (k, v) => `<div><div class="k">${k}</div><div>${v}</div></div>`;
-  main.innerHTML = head(`${esc(j.number)} · ${esc(j.title)}`, `${CAT_ICON[j.category] || ''} ${esc(j.category_label)} ${kindTag(j.kind)} ${mBadge(j.status)} ${pBadge(j.priority)}`, `<a class="btn" href="${back}">Back</a>`) + `<div class="stack">
+  main.innerHTML = head(`${esc(j.number)} · ${esc(j.title)}`, `${CAT_ICON[j.category] || ''} ${esc(j.category_label)} ${kindTag(j.kind)} ${mBadge(j.status)} ${pBadge(j.priority)}`, `<a class="btn" href="${back}" ${backAttr}>Back</a>`) + `<div class="stack">
     <div class="card card-b row"><div class="grow ${j.overdue ? 'neg' : ''}">${j.overdue ? '<b>Overdue.</b> ' : ''}${nextStep}</div>${acts.join('')}</div>
     <div class="card card-b info-grid">
       ${info('Where', whereCell(j))}
@@ -140,21 +141,23 @@ async function MaintJob(main, { id }) {
     <div class="card"><div class="card-h"><h2>History</h2></div><div class="card-b"><ul class="timeline hist">
       ${j.history.map((h) => `<li><div class="muted">${fmtTime(h.at)} · ${esc(h.user_name || 'System')}</div><div>${esc(h.summary.replace(j.number + ' ', '').replace(j.number + ': ', ''))}</div></li>`).join('')}</ul></div></div>
   </div>`;
-  const post = (btn, path, body, msg) => busy(btn, async () => { await api('POST', `/api/maint/jobs/${j.id}/${path}`, body); toast(msg); router(); });
+  const post = (btn, path, body, msg) => busy(btn, async () => { await api('POST', `/api/maint/jobs/${j.id}/${path}`, body); toast(msg); state.dirty = false; await reloadKeeping(); });
   main.addEventListener('click', async (e) => {
     const a = e.target.dataset.a;
     if (!a) return;
     const b = e.target;
     if (a === 'start') post(b, 'start', {}, 'Work started');
     if (a === 'finish') {
-      const v = await formModal({ title: `Finish ${j.number}`, ok: 'Mark as done', fields: [{ name: 'work_note', label: 'What was done?', type: 'textarea', required: true, full: true }] });
-      if (v) post(b, 'done', v, 'Marked as done');
+      const v = await formModal({ title: `Finish ${j.number}`, ok: 'Mark as done', fields: [{ name: 'work_note', label: 'What was done?', type: 'textarea', required: true, full: true }],
+        save: (v) => api('POST', `/api/maint/jobs/${j.id}/done`, v) });
+      if (v) { toast('Marked as done'); state.dirty = false; reloadKeeping(); }
     }
     if (a === 'close') {
       const fields = [{ name: 'note', label: 'Note (optional)', full: true }];
       if (j.document) fields.push({ name: 'new_expires_on', label: `New expiry of ${j.document.title}`, type: 'date' }, { name: 'new_reference_no', label: 'New reference no. (optional)' });
-      const v = await formModal({ title: `Close ${j.number}?`, ok: 'Close job', note: j.document ? '<p>Enter the new expiry date to update the document register.</p>' : '<p>Confirm the work was checked and is complete.</p>', fields });
-      if (v) post(b, 'close', v, 'Job closed');
+      const v = await formModal({ title: `Close ${j.number}?`, ok: 'Close job', note: j.document ? '<p>Enter the new expiry date to update the document register.</p>' : '<p>Confirm the work was checked and is complete.</p>', fields,
+        save: (v) => api('POST', `/api/maint/jobs/${j.id}/close`, v) });
+      if (v) { toast('Job closed'); state.dirty = false; reloadKeeping(); }
     }
     if (a === 'back') { const r = await modal({ title: 'Send back to the technician?', input: 'What still needs doing?', ok: 'Send back' }); if (r) post(b, 'send-back', { reason: r }, 'Sent back'); }
     if (a === 'reject') { const r = await modal({ title: `Reject ${j.number}?`, input: 'Reason (the requester will see it)', ok: 'Reject', okClass: 'danger' }); if (r) post(b, 'reject', { reason: r }, 'Rejected'); }
@@ -162,12 +165,13 @@ async function MaintJob(main, { id }) {
     if (a === 'check') post(b, 'check', { matched: true }, 'Bill checked');
     if (a === 'uncheck') post(b, 'check', { matched: false }, 'Check removed');
   });
-  const ef = $('#ef', main);
-  if (ef) ef.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await api('PUT', '/api/maint/jobs/' + j.id, Object.fromEntries(new FormData(ef))); state.mmeta = null; toast('Saved'); router(); }); };
-  const cf = $('#cf', main);
-  if (cf) cf.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await api('PUT', `/api/maint/jobs/${j.id}/cost`, Object.fromEntries(new FormData(cf))); toast('Cost saved'); router(); }); };
-  const nf = $('#nf', main);
-  if (nf) nf.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await api('POST', `/api/maint/jobs/${j.id}/note`, Object.fromEntries(new FormData(nf))); router(); }); };
+  // saving one box keeps what is typed in the others
+  const ef = $('#ef', main), cf = $('#cf', main), nf = $('#nf', main);
+  guardForms(ef, cf, nf);
+  const saveBox = (f, send, msg) => { if (f) f.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => { await send(Object.fromEntries(new FormData(f))); if (msg) toast(msg); state.dirty = false; await reloadKeeping(f); }); }; };
+  saveBox(ef, async (v) => { await api('PUT', '/api/maint/jobs/' + j.id, v); state.mmeta = null; }, 'Saved');
+  saveBox(cf, (v) => api('PUT', `/api/maint/jobs/${j.id}/cost`, v), 'Cost saved');
+  saveBox(nf, (v) => api('POST', `/api/maint/jobs/${j.id}/note`, v), '');
 }
 
 // ───────────────────────── technician ─────────────────────────
@@ -275,10 +279,9 @@ async function Schedules(main) {
       { name: 'contractor_id', label: 'Contractor', value: s?.contractor_id, options: [['', '— none —'], ...m.contractors.map((c) => [c.id, c.supplier_name])] },
       { name: 'details', label: 'Checklist / details', type: 'textarea', value: s?.details, full: true },
       ...(s ? [{ name: 'active', label: 'Status', value: s.active ? '1' : '', options: [['1', 'Active'], ['', 'Paused']] }] : []),
-    ] });
+    ], save: (v) => { if (s) v.active = !!v.active; return api(s ? 'PUT' : 'POST', '/api/maint/schedules' + (s ? '/' + s.id : ''), v); } });
     if (!v) return;
-    if (s) v.active = !!v.active;
-    try { await api(s ? 'PUT' : 'POST', '/api/maint/schedules' + (s ? '/' + s.id : ''), v); toast('Schedule saved'); router(); } catch (err) { toast(err.message, true); }
+    toast('Schedule saved'); router();
   };
   $('#sadd', main).onclick = () => edit(null);
   main.addEventListener('click', (e) => { const i = e.target.dataset.edit; if (i) edit(list.find((s) => String(s.id) === i)); });
@@ -313,10 +316,9 @@ async function Documents(main, _p, query) {
       { name: 'remind_days', label: 'Warn … days before', type: 'number', value: d?.remind_days ?? 30, attrs: 'min="0" max="365"' },
       { name: 'notes', label: 'Notes', type: 'textarea', value: d?.notes, full: true },
       ...(d ? [{ name: 'active', label: 'Status', value: d.active ? '1' : '', options: [['1', 'Active'], ['', 'Inactive (no longer needed)']] }] : []),
-    ] });
+    ], save: (v) => { if (d) v.active = !!v.active; return api(d ? 'PUT' : 'POST', '/api/maint/documents' + (d ? '/' + d.id : ''), v); } });
     if (!v) return;
-    if (d) v.active = !!v.active;
-    try { await api(d ? 'PUT' : 'POST', '/api/maint/documents' + (d ? '/' + d.id : ''), v); toast('Document saved'); router(); } catch (err) { toast(err.message, true); }
+    toast('Document saved'); router();
   };
   $('#dadd', main).onclick = () => edit(null);
   main.addEventListener('click', async (e) => {
@@ -327,14 +329,17 @@ async function Documents(main, _p, query) {
     if (t.renew) {
       const v = await formModal({ title: `Renewed: ${d.title}`, ok: 'Save renewal', note: `<p>Current expiry ${fmtDate(d.expires_on)}.</p>`, fields: [
         { name: 'expires_on', label: 'New expiry date', type: 'date', required: true }, { name: 'reference_no', label: 'New reference no. (optional)', value: '' },
-        { name: 'issued_on', label: 'Issued on', type: 'date', value: state.me.today }, { name: 'note', label: 'Note', full: true }] });
-      if (v) busy(e.target, async () => { await api('POST', `/api/maint/documents/${d.id}/renew`, v); toast('Renewal saved'); router(); });
+        { name: 'issued_on', label: 'Issued on', type: 'date', value: state.me.today }, { name: 'note', label: 'Note', full: true }],
+        save: (v) => api('POST', `/api/maint/documents/${d.id}/renew`, v) });
+      if (v) { toast('Renewal saved'); router(); }
     }
     if (t.job) {
+      let made = null;
       const v = await formModal({ title: `Renewal job for ${d.title}`, ok: 'Create job', fields: [
         { name: 'tech_id', label: 'Technician / staff', options: [['', '— none —'], ...m.technicians.filter((x) => x.active).map((x) => [x.id, x.name])] },
-        { name: 'contractor_id', label: 'Contractor / agent', options: [['', '— none —'], ...m.contractors.map((c) => [c.id, c.supplier_name])] }] });
-      if (v) busy(e.target, async () => { const j = await api('POST', `/api/maint/documents/${d.id}/job`, v); toast(`${j.number} created`); location.hash = '#/maintenance/' + j.id; });
+        { name: 'contractor_id', label: 'Contractor / agent', options: [['', '— none —'], ...m.contractors.map((c) => [c.id, c.supplier_name])] }],
+        save: async (v) => { made = await api('POST', `/api/maint/documents/${d.id}/job`, v); } });
+      if (v && made) { toast(`${made.number} created`); location.hash = '#/maintenance/' + made.id; }
     }
   });
 }
@@ -359,10 +364,9 @@ async function Assets(main) {
       { name: 'driver_id', label: 'Driver (vehicles)', value: a?.driver_id, options: [['', '—'], ...drivers.map((d) => [d.id, d.name])] },
       { name: 'notes', label: 'Notes', value: a?.notes, full: true },
       ...(a ? [{ name: 'active', label: 'Status', value: a.active ? '1' : '', options: [['1', 'Active'], ['', 'Inactive']] }] : []),
-    ] });
+    ], save: (v) => { if (a) v.active = !!v.active; return api(a ? 'PUT' : 'POST', '/api/maint/assets' + (a ? '/' + a.id : ''), v); } });
     if (!v) return;
-    if (a) v.active = !!v.active;
-    try { await api(a ? 'PUT' : 'POST', '/api/maint/assets' + (a ? '/' + a.id : ''), v); state.mmeta = null; toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+    state.mmeta = null; toast('Saved'); router();
   };
   $('#aadd', main).onclick = () => edit(null);
   main.addEventListener('click', (e) => { const i = e.target.dataset.edit; if (i) edit(list.find((a) => String(a.id) === i)); });
@@ -381,8 +385,8 @@ async function Technicians(main) {
   $('#tadd', main).onclick = async () => {
     const v = await formModal({ title: 'Add technician', ok: 'Create login', fields: [
       { name: 'name', label: 'Name', required: true }, { name: 'email', label: 'Login username', type: 'text', required: true, placeholder: 'tech3' },
-      { name: 'password', label: 'First password (min 8)', required: true, attrs: 'minlength="8"' }] });
-    if (v) { try { await api('POST', '/api/maint/technicians', v); state.mmeta = null; toast('Technician added'); router(); } catch (err) { toast(err.message, true); } }
+      { name: 'password', label: 'First password (min 8)', required: true, attrs: 'minlength="8"' }], save: (v) => api('POST', '/api/maint/technicians', v) });
+    if (v) { state.mmeta = null; toast('Technician added'); router(); }
   };
   main.addEventListener('click', (e) => {
     const i = e.target.dataset.act;

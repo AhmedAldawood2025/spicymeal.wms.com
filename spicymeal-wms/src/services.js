@@ -325,7 +325,8 @@ function saveBranchOrder(db, user, { order_id, date, lines, submit, source }) {
     const wh = o ? o.warehouse_id : sourceId(db, source);
     for (const itemId of clean.keys()) {
       const it = items.get(itemId);
-      if (!it || !it.active || !it.orderable) throw bad('Unknown or inactive item');
+      if (!it) throw bad('Unknown or inactive item');
+      if (!it.active || !it.orderable) throw bad(`Unknown or inactive item: ${it.item_code} ${it.item_name} — reload the page to see the current list`);
       if (it.warehouse_id !== wh) throw bad(`${it.item_code} is not supplied by this source`);
     }
     const willBeSubmitted = submit || o?.status === 'SUBMITTED';

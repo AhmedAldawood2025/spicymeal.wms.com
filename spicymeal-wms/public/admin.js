@@ -46,21 +46,23 @@ async function AdminUsers(main) {
     <div class="card-b muted">Drivers are added by the warehouse manager under Drivers, and technicians by the maintenance supervisor. You can reset their passwords here.</div></div></div>`;
   $('#usearch', main).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$('tbody tr', main).forEach((r) => { r.hidden = !!q && !r.dataset.s.includes(q); }); };
   $('#uadd', main).onclick = async () => {
+    let made;
     const v = await formModal({ title: 'Add user', ok: 'Create user', note: '<p class="muted">A temporary password is created for you to hand over.</p>', fields: [
       { name: 'name', label: 'Name', required: true }, { name: 'username', label: 'Username', required: true, placeholder: 'e.g. ali', attrs: 'autocapitalize="none"' },
       { name: 'role', label: 'Role', options: ADMIN_ROLES, value: 'BRANCH' },
       { name: 'branch_id', label: 'Branch (for a branch user)', options: [['', '—'], ...branches.filter((b) => b.active).map((b) => [b.id, b.branch_name])] },
-      { name: 'warehouse_id', label: 'Warehouse or factory (for a manager)', options: [['', '—'], ...srcs.map((s) => [s.id, srcLabel(s.code, s.name)])] }] });
+      { name: 'warehouse_id', label: 'Warehouse or factory (for a manager)', options: [['', '—'], ...srcs.map((s) => [s.id, srcLabel(s.code, s.name)])] }],
+      save: async (v) => { made = await api('POST', '/api/admin/users', v); } });
     if (!v) return;
-    try { const r = await api('POST', '/api/admin/users', v); await showTempPassword('User created', r); router(); } catch (err) { toast(err.message, true); }
+    await showTempPassword('User created', made); router();
   };
   main.addEventListener('click', async (e) => {
     const ed = e.target.dataset.edit, rs = e.target.dataset.reset;
     if (ed) {
       const u = list.find((x) => x.id === Number(ed));
       const v = await formModal({ title: `Edit ${u.name}`, fields: [{ name: 'name', label: 'Name', value: u.name, required: true },
-        { name: 'active', label: 'Can sign in', options: YES_NO, value: u.active ? '1' : '0' }] });
-      if (v) { try { await api('PUT', '/api/admin/users/' + u.id, v); toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+        { name: 'active', label: 'Can sign in', options: YES_NO, value: u.active ? '1' : '0' }], save: (v) => api('PUT', '/api/admin/users/' + u.id, v) });
+      if (v) { toast('Saved'); router(); }
     }
     if (rs) {
       const u = list.find((x) => x.id === Number(rs));
@@ -80,17 +82,19 @@ async function AdminBranches(main) {
     </tbody></table></div>
     <div class="card-b muted">The default driver and delivery order are set by the warehouse manager under Drivers &amp; Picking.</div></div></div>`;
   $('#badd', main).onclick = async () => {
+    let r;
     const v = await formModal({ title: 'Add branch', ok: 'Create branch', note: '<p class="muted">A login for the branch is created with a temporary password.</p>',
-      fields: [{ name: 'branch_name', label: 'Branch name', required: true, full: true }] });
+      fields: [{ name: 'branch_name', label: 'Branch name', required: true, full: true }], save: async (v) => { r = await api('POST', '/api/admin/branches', v); } });
     if (!v) return;
-    try { const r = await api('POST', '/api/admin/branches', v); await showTempPassword(`Branch created (${r.branch_code})`, r); router(); } catch (err) { toast(err.message, true); }
+    await showTempPassword(`Branch created (${r.branch_code})`, r); router();
   };
   main.addEventListener('click', async (e) => {
     const ed = e.target.dataset.edit; if (!ed) return;
     const b = list.find((x) => x.id === Number(ed));
     const v = await formModal({ title: `Edit ${b.branch_name}`, note: b.active ? '<p class="muted">Closing a branch switches off its logins. Its history is kept.</p>' : '',
-      fields: [{ name: 'branch_name', label: 'Branch name', value: b.branch_name, required: true }, { name: 'active', label: 'Open', options: YES_NO, value: b.active ? '1' : '0' }] });
-    if (v) { try { await api('PUT', '/api/admin/branches/' + b.id, v); toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+      fields: [{ name: 'branch_name', label: 'Branch name', value: b.branch_name, required: true }, { name: 'active', label: 'Open', options: YES_NO, value: b.active ? '1' : '0' }],
+      save: (v) => api('PUT', '/api/admin/branches/' + b.id, v) });
+    if (v) { toast('Saved'); router(); }
   });
 }
 
@@ -119,15 +123,16 @@ async function AdminItems(main, params, query) {
     <div class="card-b muted">An item’s code cannot be changed, and items are never deleted: switch one off instead so its history stays. Cost prices are set by accounts under Item Costs.</div></div></div>`;
   $('#isearch', main).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$('tbody tr', main).forEach((r) => { r.hidden = !!q && !r.dataset.s.includes(q); }); };
   $('#iadd', main).onclick = async () => {
-    const v = await formModal({ title: `Add item — ${srcLabel(srcs.find((s) => s.id === src).code, '')}`, ok: 'Add item', fields: fields(null) });
+    const v = await formModal({ title: `Add item — ${srcLabel(srcs.find((s) => s.id === src).code, '')}`, ok: 'Add item', fields: fields(null),
+      save: (v) => api('POST', '/api/admin/items', { ...clean({ ...v }), warehouse_id: src }) });
     if (!v) return;
-    try { await api('POST', '/api/admin/items', { ...clean(v), warehouse_id: src }); state.items = null; toast('Item added'); router(); } catch (err) { toast(err.message, true); }
+    state.items = null; toast('Item added'); router();
   };
   main.addEventListener('click', async (e) => {
     const ed = e.target.dataset.edit; if (!ed) return;
     const it = rows.find((x) => x.id === Number(ed));
-    const v = await formModal({ title: `Edit ${it.item_code}`, fields: fields(it) });
-    if (v) { try { await api('PUT', '/api/admin/items/' + it.id, clean(v)); state.items = null; toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+    const v = await formModal({ title: `Edit ${it.item_code}`, fields: fields(it), save: (v) => api('PUT', '/api/admin/items/' + it.id, clean({ ...v })) });
+    if (v) { state.items = null; toast('Saved'); router(); }
   });
 }
 
@@ -157,20 +162,12 @@ async function AdminSettings(main) {
     <div><div class="k">Show a reminder</div><div class="row" style="flex-wrap:wrap;gap:6px 18px">${[['d7', '7 days before'], ['d3', '3 days before'], ['d1', '1 day before'], ['d0', 'On the due date'], ['overdue', 'When overdue']].map(([k, l]) => `<label class="row" style="gap:6px"><input type="checkbox" name="rem_${k}" ${rc.reminders[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
       <div class="muted" style="margin-top:6px">Reminders appear inside the system only. Nothing is sent by e-mail, SMS or WhatsApp.</div></div>
     <div class="row"><a href="#/cost-centers">Cost Centers</a><a href="#/expense-categories">Expense Categories</a><div class="grow"></div><button class="btn primary">Save</button></div></form>`;
-  $('#pf4', main).onsubmit = async (e) => {
-    e.preventDefault();
-    await busy($('button', e.target), async () => { const fd = new FormData(e.target); await api('PUT', '/api/recurring/settings', { horizon_days: Number(fd.get('horizon_days')), week_start: Number(fd.get('week_start')), reminders: Object.fromEntries(['d7', 'd3', 'd1', 'd0', 'overdue'].map((k) => [k, fd.get('rem_' + k) === 'on'])) }); toast('Settings saved'); router(); });
-  };
-  $('#pf3', main).onsubmit = async (e) => {
-    e.preventDefault();
-    await busy($('button', e.target), async () => { await api('PUT', '/api/admin/payments', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
-  };
-  $('#pf2', main).onsubmit = async (e) => {
-    e.preventDefault();
-    await busy($('button', e.target), async () => { await api('PUT', '/api/admin/purchasing', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
-  };
-  $('#sf', main).onsubmit = async (e) => {
-    e.preventDefault();
-    await busy($('button', e.target), async () => { await api('PUT', '/api/admin/settings', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
-  };
+  // Each box saves on its own. Saving one keeps what is typed in the others (the page is not reloaded).
+  const forms = ['#sf', '#pf2', '#pf3', '#pf4'].map((id) => $(id, main));
+  const guard = guardForms(...forms);
+  const saveForm = (f, send) => { f.onsubmit = (e) => { e.preventDefault(); busy(e.submitter || $('button.primary', f), async () => { await send(new FormData(f)); guard.saved(f); toast('Settings saved'); }); }; };
+  saveForm(forms[3], (fd) => api('PUT', '/api/recurring/settings', { horizon_days: Number(fd.get('horizon_days')), week_start: Number(fd.get('week_start')), reminders: Object.fromEntries(['d7', 'd3', 'd1', 'd0', 'overdue'].map((k) => [k, fd.get('rem_' + k) === 'on'])) }));
+  saveForm(forms[2], (fd) => api('PUT', '/api/admin/payments', Object.fromEntries(fd)));
+  saveForm(forms[1], (fd) => api('PUT', '/api/admin/purchasing', Object.fromEntries(fd)));
+  saveForm(forms[0], (fd) => api('PUT', '/api/admin/settings', Object.fromEntries(fd)));
 }

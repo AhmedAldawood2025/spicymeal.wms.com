@@ -47,14 +47,14 @@ async function StaffDetail(main, { id }) {
   GET('/api/schedules?staff=' + p.id).then((r) => { const box = $('#stsched', main); if (box && r.schedules.length) box.innerHTML = `<div class="card"><div class="card-h"><h2>Schedules</h2></div><div class="tbl-wrap"><table class="t"><tbody>${r.schedules.map((x) => `<tr><td><a href="#/staff/schedules/${x.id}?view=person&person=${p.id}" data-noi18n>${esc(x.name)}</a></td><td data-noi18n>${fmtDate(x.start_date)} – ${fmtDate(x.end_date)}</td><td>${x.status === 'ARCHIVED' ? '<span class="badge b-DRAFT">Put away</span>' : '<span class="badge b-RECEIVED">In use</span>'}</td></tr>`).join('')}</tbody></table></div></div>`; }).catch(() => {});
   if (left) left.onclick = async () => {
     const v = await formModal({ title: 'Mark as left', ok: 'Mark as left', note: '<div class="muted" style="margin-bottom:10px">The person stays in the records with everything recorded about them. They only stop appearing among the people working now.</div>',
-      fields: [{ name: 'left_on', label: 'Last day', type: 'date', value: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }), required: true }, { name: 'reason', label: 'Reason (optional)', full: true }] });
+      fields: [{ name: 'left_on', label: 'Last day', type: 'date', value: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }), required: true }, { name: 'reason', label: 'Reason (optional)', full: true }], save: (v) => { return api('POST', `/api/staff/${p.id}/leave`, v); } });
     if (!v) return;
-    try { await api('POST', `/api/staff/${p.id}/leave`, v); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
+    toast('Saved'); router();
   };
   if (back) back.onclick = async () => {
-    const v = await formModal({ title: 'Working again', ok: 'Save', fields: [{ name: 'reason', label: 'Reason', required: true, full: true }] });
+    const v = await formModal({ title: 'Working again', ok: 'Save', fields: [{ name: 'reason', label: 'Reason', required: true, full: true }], save: (v) => { return api('POST', `/api/staff/${p.id}/return`, v); } });
     if (!v) return;
-    try { await api('POST', `/api/staff/${p.id}/return`, v); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
+    toast('Saved'); router();
   };
 }
 
@@ -261,10 +261,10 @@ async function StaffRules(main) {
   const form = $('#srf', main);
   form.oninput = () => { state.dirty = true; };
   form.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(form), body = { ...Object.fromEntries(fd), no_off_days: fd.getAll('no_off_days') }; busy(e.submitter, async () => { await api('PUT', '/api/staff/rules', body); state.dirty = false; toast('Saved'); router(); }); };
-  $('#qadd', main).onclick = async () => { const v2 = await formModal({ title: 'Add a question', fields: [{ name: 'text', label: 'What needs a decision?', type: 'textarea', required: true, full: true }] }); if (!v2) return; try { await api('POST', '/api/staff/questions', v2); toast('Saved'); router(); } catch (err) { toast(err.message, true); } };
+  $('#qadd', main).onclick = async () => { const v2 = await formModal({ title: 'Add a question', fields: [{ name: 'text', label: 'What needs a decision?', type: 'textarea', required: true, full: true }], save: (v) => api('POST', '/api/staff/questions', v) }); if (v2) { toast('Saved'); router(); } };
   main.addEventListener('click', async (e) => {
     const a = e.target.dataset?.ans, ro = e.target.dataset?.reopen;
-    if (a) { const v2 = await formModal({ title: 'Record the decision', fields: [{ name: 'answer', label: 'What was decided?', type: 'textarea', required: true, full: true }], note: '<div class="muted" style="margin-bottom:10px">This only records the decision. Change the facts or rules themselves on their own pages.</div>' }); if (!v2) return; try { await api('POST', '/api/staff/questions/' + a, v2); toast('Saved'); router(); } catch (err) { toast(err.message, true); } }
+    if (a) { const v2 = await formModal({ title: 'Record the decision', fields: [{ name: 'answer', label: 'What was decided?', type: 'textarea', required: true, full: true }], note: '<div class="muted" style="margin-bottom:10px">This only records the decision. Change the facts or rules themselves on their own pages.</div>', save: (v2) => api('POST', '/api/staff/questions/' + a, v2) }); if (v2) { toast('Saved'); router(); } }
     if (ro) { try { await api('POST', '/api/staff/questions/' + ro, { reopen: true }); router(); } catch (err) { toast(err.message, true); } }
   });
 }

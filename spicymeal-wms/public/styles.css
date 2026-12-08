@@ -230,7 +230,11 @@ table.t { width: 100%; border-collapse: collapse; }
 #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: calc(100vw - 32px); }
 .toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 420px; }
 .toast.err { background: var(--bad); }
-@media (max-width: 860px) { #toasts { bottom: 76px; left: 16px; right: 16px; } }
+@media (max-width: 860px) {
+  /* on phones the messages show at the top, so they never cover the buttons at the bottom; taps go through them */
+  #toasts { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; left: 16px; right: 16px; pointer-events: none; }
+  .toast { pointer-events: none; margin: 0 auto; }
+}
 
 /* login */
 .login { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
@@ -333,7 +337,7 @@ table.t { width: 100%; border-collapse: collapse; }
 [dir="rtl"] .code, [dir="rtl"] .iban, [dir="rtl"] input[type="number"], [dir="rtl"] input[type="date"] { direction: ltr; unicode-bidi: isolate; }
 @media (max-width: 860px) { [dir="rtl"] #toasts { right: 16px; } [dir="rtl"] .doc-title { text-align: right; } }
 .side-foot .lang-btn { text-decoration: none; border: 1px solid currentColor; padding: 0 6px; }
-[dir="rtl"] #toasts { bottom: 92px; } /* clear of the action bar buttons, which sit on the left in Arabic */
+@media (min-width: 861px) { [dir="rtl"] #toasts { bottom: 92px; } } /* clear of the action bar buttons, which sit on the left in Arabic */
 
 /* photos */
 .photos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

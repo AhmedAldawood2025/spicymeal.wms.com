@@ -36,10 +36,12 @@ function addUser(db, admin, body) {
   if (!ROLES.includes(role)) throw bad('Choose a role');
   let branchId = null, whId = null;
   if (role === 'BRANCH') {
+    if (body.branch_id == null || body.branch_id === '') throw bad('Choose the branch for a branch user');
     branchId = id(body.branch_id, 'branch');
     if (!db.prepare('SELECT 1 FROM branches WHERE id=? AND active=1').get(branchId)) throw bad('Choose the branch');
   }
   if (role === 'WAREHOUSE_MANAGER') {
+    if (body.warehouse_id == null || body.warehouse_id === '') throw bad('Choose the warehouse or factory for a manager');
     whId = id(body.warehouse_id, 'source');
     if (!db.prepare('SELECT 1 FROM warehouses WHERE id=?').get(whId)) throw bad('Choose warehouse or factory');
   }

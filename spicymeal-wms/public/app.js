@@ -22,6 +22,10 @@ const srcLabel = (code, name) => SOURCE_SHORT[code] || name || '';
 const srcTag = (code, name) => `<span class="src src-${esc(code || '')}">${esc(srcLabel(code, name))}</span>`;
 const ROLE_LABEL = { BRANCH: 'Branch', WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', DRIVER: 'Driver', CFO: 'CFO', MAINT_SUPERVISOR: 'Maintenance Supervisor', TECHNICIAN: 'Technician', ADMIN: 'Administrator' };
 
+function offlineError(sending, cause) {
+  const err = new Error(sending ? "Can't reach the server — check the internet connection and try again. Nothing was saved." : "Can't reach the server — check the internet connection and try again.");
+  err.offline = true; err.cause = cause; return err;
+}
 async function api(method, path, body) {
   const sending = method !== 'GET';
   if (sending) live.sending += 1;
@@ -32,9 +36,13 @@ async function api(method, path, body) {
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+  } catch (x) {
+    // no answer at all: the connection or the server is down (not a refusal by the server)
+    throw offlineError(sending, x);
   } finally { if (sending) live.sending -= 1; }
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
+  if ([502, 503, 504].includes(res.status) && !data?.error) throw offlineError(sending); // the server behind the web address is not running
   if (res.status === 401 && path !== '/api/login') { state.me = null; renderLogin(); throw new Error('Please sign in'); }
   if (!res.ok) { const err = new Error(data?.error || `Request failed (${res.status})`); err.data = data; throw err; }
   return data;
@@ -50,23 +58,15 @@ function toast(msg, err = false) {
   setTimeout(() => t.remove(), err ? 6000 : 3000);
 }
 
-function modal({ title, body, ok = 'Confirm', okClass = 'primary', cancel = 'Cancel', input }) {
-  return new Promise((resolve) => {
-    const bg = document.createElement('div');
-    bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><div class="mb">${body || ''}
-      ${input ? `<label class="f" style="margin-top:10px">${esc(input)}<textarea class="input" rows="2" id="m-in"></textarea></label>` : ''}</div>
-      <div class="mf">${cancel ? `<button class="btn" data-x>${esc(cancel)}</button>` : ''}<button class="btn ${okClass}" data-ok>${esc(ok)}</button></div></div>`;
-    const close = (v) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const key = (e) => { if (e.key === 'Escape') close(false); };
-    bg.addEventListener('click', (e) => {
-      if (e.target === bg || e.target.hasAttribute('data-x')) close(false);
-      if (e.target.hasAttribute('data-ok')) close(input ? ($('#m-in', bg).value.trim() || null) : true);
-    });
-    document.addEventListener('keydown', key);
-    document.body.appendChild(bg);
-    ($('#m-in', bg) || $('[data-ok]', bg)).focus();
-  });
+// A question in a pop-up (built on dialog() in ui.js: a double-click that opened it does not close it, the keyboard
+// stays inside, and a typed answer is not thrown away by a stray click outside).
+// Resolves true (or the typed answer, null when left empty) on OK, false on Cancel.
+async function modal({ title, body, ok = 'Confirm', okClass = 'primary', cancel = 'Cancel', input }) {
+  const v = await dialog({ title, ok, okClass, cancel,
+    body: `${body || ''}${input ? `<label class="f" style="margin-top:10px">${esc(input)}<textarea class="input" rows="2" name="m-in"></textarea></label>` : ''}`,
+    onOk: (form) => (input ? { answer: form.elements['m-in'].value.trim() || null } : true) });
+  if (v == null) return false;
+  return input ? v.answer : true;
 }
 
 async function busy(btn, fn) {
@@ -193,6 +193,7 @@ async function router(quiet) {
   }
   $('#main-old')?.remove();
   state.dirty = false;
+  state.items = null; state.sources = null; // the item list is read again on every screen, so items added or switched off show at once
   renderShell(path);
   const old = $('#main');
   const main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
@@ -360,13 +361,86 @@ function renderFirstPassword() {
   };
 }
 
-window.addEventListener('hashchange', () => router());
+// Moving to another screen with something typed and not saved asks first (the tab bar, a link, Back).
+// The old address is put back at once; it changes only when the person says "Leave".
+let shownHash = location.hash, inAppSteps = 0, leaving = false;
+window.addEventListener('hashchange', async () => {
+  if (location.hash === shownHash) return;
+  if (state.dirty && state.me && !leaving) {
+    const to = location.hash;
+    history.replaceState(null, '', shownHash || '#/home');
+    leaving = true;
+    const go = await modal({ title: 'Leave this screen?', body: '<p>What you typed here and have not saved will be lost.</p>', ok: 'Leave', okClass: 'danger', cancel: 'Stay' });
+    leaving = false;
+    if (!go) return;
+    state.dirty = false;
+    history.replaceState(null, '', to);
+  }
+  shownHash = location.hash; inAppSteps += 1;
+  router();
+});
+// "Back" buttons marked data-back return to the screen the person came from (inside the app), else to their own link.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-back]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (inAppSteps > 0) { e.preventDefault(); history.back(); }
+});
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// Forms on a screen whose typing must not be lost: marks the screen as "not saved" while any of them differs
+// from what was loaded. saved(form) is called after that form was saved.
+function guardForms(...forms) {
+  forms = forms.filter(Boolean);
+  const check = () => { state.dirty = forms.some((f) => formTouched(f)); };
+  for (const f of forms) { f.addEventListener('input', check); f.addEventListener('change', check); }
+  return { check, saved(f) { markSaved(f); check(); } };
+}
+function markSaved(root) {
+  for (const el of root.querySelectorAll('input, select, textarea')) {
+    if (el.type === 'checkbox' || el.type === 'radio') el.defaultChecked = el.checked;
+    else if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.defaultSelected = o.selected; });
+    else if (el.type !== 'file') el.defaultValue = el.value;
+  }
+}
+// Reload the screen after saving one part of it, keeping what was typed in its other boxes.
+async function reloadKeeping(except) {
+  const main = $('#main');
+  const kept = [];
+  if (main) for (const el of main.querySelectorAll('form[id] input[name], form[id] select[name], form[id] textarea[name]')) {
+    const f = el.form;
+    if (!f || (except && except.contains(el)) || el.type === 'file' || el.type === 'hidden') continue;
+    const changed = el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? formTouched({ querySelectorAll: () => [el] }) : el.value !== el.defaultValue;
+    if (changed) kept.push([f.id, el.name, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]);
+  }
+  await router();
+  for (const [fid, name, v] of kept) {
+    const el = $(`#main form#${CSS.escape(fid)} [name="${CSS.escape(name)}"]`);
+    if (!el) continue;
+    if (typeof v === 'boolean') el.checked = v; else el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
 (async function boot() {
-  try { state.me = await GET('/api/me'); } catch { return renderLogin(); }
+  let me;
+  try { me = await GET('/api/me'); } catch (e) {
+    if (e.offline) return renderOffline(boot);
+    return renderLogin();
+  }
+  state.me = me;
   if (state.me.lang && state.me.lang !== LANG && await setLang(state.me.lang, false)) return;
   router();
 })();
+// The server could not be reached at start: say so plainly (not a sign-in page), with a button to try again.
+function renderOffline(retry) {
+  $('#app').innerHTML = `<div class="login">
+    <div class="login-art"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
+      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>ERP System</h1></div></div>
+    <div class="login-form"><div class="stack">
+      <div><h2 style="margin:0 0 4px">Can't reach the SpicyMeal server</h2><div class="muted">Check the internet or Wi-Fi connection, then try again. Nothing you saved before is lost.</div></div>
+      <button class="btn primary" id="retry">Try again</button></div></div></div>`;
+  $('#retry').onclick = (e) => { e.target.disabled = true; e.target.classList.add('is-busy'); location.reload(); };
+}
 
 const head = (title, sub = '', actions = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;
 const itemCell = (l) => `<div class="iname">${esc(l.item_name)}</div><div class="ar">${esc(l.item_name_ar || '')}</div>`;
@@ -384,9 +458,9 @@ async function OrderDetail(main, { id }) {
   const o = await GET(`/api/orders/${id}`);
   const role = state.me.role;
   const editable = role === 'WAREHOUSE_MANAGER' && ['SUBMITTED', 'ACCEPTED', 'ASSIGNED'].includes(o.status);
-  const back = role === 'BRANCH' ? '#/orders' : isFin() ? 'javascript:history.back()' : `#/orders?date=${o.order_date}`;
+  const back = role === 'BRANCH' ? '#/orders' : isFin() ? '#/summary' : `#/orders?date=${o.order_date}`;
   main.innerHTML = head(`${esc(o.branch_name)} — ${fmtDate(o.order_date)} ${badge(o.status, o.discrepancies)}`, `${srcTag(o.source_code, o.source_name)} Order #${o.id} · ${esc(o.branch_code)}`,
-    `<a class="btn" href="${back}">Back</a>${role === 'BRANCH' && o.status === 'DISPATCHED' ? `<a class="btn primary" href="#/receive/${o.id}">Confirm receiving</a>` : ''}${role === 'BRANCH' && ['DRAFT', 'SUBMITTED'].includes(o.status) ? `<a class="btn primary" href="#/order/${o.id}">${o.status === 'DRAFT' ? 'Continue editing' : 'Edit order'}</a>` : ''}`)
+    `<a class="btn" href="${back}" ${isFin() ? 'data-back' : ''}>Back</a>${role === 'BRANCH' && o.status === 'DISPATCHED' ? `<a class="btn primary" href="#/receive/${o.id}">Confirm receiving</a>` : ''}${role === 'BRANCH' && ['DRAFT', 'SUBMITTED'].includes(o.status) ? `<a class="btn primary" href="#/order/${o.id}">${o.status === 'DRAFT' ? 'Continue editing' : 'Edit order'}</a>` : ''}`)
     + `<div class="stack"><div class="card card-b">${lifecycle(o)}</div><div id="lines"></div></div>`;
   if (editable) return ManagerReview(main, o);
 

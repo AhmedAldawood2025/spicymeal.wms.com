@@ -2055,10 +2055,45 @@ const AR = {
   'A fixed payment cannot be 0. If nothing is owed for this period, cancel it instead.': 'لا يمكن أن تكون الدفعة الثابتة 0. إذا لم يكن هناك مستحق لهذه الفترة فألغِها بدلًا من ذلك.',
   'A fixed payment cannot be 0. If nothing is owed for this period, ask the CFO to cancel it instead.': 'لا يمكن أن تكون الدفعة الثابتة 0. إذا لم يكن هناك مستحق لهذه الفترة فاطلب من المدير المالي إلغاءها.',
   'Record the invoice first — this period has no invoice any more, so its amount is only an estimate and cannot be adjusted': 'سجّل الفاتورة أولًا — لم تعد لهذه الفترة فاتورة، فمبلغها تقديري فقط ولا يمكن تعديله',
+  // driver and branch delivery flow, and other screens found by the Arabic sweep
+  '{n} delivery on the way — confirm what you receive.': 'توصيلة واحدة في الطريق — أكّد ما تستلمه.',
+  '{n} deliveries on the way — confirm what you receive.': '{n} توصيلات في الطريق — أكّد ما تستلمه.',
+  'Everything matches': 'كل شيء مطابق',
+  '{n} order will be marked as on the way.': 'سيُسجَّل طلب واحد على أنه في الطريق.',
+  '{n} orders will be marked as on the way.': 'ستُسجَّل {n} طلبات على أنها في الطريق.',
+  '({n} to go)': '(متبقٍ {n})',
+  'Enter what you physically received': 'أدخل ما استلمته فعليًا',
+  '{n} branch': 'فرع واحد',
+  '{n} open': '{n} مفتوحة',
+  'Dispatch ({n})': 'إرسال ({n})',
+  'Nothing falls due in the next {n} days.': 'لا شيء يستحق خلال الأيام {n} القادمة.',
+  '(current)': '(الحالي)',
+  // messages shown when the server cannot be reached, and leaving a screen with unsaved typing
+  "Can't reach the server — check the internet connection and try again. Nothing was saved.": 'تعذّر الوصول إلى الخادم — تحقّق من اتصال الإنترنت وحاول مرة أخرى. لم يُحفظ شيء.',
+  "Can't reach the server — check the internet connection and try again.": 'تعذّر الوصول إلى الخادم — تحقّق من اتصال الإنترنت وحاول مرة أخرى.',
+  "Can't reach the SpicyMeal server": 'تعذّر الوصول إلى خادم سبايسي ميل',
+  'Check the internet or Wi-Fi connection, then try again. Nothing you saved before is lost.': 'تحقّق من الإنترنت أو الواي فاي ثم حاول مرة أخرى. لم يُفقد شيء مما حفظته من قبل.',
+  'Try again': 'حاول مرة أخرى',
+  'Leave this screen?': 'مغادرة هذه الشاشة؟',
+  'Leave': 'مغادرة',
+  'Stay': 'البقاء',
+  'Choose another file': 'اختر ملفًا آخر',
+  'No file chosen yet': 'لم يُختر ملف بعد',
+  'Close without saving? What you typed here will be lost.': 'الإغلاق دون حفظ؟ سيضيع ما كتبته هنا.',
+  'Choose the branch for a branch user': 'اختر الفرع لمستخدم الفرع',
+  'Choose the warehouse or factory for a manager': 'اختر المستودع أو المصنع للمدير',
 };
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  // driver and branch delivery flow
+  [/^Delivered to (.+?)(\?)?$/, (m) => `تم التوصيل إلى ${m[1]}${m[2] ? '؟' : ''}`],
+  [/^Receive (warehouse|factory|Warehouse|Factory)( delivery)?(?: — (.+))?$/, (m) => `استلام ${m[2] ? 'توصيلة ' : ''}${/^w/i.test(m[1]) ? 'المستودع' : 'المصنع'}${m[3] ? ` — ${m[3]}` : ''}`],
+  [/^: sent (\d+), received (\d+)$/, (m) => `: أُرسل ${m[1]}، استُلم ${m[2]}`],
+  [/^Received by (.+) on (.+)$/, (m) => `استلمه ${m[1]} في ${m[2]}`],
+  [/^Click a branch to open its statement for (\w+) (\d{4})\.$/, (m) => `اضغط على فرع لفتح كشفه لشهر ${look(m[1]) || m[1]} ${m[2]}.`],
+  [/^done (\d\d\/\d\d\/\d{4})$/, (m) => `أُنجز ${m[1]}`],
+  [/^Unknown or inactive item: (\S+) (.+) — reload the page to see the current list$/, (m) => `صنف غير معروف أو موقوف: ${m[1]} ${m[2]} — أعد تحميل الصفحة لرؤية القائمة الحالية`],
   // money audit fixes (server messages with a variable part)
   [/^Only the CFO can import a line that is already in this account \(rows? ([\d, ]+)\)\. Untick “Import anyway” there, or ask the CFO to import this file\.$/, (m) => `المدير المالي فقط يمكنه استيراد سطر موجود من قبل في هذا الحساب (السطر ${m[1]}). أزل علامة «استيراد على أي حال» هناك، أو اطلب من المدير المالي استيراد هذا الملف.`],
   [/^Rows? ([\d, ]+) (?:is|are) already in this account\. Give the reason (?:it is|they are) imported again — for example, the bank really made the same payment twice\.$/, (m) => `السطر ${m[1]} موجود من قبل في هذا الحساب. اذكر سبب استيراده مرة أخرى — مثلًا: نفّذ البنك نفس الدفعة مرتين فعلًا.`],

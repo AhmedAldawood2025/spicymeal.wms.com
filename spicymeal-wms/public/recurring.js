@@ -94,6 +94,7 @@ async function RecurringForm(main, { id }) {
   subs(); sync();
   f.category_id.onchange = subs;
   f.addEventListener('change', sync);
+  f.addEventListener('input', () => { state.dirty = true; });
   f.onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(f));
@@ -101,7 +102,7 @@ async function RecurringForm(main, { id }) {
     body.backfill = body.backfill === 'on';
     await busy($('button.primary', f), async () => {
       const r = await api(d ? 'PUT' : 'POST', '/api/recurring' + (d ? '/' + d.id : ''), body);
-      toast(d ? 'Saved' : 'Recurring payment added'); location.hash = `#/recurring/${r.id}`;
+      state.dirty = false; toast(d ? 'Saved' : 'Recurring payment added'); location.hash = `#/recurring/${r.id}`;
     });
   };
 }
@@ -157,9 +158,9 @@ async function RecurringDetail(main, { id }) {
   };
   const add = $('#addo', main);
   if (add) add.onclick = async () => {
-    const val = await formModal({ title: 'Add a due payment by hand', ok: 'Add', fields: [{ name: 'due_date', label: 'Due date', type: 'date', required: true }, { name: 'expected_amount', label: 'Amount (SAR)', value: sarIn(d.expected_amount_h), attrs: 'inputmode="decimal"' }, { name: 'notes', label: 'Notes', full: true }] });
+    const val = await formModal({ title: 'Add a due payment by hand', ok: 'Add', fields: [{ name: 'due_date', label: 'Due date', type: 'date', required: true }, { name: 'expected_amount', label: 'Amount (SAR)', value: sarIn(d.expected_amount_h), attrs: 'inputmode="decimal"' }, { name: 'notes', label: 'Notes', full: true }], save: (val) => { return api('POST', `/api/recurring/${d.id}/due-payments`, val); } });
     if (!val) return;
-    try { await api('POST', `/api/recurring/${d.id}/due-payments`, val); toast('Added'); router(); } catch (err) { toast(err.message, true); }
+    toast('Added'); router();
   };
 }
 
@@ -298,7 +299,8 @@ function wireFiles(main, owner) {
 }
 // Approve / reject / withdraw buttons of change requests, wherever they are listed.
 function wireRequests(main) {
-  const act = async (b, path, body, msg) => { try { await api('POST', `/api/change-requests/${b.dataset.id}/${path}`, body); toast(msg); router(); } catch (err) { toast(err.message, true); } };
+  // the button stays switched off while the answer is on its way, so a double-click sends it once
+  const act = (b, path, body, msg) => busy(b, async () => { await api('POST', `/api/change-requests/${b.dataset.id}/${path}`, body); toast(msg); router(); });
   $$('[data-crok]', main).forEach((b) => { b.onclick = async () => { if (await modal({ title: 'Approve this request?', body: 'The change is made straight away and recorded under your name.', ok: 'Approve' })) act(b, 'decide', { decision: 'APPROVE' }, 'Approved'); }; });
   $$('[data-crno]', main).forEach((b) => { b.onclick = async () => { const note = await modal({ title: 'Reject this request?', ok: 'Reject', okClass: 'danger', input: 'Reason' }); if (note) act(b, 'decide', { decision: 'REJECT', note }, 'Rejected'); }; });
   $$('[data-crwd]', main).forEach((b) => { b.onclick = () => act(b, 'withdraw', {}, 'Withdrawn'); });
@@ -363,37 +365,38 @@ async function DuePaymentDetail(main, { id }) {
     if (o.estimated) return toast('Record the invoice first — the expected amount of a variable payment is only an estimate', true);
     const val = await formModal({ title: 'Record a payment', ok: 'Record payment', note: `<div class="muted" style="margin-bottom:10px"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(o.outstanding_h)}</b>. <span>A smaller amount is saved as a part payment.</span></div>`,
       fields: [{ name: 'amount', label: 'Amount paid (SAR)', value: sarIn(o.outstanding_h), required: true, attrs: 'inputmode="decimal"' }, { name: 'paid_date', label: 'Paid on', type: 'date', value: o.today, required: true },
-        { name: 'method', label: 'Payment method', options: Object.entries(RC_METHOD), value: o.payment_method }, { name: 'reference', label: 'Bank / transfer reference' }, { name: 'note', label: 'Note', full: true }] });
-    if (!val) return;
-    try { if (await sendDupAware('POST', `/api/due-payments/${o.id}/payments`, val)) done('Payment recorded'); } catch (err) { toast(err.message, true); }
+        { name: 'method', label: 'Payment method', options: Object.entries(RC_METHOD), value: o.payment_method }, { name: 'reference', label: 'Bank / transfer reference' }, { name: 'note', label: 'Note', full: true }],
+      save: async (v) => ((await sendDupAware('POST', `/api/due-payments/${o.id}/payments`, v)) ? undefined : false) });
+    if (val) done('Payment recorded');
   });
   on('#inv', async () => {
     const val = await formModal({ title: o.has_invoice ? 'Change the invoice' : 'Record the invoice', fields: [
       { name: 'amount', label: 'Invoice amount (SAR)', value: sarIn(o.actual_amount_h ?? (o.payment_type === 'FIXED' ? o.expected_amount_h : null)), required: true, attrs: 'inputmode="decimal"' },
       { name: 'invoice_no', label: 'Invoice number', value: o.invoice_no || '', attrs: 'maxlength="60"' }, { name: 'invoice_date', label: 'Invoice date', type: 'date', value: o.invoice_date || '', attrs: `max="${o.today}"` },
-      { name: 'invoice_notes', label: 'Notes', value: o.invoice_notes || '', full: true }] });
-    if (!val) return;
-    try { if (await sendDupAware('PUT', `/api/due-payments/${o.id}/invoice`, val)) done('Invoice saved'); } catch (err) { toast(err.message, true); }
+      { name: 'invoice_notes', label: 'Notes', value: o.invoice_notes || '', full: true }],
+      save: async (v) => ((await sendDupAware('PUT', `/api/due-payments/${o.id}/invoice`, v)) ? undefined : false) });
+    if (val) done('Invoice saved');
   });
   on('#invx', async () => { const reason = await modal({ title: 'Remove the invoice?', body: 'The period goes back to its expected amount.', ok: 'Remove', okClass: 'danger', input: 'Reason' }); if (reason) send('POST', `/api/due-payments/${o.id}/invoice/void`, { reason }, 'Invoice removed'); });
   on('#chg', async () => {
     const val = await formModal({ title: o.has_invoice ? 'Change the due date' : 'Change amount or date', fields: [
       ...(o.has_invoice ? [] : [{ name: 'expected_amount', label: o.payment_type === 'VARIABLE' ? 'Estimated amount (SAR)' : 'Amount (SAR)', value: sarIn(o.expected_amount_h), required: true, attrs: 'inputmode="decimal"' }]),
-      { name: 'due_date', label: 'Due date', type: 'date', value: o.due_date, required: true }, { name: 'notes', label: 'Notes', value: o.notes || '', full: true }] });
-    if (val) send('PUT', `/api/due-payments/${o.id}`, val, 'Saved');
+      { name: 'due_date', label: 'Due date', type: 'date', value: o.due_date, required: true }, { name: 'notes', label: 'Notes', value: o.notes || '', full: true }],
+      save: (v) => api('PUT', `/api/due-payments/${o.id}`, v) });
+    if (val) done('Saved');
   });
   on('#adj', async () => {
     const val = await formModal({ title: o.can_decide ? 'Adjust the amount' : 'Ask to adjust the amount', ok: o.can_decide ? 'Adjust' : 'Send to the CFO', fields: adjustFields(),
-      note: `<div class="muted" style="margin-bottom:10px"><span>Amount to pay now</span>: <b data-noi18n>SAR ${sar(o.payable_h)}</b>. ${o.can_decide ? '' : '<span>Nothing changes until the CFO approves.</span>'}</div>` });
-    if (!val) return;
-    if (o.can_decide) send('POST', `/api/due-payments/${o.id}/adjustments`, val, 'Amount adjusted'); else ask({ type: 'ADJUSTMENT', occurrence_id: o.id, ...val });
+      note: `<div class="muted" style="margin-bottom:10px"><span>Amount to pay now</span>: <b data-noi18n>SAR ${sar(o.payable_h)}</b>. ${o.can_decide ? '' : '<span>Nothing changes until the CFO approves.</span>'}</div>`,
+      save: (v) => (o.can_decide ? api('POST', `/api/due-payments/${o.id}/adjustments`, v) : api('POST', '/api/change-requests', { type: 'ADJUSTMENT', occurrence_id: o.id, ...v })) });
+    if (val) done(o.can_decide ? 'Amount adjusted' : 'Sent to the CFO');
   });
   on('#cx', async () => {
     const reason = await modal({ title: o.can_decide ? 'Cancel this due payment?' : 'Ask to cancel this due payment?', body: o.can_decide ? 'It stays on record as cancelled and is no longer counted as owed.' : 'The CFO decides. Nothing changes until then.', ok: o.can_decide ? 'Cancel it' : 'Send to the CFO', okClass: 'danger', cancel: 'Back', input: 'Reason' });
     if (!reason) return;
     if (o.can_decide) send('POST', `/api/due-payments/${o.id}/cancel`, { reason }, 'Cancelled'); else ask({ type: 'CANCEL', occurrence_id: o.id, reason });
   });
-  on('#rs', () => send('POST', `/api/due-payments/${o.id}/cancel`, { restore: true }, 'Restored'));
+  on('#rs', (b) => busy(b, async () => { await api('POST', `/api/due-payments/${o.id}/cancel`, { restore: true }); done('Restored'); })); // switched off while sending: a double-click sends once
   $$('[data-rev]', main).forEach((b) => { b.onclick = async () => { const reason = await modal({ title: 'Reverse this payment?', body: 'The payment stays on record, marked as reversed, and the amount becomes owed again.', ok: 'Reverse', okClass: 'danger', input: 'Reason' }); if (reason) send('POST', `/api/due-payment-entries/${b.dataset.rev}/reverse`, { reason }, 'Payment reversed'); }; });
   $$('[data-askrev]', main).forEach((b) => { b.onclick = async () => { const reason = await modal({ title: 'Ask to reverse this payment?', body: 'The CFO decides. Nothing changes until then.', ok: 'Send to the CFO', input: 'Reason' }); if (reason) ask({ type: 'PAYMENT_REVERSAL', payment_id: Number(b.dataset.askrev), reason }); }; });
   wireFiles(main, { occurrence_id: o.id });
@@ -438,9 +441,9 @@ async function CostCenters(main, _p, query) {
     const c = r.cost_centers.find((x) => String(x.id) === e.target.dataset?.edit);
     if (!c) return;
     const val = await formModal({ title: `Cost center ${c.code}`, note: '<div class="muted" style="margin-bottom:10px">The code comes from the imported file and cannot be changed.</div>', fields: [{ name: 'name', label: 'Name', value: c.name, required: true }, { name: 'department', label: 'Department', value: c.department || '' }, { name: 'branch', label: 'Branch', value: c.branch || '' },
-      { name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }, { name: 'description', label: 'Description', value: c.description || '', full: true }] });
+      { name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }, { name: 'description', label: 'Description', value: c.description || '', full: true }], save: (val) => { return api('PUT', '/api/cost-centers/' + c.id, { ...val, active: val.active === '1' }); } });
     if (!val) return;
-    try { await api('PUT', '/api/cost-centers/' + c.id, { ...val, active: val.active === '1' }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+    toast('Saved'); router();
   });
   wireExport(main, 'cost-centers', () => [{ name: 'Cost Centers', header: ['CC Code', 'CC Name', 'Department', 'Branch', 'Description', 'Status'], rows: r.cost_centers.map((c) => [c.code, c.name, c.department || '', c.branch || '', c.description || '', c.active ? 'Active' : 'Inactive']) }]);
 }
@@ -558,9 +561,9 @@ async function ExpenseCategories(main) {
   const all = r.categories.flatMap((c) => [c, ...c.subs]);
   const edit = async (c, parent) => {
     const val = await formModal({ title: c ? 'Edit category' : parent ? `Add subcategory to ${parent.name_en}` : 'Add category', fields: [{ name: 'name_en', label: 'English name', value: c?.name_en || '', required: true, attrs: 'maxlength="80"' }, { name: 'name_ar', label: 'Arabic name', value: c?.name_ar || '', attrs: 'maxlength="80" dir="rtl"' },
-      ...(c ? [{ name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }] : [])] });
+      ...(c ? [{ name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }] : [])], save: (val) => { return api(c ? 'PUT' : 'POST', '/api/expense-categories' + (c ? '/' + c.id : ''), { ...val, active: val.active === undefined ? undefined : val.active === '1', parent_id: parent?.id }); } });
     if (!val) return;
-    try { await api(c ? 'PUT' : 'POST', '/api/expense-categories' + (c ? '/' + c.id : ''), { ...val, active: val.active === undefined ? undefined : val.active === '1', parent_id: parent?.id }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+    toast('Saved'); router();
   };
   $('#cadd', main).onclick = () => edit(null, null);
   main.addEventListener('click', (e) => { const d = e.target.dataset; if (d?.edit) edit(all.find((c) => String(c.id) === d.edit)); else if (d?.sub) edit(null, r.categories.find((c) => String(c.id) === d.sub)); });

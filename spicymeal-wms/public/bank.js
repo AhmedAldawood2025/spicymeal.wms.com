@@ -41,12 +41,14 @@ async function BankLines(main, _p, query) {
     rows: r.rows.map((l) => [l.code, l.txn_date, l.description, l.beneficiary || '', l.reference || '', l.direction === 'DEBIT' ? sarNum(l.amount_h) : '', l.direction === 'CREDIT' ? sarNum(l.amount_h) : '', sarNum(l.matched_h), sarNum(l.available_h), BK_STATUS[l.status][0], l.aside_reason || '']) }]);
   const add = $('#bladd', main);
   if (add) add.onclick = async () => {
+    let line = null;
     const val = await formModal({ title: 'Type in one bank line', ok: 'Add', note: '<div class="muted" style="margin-bottom:10px">For a payment that is on the bank’s screen but not yet in a statement file. Copy it exactly as the bank shows it.</div>',
       fields: [{ name: 'txn_date', label: 'Date', type: 'date', value: r.today, required: true, attrs: `max="${r.today}"` }, { name: 'direction', label: 'Money', options: [['DEBIT', 'Out of the account'], ['CREDIT', 'Into the account']] },
         { name: 'amount', label: 'Amount (SAR)', required: true, attrs: 'inputmode="decimal"' }, { name: 'reference', label: 'Bank reference', attrs: 'maxlength="120"' },
-        { name: 'description', label: 'Description', required: true, full: true, attrs: 'maxlength="500"' }, { name: 'beneficiary', label: 'Beneficiary', full: true, attrs: 'maxlength="200"' }] });
-    if (!val) return;
-    try { const line = await sendDupAware('POST', '/api/bank/lines', { ...val, account_id: acc }); if (line) { toast('Bank line added'); location.hash = `#/bank/lines/${line.id}`; } } catch (err) { toast(err.message, true); }
+        { name: 'description', label: 'Description', required: true, full: true, attrs: 'maxlength="500"' }, { name: 'beneficiary', label: 'Beneficiary', full: true, attrs: 'maxlength="200"' }],
+      save: async (v) => { line = await sendDupAware('POST', '/api/bank/lines', { ...v, account_id: acc }); return line ? undefined : false; } });
+    if (!val || !line) return;
+    toast('Bank line added'); location.hash = `#/bank/lines/${line.id}`;
   };
 }
 
@@ -102,8 +104,9 @@ async function BankLine(main, { id }, query) {
       return;
     }
     const val = await formModal({ title: 'Match and record the payment', ok: 'Match', note: `<div style="margin-bottom:10px"><div data-noi18n><b>${esc(s.code)}</b> · ${esc(s.name)} · ${esc(s.payee || '')}</div><div class="muted"><span>A payment dated</span> <span data-noi18n>${fmtDate(l.txn_date)}</span> <span>will be recorded on this due payment.</span></div></div>`,
-      fields: [{ name: 'amount', label: 'Amount (SAR)', value: sarIn(s.amount_h), required: true, attrs: 'inputmode="decimal"' }, { name: 'still', label: 'Still to pay on the due payment (SAR)', value: sarIn(s.outstanding_h), attrs: 'readonly tabindex="-1"' }] });
-    if (val) send(`/api/bank/lines/${l.id}/match`, { occurrence_id: s.occurrence_id, amount: val.amount }, 'Matched — payment recorded');
+      fields: [{ name: 'amount', label: 'Amount (SAR)', value: sarIn(s.amount_h), required: true, attrs: 'inputmode="decimal"' }, { name: 'still', label: 'Still to pay on the due payment (SAR)', value: sarIn(s.outstanding_h), attrs: 'readonly tabindex="-1"' }],
+      save: async (v) => ((await sendDupAware('POST', `/api/bank/lines/${l.id}/match`, { occurrence_id: s.occurrence_id, amount: v.amount })) ? undefined : false) });
+    if (val) { toast('Matched — payment recorded'); router(); }
   }; });
   const sf = $('#sf', main);
   if (sf) sf.onsubmit = (e) => { e.preventDefault(); location.hash = `#/bank/lines/${l.id}?` + qs({ search: new FormData(sf).get('search').trim() }); };
@@ -142,8 +145,9 @@ async function BankImport(main, _p, query) {
     main.innerHTML = head('Import a Bank Statement', 'From the Excel (.xlsx) or CSV file your bank gives you. Nothing is saved until you confirm.', '<a class="btn" href="#/bank">Back to bank lines</a><button class="btn" id="tpl">Download a blank template</button>') + `<div class="stack">
       <div class="card card-b stack"><h3 style="margin:0"><span data-noi18n>1 · </span><span>Choose the account and the file</span></h3>
         <div class="form-grid"><label class="f">Bank account<select class="input" id="bkacc" data-noi18n>${accounts.map((a) => opt(a.id, bkAccount(a), st.account)).join('')}</select></label>
-          <label class="f">Statement file<input type="file" id="bkfile" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></div>
-        ${st.file ? `<div class="muted"><span data-noi18n>${esc(st.file)}</span></div>` : '<div class="muted">The file is read on this device. Lines that are already here are recognised and left out, so the same statement — or one that overlaps an earlier one — can be imported safely.</div>'}</div>
+          <div class="f"><span>Statement file</span><div class="row nowrap"><label class="btn">${st.file ? 'Choose another file' : 'Choose a file'}<input type="file" id="bkfile" hidden accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+            ${st.file ? `<b data-noi18n style="overflow-wrap:anywhere">${esc(st.file)}</b>` : '<span class="muted">No file chosen yet</span>'}</div></div></div>
+        ${st.file ? '' : '<div class="muted">The file is read on this device. Lines that are already here are recognised and left out, so the same statement — or one that overlaps an earlier one — can be imported safely.</div>'}</div>
       ${sh ? `<div class="card card-b stack"><h3 style="margin:0"><span data-noi18n>2 · </span><span>Tell us which column is which</span></h3>
         <div class="form-grid">
           ${st.sheets.length > 1 ? `<label class="f">Sheet<select class="input" id="bksheet">${st.sheets.map((x, i) => `<option value="${i}" ${i === st.sheet ? 'selected' : ''} data-noi18n>${esc(x.name)}${x.hidden ? ' (hidden)' : ''} · ${x.rows.length}</option>`).join('')}</select></label>` : ''}
@@ -178,6 +182,7 @@ async function BankImport(main, _p, query) {
       const file = e.target.files[0]; if (!file) return;
       try { st.sheets = await SheetReader.read(file); } catch (err) { st.sheets = null; st.file = null; st.result = null; draw(); return toast(err.message, true); }
       st.file = file.name; st.sheet = Math.max(0, st.sheets.findIndex((x) => !x.hidden && x.rows.length)); st.result = null; pickSheet(); draw();
+      state.dirty = true; // a file chosen and not imported yet
     };
     const sel = (sid, fn) => { const e = $(sid, main); if (e) e.onchange = () => { fn(e.value); st.result = null; draw(); }; };
     sel('#bksheet', (v) => { st.sheet = Number(v); pickSheet(); });
@@ -188,7 +193,7 @@ async function BankImport(main, _p, query) {
     $$('.bkmap', main).forEach((e) => { e.onchange = () => { st.map[e.dataset.k] = e.value; }; });
     const check = (btn, confirm, override_reason) => busy(btn, async () => {
       const r = await api('POST', '/api/bank/import', { account_id: Number(st.account), file_name: st.file, sheet_name: st.sheets[st.sheet].name, options: { amount_mode: st.mode, negative_is: st.negative, date_order: st.order }, rows: st.rows, confirm, override_reason });
-      if (r.saved) { toast('Bank statement imported'); location.hash = `#/bank/imports/${r.import_id}`; return; }
+      if (r.saved) { state.dirty = false; toast('Bank statement imported'); location.hash = `#/bank/imports/${r.import_id}`; return; }
       st.result = r; draw(); $('#bkres', main)?.scrollIntoView({ behavior: 'smooth' });
     });
     const ck = $('#bkcheck', main);
@@ -291,9 +296,9 @@ async function BankAccounts(main) {
   if (!r.can_edit) return;
   const edit = async (a) => {
     const val = await formModal({ title: a ? 'Edit bank account' : 'Add a bank account', fields: [{ name: 'name', label: 'Name', value: a?.name || '', required: true, attrs: 'maxlength="80"', placeholder: 'Main account' }, { name: 'bank_name', label: 'Bank', value: a?.bank_name || '', attrs: 'maxlength="80"' },
-      { name: 'last4', label: 'Last 4 digits of the account', value: a?.last4 || '', attrs: 'maxlength="4" inputmode="numeric" pattern="[0-9]{4}"' }, ...(a ? [{ name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(a.active) }] : [])] });
-    if (!val) return;
-    try { await api(a ? 'PUT' : 'POST', '/api/bank/accounts' + (a ? '/' + a.id : ''), { ...val, active: val.active === undefined ? undefined : val.active === '1' }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+      { name: 'last4', label: 'Last 4 digits of the account', value: a?.last4 || '', attrs: 'maxlength="4" inputmode="numeric" pattern="[0-9]{4}"' }, ...(a ? [{ name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(a.active) }] : [])],
+      save: (v) => api(a ? 'PUT' : 'POST', '/api/bank/accounts' + (a ? '/' + a.id : ''), { ...v, active: v.active === undefined ? undefined : v.active === '1' }) });
+    if (val) { toast('Saved'); router(); }
   };
   $('#baadd', main).onclick = () => edit(null);
   $$('[data-edit]', main).forEach((b) => { b.onclick = () => edit(r.accounts.find((a) => String(a.id) === b.dataset.edit)); });

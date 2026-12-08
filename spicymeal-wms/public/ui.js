@@ -35,6 +35,8 @@ function dialog({ title, rawTitle = false, body = '', ok = 'Save', okClass = 'pr
     };
     const key = (e) => {
       if (!bg.isConnected) return;
+      const all = $$('.modal-bg');
+      if (all[all.length - 1] !== bg) return; // another pop-up is open on top of this one: it handles the keys
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
         const list = $('.pk-list:not([hidden])', form); // a drop-down list is open: close only that
@@ -60,6 +62,9 @@ function dialog({ title, rawTitle = false, body = '', ok = 'Save', okClass = 'pr
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (saving) return;
+      // required fields and number limits are checked by the browser first (only fields that can be seen)
+      const invalid = $$('input, select, textarea', form).find((el) => !el.checkValidity() && el.offsetParent !== null);
+      if (invalid) { invalid.reportValidity(); invalid.focus(); return; }
       if (!onOk) return close(true);
       const btn = $('[data-ok]', form);
       saving = true; err.hidden = true;
