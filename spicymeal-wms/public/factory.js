@@ -63,13 +63,13 @@ async function ProductionPlan(main, params, query) {
     ${p.missing_recipes ? `<div class="note warn">${p.missing_recipes} product(s) to produce have no recipe, so their raw material is not counted. <a href="#/recipes">Set recipes</a></div>` : ''}
     <div class="card"><div class="card-h"><h2>To produce: ${n0(p.to_produce)} units</h2><span class="muted">${p.based_on_days ? `“Usual” = average of the last ${p.based_on_days} ${dayNameOnly(p.date)}s` : 'No earlier orders for this weekday yet'}</span></div>
     <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Product</th><th class="num">Ordered, not accepted</th><th class="num">Already accepted</th><th class="num">Usual</th><th class="num">In stock</th><th class="num">To produce</th></tr></thead><tbody>
-    ${p.lines.map((l) => `<tr class="${l.produce ? '' : 'dim'}"><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}${l.produce && !l.has_recipe ? ' <span class="badge b-REORDER">No recipe</span>' : ''}</td><td class="num">${l.ordered || '—'}</td><td class="num">${l.accepted || '—'}</td>
+    ${p.lines.map((l) => `<tr class="${l.produce ? '' : 'dim'}"><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}${l.produce && !l.has_recipe ? ' <span class="badge b-REORDER">No recipe</span>' : ''}</td><td class="num">${l.ordered || '—'}${l.ordered_earlier ? `<div class="muted">incl. ${n0(l.ordered_earlier)} from earlier days</div>` : ''}</td><td class="num">${l.accepted || '—'}</td>
       <td class="num">${l.usual == null ? '—' : n0(l.usual)}</td><td class="num ${l.stock < 0 ? 'neg' : ''}">${n0(l.stock)}</td><td class="num"><b>${l.produce ? n0(l.produce) : '—'}</b></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nothing to produce for this day yet.</td></tr>'}
     </tbody></table></div></div>
     <div class="card"><div class="card-h"><h2>Raw material needed</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th class="num">Needed</th><th class="num">In stock</th><th class="num">Short</th></tr></thead><tbody>
     ${p.raw.map((r) => `<tr><td class="code">${esc(r.item_code)}</td><td>${itemCell(r)}</td><td class="num"><b>${n0(r.needed)}</b></td><td class="num">${n0(r.stock)}</td><td class="num ${r.short ? 'neg' : ''}">${r.short ? n0(r.short) : '<span class="muted">Enough</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No raw material needed.</td></tr>'}
     </tbody></table></div>
-    <div class="card-b muted">To produce = the larger of what branches ordered and the usual quantity for this weekday, less what is in stock. Stock already has accepted orders taken out.</div></div></div>`;
+    <div class="card-b muted">To produce = orders from earlier days not yet accepted + the larger of (orders for this day) and (the usual quantity for this weekday less what is already accepted), less what is in stock. Stock already has accepted orders taken out.</div></div></div>`;
   $('#pdate', main).onchange = (e) => { location.hash = '#/plan?date=' + e.target.value; };
   $('#pprint', main).onclick = () => window.print();
 }

@@ -2026,10 +2026,20 @@ const AR = {
   "Subject is required": "الموضوع مطلوب",
   "Message is required": "الرسالة مطلوبة",
   "Team name is required": "اسم الفريق مطلوب",
+  // stock audit fixes
+  'This invoice number is already recorded for this supplier': 'رقم الفاتورة هذا مسجَّل من قبل لهذا المورد',
+  'Nothing was saved. Save it only if this really is another delivery.': 'لم يُحفظ شيء. احفظه فقط إذا كان فعلًا توريدًا آخر.',
+  'incl. {n} not yet dispatched': 'منها {n} لم تُشحن بعد',
+  'incl. {n} from earlier days': 'منها {n} من أيام سابقة',
+  'Used = opening count + received + transfers in − transfers out − waste − returned to the warehouse or factory − closing count.': 'المستهلك = الجرد الافتتاحي + المستلم + التحويلات الواردة − التحويلات الصادرة − الهالك − المُعاد إلى المستودع أو المصنع − الجرد الختامي.',
+  'To produce = orders from earlier days not yet accepted + the larger of (orders for this day) and (the usual quantity for this weekday less what is already accepted), less what is in stock. Stock already has accepted orders taken out.': 'للإنتاج = طلبات الأيام السابقة غير المقبولة بعد + الأكبر بين (طلبات هذا اليوم) و(الكمية المعتادة لهذا اليوم من الأسبوع ناقص ما قُبل)، ناقص المخزون. المخزون مخصوم منه الطلبات المقبولة.',
 };
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  [/^Invoice (.+) is already on receipt #(\d+) from this supplier$/, (m) => `الفاتورة ${m[1]} مسجَّلة من قبل في الاستلام رقم ${m[2]} من هذا المورد`],
+  // maintenance jobs held by their bill
+  [/^(Accounts have checked this job's bill|This job's bill is in payment request (\S+)|This job's bill has been paid \(payment request (\S+)\)), so the job cannot be (sent back|cancelled)(\. Ask accounts to remove the check first)?$/, (m) => `${m[2] ? `فاتورة هذا العمل ضمن طلب الدفع ${m[2]}` : m[3] ? `فاتورة هذا العمل مدفوعة (طلب الدفع ${m[3]})` : 'راجعت الحسابات فاتورة هذا العمل'}، لذلك لا يمكن ${m[4] === 'sent back' ? 'إعادته' : 'إلغاؤه'}${m[5] ? '. اطلب من الحسابات إزالة المراجعة أولًا' : ''}`],
   // notification titles from the server
   [/^(URGENT — )?Request from (.+?): (.+)$/, (m) => `${m[1] ? 'عاجل — ' : ''}طلب من ${m[2]}: ${m[3]}`],
   [/^(URGENT — )?Message from (.+?): (.+)$/, (m) => `${m[1] ? 'عاجل — ' : ''}رسالة من ${m[2]}: ${m[3]}`],

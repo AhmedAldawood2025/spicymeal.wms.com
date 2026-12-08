@@ -367,6 +367,9 @@ function updateSupplierInvoice(db, user, receiptId, { invoice_no, lines }) {
     const changes = [];
     if (invoice_no !== undefined) {
       const inv = str(invoice_no, 60);
+      // the same supplier's invoice number on two receipts would let it be paid twice
+      const dup = inv && inv !== r.invoice_no ? db.prepare('SELECT id FROM supplier_receipts WHERE supplier_id=? AND id<>? AND TRIM(invoice_no)=? COLLATE NOCASE ORDER BY id LIMIT 1').get(r.supplier_id, r.id, inv.trim()) : null;
+      if (dup) throw conflict(`Invoice ${inv} is already on receipt #${dup.id} from this supplier`);
       if (inv !== r.invoice_no) { db.prepare('UPDATE supplier_receipts SET invoice_no=? WHERE id=?').run(inv, r.id); changes.push(`invoice ${r.invoice_no || '—'}→${inv || '—'}`); }
     }
     if (Array.isArray(lines)) {

@@ -2653,6 +2653,10 @@ test('supplier receipt: the same invoice number from the same supplier again nee
   assert.equal(log.length, 1);
   assert.equal(log[0].entity_id, r2.id);
   assert.match(log[0].summary, /TEST-INV-555.*because: Supplier used the same number/);
+  // accounts cannot change a receipt's invoice number to one this supplier already has on another receipt
+  const blank = db.prepare("SELECT id FROM supplier_receipts WHERE invoice_no IS NULL OR invoice_no='' ORDER BY id LIMIT 1").get().id;
+  assert.throws(() => F.updateSupplierInvoice(db, acc, blank, { invoice_no: 'test-inv-555' }), new RegExp(`already on receipt #${r1.id} from this supplier`));
+  assert.equal(F.updateSupplierInvoice(db, acc, blank, { invoice_no: 'TEST-INV-556' }).invoice_no, 'TEST-INV-556');
 });
 
 test('purchase order receiving books to the order\'s own supplier, whatever its name looks like', () => {
