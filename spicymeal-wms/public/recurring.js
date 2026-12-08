@@ -115,7 +115,7 @@ const occTable = (rows, withName) => `<div class="tbl-wrap"><table class="t"><th
 async function RecurringDetail(main, { id }) {
   const d = await GET('/api/recurring/' + id);
   const kv = (k, val) => `<div><div class="k">${k}</div><div>${val || '<span class="muted">—</span>'}</div></div>`;
-  const open = d.occurrences.filter((o) => !o.cancelled && o.status !== 'PAID');
+  const open = d.occurrences.filter((o) => !o.cancelled && o.status !== 'PAID'), tpl = d.allocation_template || [];
   main.innerHTML = head(esc(d.name), `<span class="code">${esc(d.code)}</span> · <span data-noi18n>${esc(d.payee)}</span> · ${d.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}`,
     `<a class="btn" href="#/recurring">All recurring payments</a>${d.can_edit ? `<a class="btn" href="#/recurring/${d.id}/edit">Edit</a><button class="btn ${d.active ? 'danger' : 'primary'}" id="tog">${d.active ? 'Switch off' : 'Switch on again'}</button>` : ''}`) + `<div class="stack">
     ${d.active ? '' : `<div class="note warn">Switched off${d.deactivate_reason ? `: ${esc(d.deactivate_reason)}` : ''}. Its history is kept; no new due periods are created.</div>`}
@@ -135,7 +135,15 @@ async function RecurringDetail(main, { id }) {
     </div>${d.upcoming_dates.length ? `<div class="muted" style="margin-top:12px"><span>Next dates</span>: <span data-noi18n>${d.upcoming_dates.map(fmtDate).join(' · ')}</span></div>` : ''}</div>
     <div class="card"><div class="card-h"><h2>Due periods</h2><div class="row"><span class="muted"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(open.reduce((a, o) => a + o.outstanding_h, 0))}</b></span>${d.can_edit ? '<button class="btn no-print" id="addo">Add a due payment by hand</button>' : ''}</div></div>
       ${d.occurrences.length ? occTable(d.occurrences, false) : '<div class="empty">No due periods yet.</div>'}</div>
+    <div class="card" id="alloc"><div class="card-h"><h2>Split across cost centers</h2><div class="row no-print">${d.can_edit ? `<button class="btn" id="aledit">${tpl.length ? 'Change the split' : 'Split across cost centers'}</button>${tpl.length ? '<button class="btn" id="alreset">Remove the split</button>' : ''}` : ''}</div></div>
+      ${tpl.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Cost center</th><th class="num">Share</th><th class="num">Of the usual amount (SAR)</th></tr></thead><tbody>${tpl.map((r) => `<tr class="${r.cc_active ? '' : 'muted'}"><td data-noi18n><b class="code">${esc(r.code)}</b> · ${esc(r.name)}</td><td class="num" data-noi18n>${pct(r.percent_bp)}</td><td class="num">${sar(Math.round((d.expected_amount_h * r.percent_bp) / 10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="card-b muted" id="alnote">${tpl.length ? 'Every due period follows this split unless it is given its own.' : d.cc_code ? 'The whole amount goes to the one cost center above.' : 'No cost center yet.'}</div><div class="card-b stack" id="albox" hidden></div></div>
     ${filesCard(d.files, d.can_edit, ['CONTRACT', 'OTHER'])}</div>`;
+  const ale = $('#aledit', main);
+  if (ale) ale.onclick = () => openAllocEditor(main, { rows: tpl, mode: 'PERCENT', total_h: d.expected_amount_h, allowAmount: false, askTemplate: false, previous: null,
+    save: async (body) => { await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: body.rows }); toast('Split saved'); router(); } });
+  const alr = $('#alreset', main);
+  if (alr) alr.onclick = async () => { if (!await modal({ title: 'Remove the split?', body: 'Due periods without their own split go back to the one cost center of this payment. Periods that were given their own split keep it.', ok: 'Remove the split', okClass: 'danger' })) return; try { await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: [] }); toast('Split removed'); router(); } catch (err) { toast(err.message, true); } };
   wireFiles(main, { recurring_id: d.id });
   clickRows(main);
   const tog = $('#tog', main);
@@ -152,6 +160,68 @@ async function RecurringDetail(main, { id }) {
     if (!val) return;
     try { await api('POST', `/api/recurring/${d.id}/due-payments`, val); toast('Added'); router(); } catch (err) { toast(err.message, true); }
   };
+}
+
+// ───────────────────────── cost center split ─────────────────────────
+const ALLOC_SOURCE = { OWN: 'Set for this period', TEMPLATE: 'Follows the standing split of the recurring payment', SINGLE: 'The cost center of the recurring payment', NONE: 'Not allocated to a cost center yet' };
+const pct = (bp) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+function allocCard(a, canEdit, cancelled) {
+  return `<div class="card" id="alloc"><div class="card-h"><h2>Cost centers</h2><div class="row no-print">${canEdit && !cancelled ? `<button class="btn" id="aledit">${a.rows.length ? 'Change the split' : 'Allocate to cost centers'}</button>${a.source === 'OWN' ? '<button class="btn" id="alreset">Follow the recurring payment again</button>' : ''}` : ''}</div></div>
+    ${a.problem ? `<div class="card-b" style="padding-bottom:0"><div class="note warn"><b>The split no longer matches the amount.</b> <span>${a.unallocated_h > 0 ? 'Not allocated' : 'Allocated too much'}</span>: <b data-noi18n>SAR ${sar(Math.abs(a.unallocated_h))}</b>. <span>Change the split so it adds up.</span></div></div>` : ''}
+    ${a.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Cost center</th><th class="num">Share</th><th class="num">Amount (SAR)</th><th class="num">Paid (SAR)</th></tr></thead><tbody>
+      ${a.rows.map((r) => `<tr><td data-noi18n><b class="code">${esc(r.code)}</b> · ${esc(r.name)}</td><td class="num" data-noi18n>${r.share_bp == null ? '' : pct(r.share_bp)}</td><td class="num"><b>${sar(r.amount_h)}</b></td><td class="num">${sar(r.paid_h)}</td></tr>`).join('')}
+      ${a.unallocated_h > 0 ? `<tr class="row-bad"><td>Not allocated</td><td></td><td class="num"><b>${sar(a.unallocated_h)}</b></td><td></td></tr>` : ''}</tbody></table></div>` : ''}
+    <div class="card-b muted" id="alnote">${ALLOC_SOURCE[a.source]}</div><div class="card-b stack" id="albox" hidden></div></div>`;
+}
+/* The in-place editor. opts: { centers, rows:[{cost_center_id, percent_bp, amount_h}], mode, total_h, allowAmount, askTemplate, previous, save(body) } */
+function allocEditor(box, opts) {
+  const st = { mode: opts.mode === 'AMOUNT' && opts.allowAmount ? 'AMOUNT' : 'PERCENT', rows: [], template: false };
+  const load = (rows, mode) => { st.mode = mode === 'AMOUNT' && opts.allowAmount ? 'AMOUNT' : 'PERCENT'; st.rows = rows.map((r) => ({ cc: String(r.cost_center_id), v: st.mode === 'AMOUNT' ? (r.amount_h == null ? '' : sarIn(r.amount_h)) : (r.percent_bp == null ? '' : String(r.percent_bp / 100)) })); };
+  load(opts.rows, opts.mode);
+  if (!st.rows.length) st.rows = [{ cc: '', v: st.mode === 'PERCENT' ? '100' : sarIn(opts.total_h) }];
+  const num = (v) => { const n = Number(String(v).replace(/,/g, '')); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const sums = () => {
+    const total = st.rows.reduce((a, r) => a + num(r.v), 0);
+    if (st.mode === 'PERCENT') { const left = Math.round((100 - total) * 100) / 100; return { ok: left === 0, text: `${Math.round(total * 100) / 100}%`, left: left === 0 ? '' : `${Math.abs(left)}%`, over: left < 0 }; }
+    const left = opts.total_h - Math.round(total * 100); return { ok: left === 0, text: sar(Math.round(total * 100)), left: left === 0 ? '' : `SAR ${sar(Math.abs(left))}`, over: left < 0 };
+  };
+  const other = (r) => { const n = num(r.v); if (!n || !opts.total_h) return ''; return st.mode === 'PERCENT' ? `SAR ${sar(Math.round((opts.total_h * n) / 100))}` : pct(Math.round((n * 1000000) / opts.total_h)); };
+  const foot = () => { const s = sums(); $('#altot', box).innerHTML = `<span>Total</span>: <b data-noi18n>${s.text}</b>${s.ok ? ' <span class="badge b-RECEIVED">Adds up</span>' : ` · <span class="neg"><span>${s.over ? 'Too much' : 'Not allocated'}</span>: <b data-noi18n>${s.left}</b></span>`}`; $$('.alother', box).forEach((e, i) => { e.textContent = other(st.rows[i]); }); };
+  const draw = () => {
+    const used = new Set(st.rows.map((r) => r.cc));
+    box.innerHTML = `<div class="form-grid">${opts.allowAmount ? `<label class="f">Split by<select class="input" id="almode">${opt('PERCENT', 'Percentage', st.mode)}${opt('AMOUNT', 'Amount (SAR)', st.mode)}</select></label>` : ''}
+      ${opts.total_h ? `<div><div class="k">Amount to split (SAR)</div><div><b>${sar(opts.total_h)}</b></div></div>` : ''}</div>
+      ${st.rows.map((r, i) => `<div class="row" style="flex-wrap:wrap;gap:8px"><select class="input grow alcc" data-i="${i}" data-noi18n style="min-width:180px"><option value="">—</option>${opts.centers.filter((c) => c.active !== 0 || String(c.id) === r.cc).map((c) => `<option value="${c.id}" ${String(c.id) === r.cc ? 'selected' : ''} ${used.has(String(c.id)) && String(c.id) !== r.cc ? 'disabled' : ''}>${esc(ccLabel(c))}</option>`).join('')}</select>
+        <input class="input num alv" data-i="${i}" value="${esc(r.v)}" inputmode="decimal" style="max-width:130px" aria-label="${st.mode === 'PERCENT' ? 'Share %' : 'Amount (SAR)'}"><span class="muted" data-noi18n>${st.mode === 'PERCENT' ? '%' : 'SAR'}</span>
+        <span class="muted alother" data-noi18n style="min-width:110px"></span><button type="button" class="btn sm alrm" data-i="${i}" ${st.rows.length === 1 ? 'disabled' : ''}>Remove</button></div>`).join('')}
+      <div class="row" style="flex-wrap:wrap"><button type="button" class="btn sm" id="aladd">Add a cost center</button><button type="button" class="btn sm" id="aleq">Split equally</button>${opts.previous ? '<button type="button" class="btn sm" id="alprev">Same as last time</button>' : ''}<div class="grow"></div><div id="altot"></div></div>
+      ${opts.askTemplate && st.mode === 'PERCENT' ? `<label class="row" style="gap:8px"><input type="checkbox" id="altpl" ${st.template ? 'checked' : ''}><span>Use this split for the coming periods of this payment too</span></label>` : ''}
+      <div class="row"><div class="grow"></div><button type="button" class="btn" id="alx">Cancel</button><button type="button" class="btn primary" id="alsave">Save the split</button></div>`;
+    foot();
+    $$('.alcc', box).forEach((e) => { e.onchange = () => { st.rows[Number(e.dataset.i)].cc = e.value; draw(); }; });
+    $$('.alv', box).forEach((e) => { e.oninput = () => { st.rows[Number(e.dataset.i)].v = e.value; foot(); }; });
+    $$('.alrm', box).forEach((e) => { e.onclick = () => { st.rows.splice(Number(e.dataset.i), 1); draw(); }; });
+    const on = (sel, fn) => { const e = $(sel, box); if (e) e.onclick = fn; };
+    on('#aladd', () => { if (st.rows.length >= 30) return; st.rows.push({ cc: '', v: '' }); draw(); });
+    on('#aleq', () => { const n = st.rows.length; if (st.mode === 'PERCENT') { const each = Math.floor(10000 / n); st.rows.forEach((r, i) => { r.v = String((each + (i < 10000 - each * n ? 1 : 0)) / 100); }); } else { const each = Math.floor(opts.total_h / n); st.rows.forEach((r, i) => { r.v = sarIn(each + (i < opts.total_h - each * n ? 1 : 0)); }); } draw(); });
+    on('#alprev', () => { load(opts.previous.rows, opts.previous.mode); draw(); });
+    on('#alx', () => opts.cancel());
+    const m = $('#almode', box); if (m) m.onchange = () => { const was = st.mode; st.mode = m.value; st.rows.forEach((r) => { const n = num(r.v); r.v = !n || !opts.total_h ? '' : was === 'PERCENT' ? sarIn(Math.round((opts.total_h * n) / 100)) : String(Math.round((n * 1000000) / opts.total_h) / 100); }); draw(); };
+    const tp = $('#altpl', box); if (tp) tp.onchange = () => { st.template = tp.checked; };
+    on('#alsave', () => {
+      if (st.rows.some((r) => !r.cc)) return toast('Choose a cost center on every row', true);
+      busy($('#alsave', box), () => opts.save({ mode: st.mode, save_as_template: st.template && st.mode === 'PERCENT', rows: st.rows.map((r) => (st.mode === 'PERCENT' ? { cost_center_id: Number(r.cc), percent: r.v.trim() } : { cost_center_id: Number(r.cc), amount: r.v.trim() })) }));
+    });
+  };
+  draw();
+}
+async function openAllocEditor(main, opts) {
+  const box = $('#albox', main), centers = (await GET('/api/recurring/options')).cost_centers;
+  for (const r of opts.rows) if (!centers.some((c) => c.id === r.cost_center_id)) centers.push({ id: r.cost_center_id, code: r.code, name: r.name || '', active: 0 });
+  if (!centers.length) return toast('No cost centers yet. The administrator imports them first.', true);
+  box.hidden = false; $$('#aledit, #alreset, #alnote', main).forEach((e) => { e.hidden = true; });
+  allocEditor(box, { ...opts, centers, cancel: () => router() });
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ───────────────────────── due payments ─────────────────────────
@@ -259,7 +329,7 @@ async function DuePaymentDetail(main, { id }) {
       ${kv('Paid (SAR)', sar(o.paid_h))}
       ${kv('Still to pay (SAR)', `<b class="${o.outstanding_h && o.overdue ? 'neg' : ''}">${sar(o.outstanding_h)}</b>`)}
       ${kv('Category', catName(o.category_en, o.category_ar))}
-      ${kv('Cost center', o.cc_code ? `<span data-noi18n>${esc(ccLabel({ code: o.cc_code, name: o.cc_name }))}</span>` : '')}
+      ${kv(o.allocation.rows.length > 1 ? 'Cost centers' : 'Cost center', o.allocation.rows.length ? `<span data-noi18n>${esc(o.allocation.rows.length > 1 ? o.allocation.rows.map((r) => r.code).join(' · ') : ccLabel(o.allocation.rows[0]))}</span>` : '')}
       ${kv('Payment method', RC_METHOD[o.payment_method])}
       ${o.notes ? `<div class="full">${kv('Notes', esc(o.notes))}</div>` : ''}</div></div>
     <div class="card"><div class="card-h"><h2>Invoice</h2>${o.has_invoice && o.can_edit && !o.cancelled && !o.paid_h && !o.adjust_h ? '<button class="btn sm danger no-print" id="invx">Remove the invoice</button>' : ''}</div>
@@ -279,6 +349,7 @@ async function DuePaymentDetail(main, { id }) {
         <td>${esc(p.by_name)}<div class="muted">${fmtTime(p.recorded_at)}</div></td>
         <td>${p.reversed_at ? `<span class="badge b-REJECTED">Reversed</span><div class="muted">${esc(p.reversed_by_name || '')}: ${esc(p.reverse_reason || '')}</div>` : o.can_reverse ? `<button class="btn sm danger no-print" data-rev="${p.id}">Reverse</button>` : o.can_request ? `<button class="btn sm no-print" data-askrev="${p.id}">Ask to reverse</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">No payment recorded yet.</div>'}</div>
+    ${allocCard(o.allocation, o.can_edit, o.cancelled)}
     ${filesCard(o.files, o.can_edit, ['INVOICE', 'PAYMENT_PROOF', 'OTHER'])}
     ${o.requests.some((q) => q.status !== 'PENDING') ? `<div class="card"><div class="card-h"><h2>Earlier requests</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Asked</th><th>Request</th><th>Reason</th><th>Result</th></tr></thead><tbody>
       ${o.requests.filter((q) => q.status !== 'PENDING').map((q) => `<tr><td>${esc(q.requested_by_name)}<div class="muted">${fmtTime(q.requested_at)}</div></td><td>${CR_TYPE[q.type]}<div>${crDetail(q)}</div></td><td>${esc(q.reason)}</td>
@@ -325,6 +396,11 @@ async function DuePaymentDetail(main, { id }) {
   $$('[data-rev]', main).forEach((b) => { b.onclick = async () => { const reason = await modal({ title: 'Reverse this payment?', body: 'The payment stays on record, marked as reversed, and the amount becomes owed again.', ok: 'Reverse', okClass: 'danger', input: 'Reason' }); if (reason) send('POST', `/api/due-payment-entries/${b.dataset.rev}/reverse`, { reason }, 'Payment reversed'); }; });
   $$('[data-askrev]', main).forEach((b) => { b.onclick = async () => { const reason = await modal({ title: 'Ask to reverse this payment?', body: 'The CFO decides. Nothing changes until then.', ok: 'Send to the CFO', input: 'Reason' }); if (reason) ask({ type: 'PAYMENT_REVERSAL', payment_id: Number(b.dataset.askrev), reason }); }; });
   wireFiles(main, { occurrence_id: o.id });
+  const ale = $('#aledit', main), al = o.allocation;
+  if (ale) ale.onclick = () => openAllocEditor(main, { rows: al.rows, mode: al.mode || 'PERCENT', total_h: o.payable_h, allowAmount: !o.estimated, askTemplate: true, previous: al.previous,
+    save: async (body) => { await api('PUT', `/api/due-payments/${o.id}/allocation`, body); toast('Split saved'); router(); } });
+  const alr = $('#alreset', main);
+  if (alr) alr.onclick = async () => { if (!await modal({ title: 'Follow the recurring payment again?', body: 'The split set for this period is removed. The period goes back to the cost centers of the recurring payment.', ok: 'Remove the split', okClass: 'danger' })) return; try { await api('POST', `/api/due-payments/${o.id}/allocation/reset`, {}); toast('Split removed'); router(); } catch (err) { toast(err.message, true); } };
   wireRequests(main);
 }
 

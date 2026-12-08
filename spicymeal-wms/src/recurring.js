@@ -203,14 +203,38 @@ const monthlyCommitment = (d) => { const [u, n] = step(d); return Math.round(u =
 
 // ───────────────────────── settings ─────────────────────────
 const horizonDays = (db) => { const n = Number(meta(db, 'recurring.horizon_days')); return Number.isInteger(n) && n >= 35 && n <= 400 ? n : 60; };
+// Week start for the weekly report (0 = Sunday … 6 = Saturday; Saturday by default) and which reminders are shown.
+const REMINDER_KEYS = ['d7', 'd3', 'd1', 'd0', 'overdue'];
+const weekStart = (db) => { const n = Number(meta(db, 'recurring.week_start') ?? 6); return Number.isInteger(n) && n >= 0 && n <= 6 ? n : 6; };
+function reminderSettings(db) {
+  let saved = {}; try { saved = JSON.parse(meta(db, 'recurring.reminders') || '{}') || {}; } catch { saved = {}; }
+  return Object.fromEntries(REMINDER_KEYS.map((k) => [k, saved[k] === undefined ? true : !!saved[k]]));
+}
 function setHorizon(db, user, body) {
   admOnly(user);
-  const n = Number(body.horizon_days);
-  if (!Number.isInteger(n) || n < 35 || n > 400) throw bad('Choose between 35 and 400 days');
-  db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('recurring.horizon_days', String(n));
-  audit(db, user, 'SETTINGS_CHANGED', 'settings', null, `Recurring payments: due periods are created ${n} days ahead`);
-  generateAll(db);
-  return { horizon_days: n };
+  const put = db.prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+  const said = [];
+  return db.tx(() => {
+    if (body.horizon_days !== undefined) {
+      const n = Number(body.horizon_days);
+      if (!Number.isInteger(n) || n < 35 || n > 400) throw bad('Choose between 35 and 400 days');
+      put.run('recurring.horizon_days', String(n)); said.push(`due periods are created ${n} days ahead`);
+    }
+    if (body.week_start !== undefined) {
+      const w = Number(body.week_start);
+      if (!Number.isInteger(w) || w < 0 || w > 6) throw bad('Invalid first day of the week');
+      put.run('recurring.week_start', String(w)); said.push(`the week starts on ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][w]}`);
+    }
+    if (body.reminders !== undefined) {
+      if (!body.reminders || typeof body.reminders !== 'object' || Array.isArray(body.reminders)) throw bad('Invalid reminders');
+      const r = Object.fromEntries(REMINDER_KEYS.map((k) => [k, !!body.reminders[k]]));
+      put.run('recurring.reminders', JSON.stringify(r)); said.push(`reminders: ${REMINDER_KEYS.filter((k) => r[k]).join(', ') || 'none'}`);
+    }
+    if (!said.length) throw bad('Nothing to save');
+    audit(db, user, 'SETTINGS_CHANGED', 'settings', null, `Recurring payments: ${said.join('; ')}`);
+    if (body.horizon_days !== undefined) generateAll(db);
+    return { horizon_days: horizonDays(db), week_start: weekStart(db), reminders: reminderSettings(db) };
+  });
 }
 
 // ───────────────────────── occurrences: creation ─────────────────────────
@@ -249,7 +273,7 @@ function refreshFuture(db, d) {
 const hasHistory = (db, rid) => !!db.prepare(`SELECT 1 FROM payment_occurrences o WHERE o.recurring_payment_id=? AND (o.actual_amount_h IS NOT NULL OR EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)) LIMIT 1`).get(rid);
 
 // ───────────────────────── occurrences: reading ─────────────────────────
-const OCC_SELECT = `SELECT o.*, rp.code AS rp_code, rp.name, rp.payment_type, rp.payment_method, rp.frequency, rp.supplier_id, rp.active AS rp_active,
+const OCC_SELECT = `SELECT o.*, rp.code AS rp_code, rp.name, rp.payment_type, rp.payment_method, rp.frequency, rp.supplier_id, rp.active AS rp_active, rp.cost_center_id, rp.category_id,
     COALESCE(s.supplier_name, rp.beneficiary) AS payee, c.name_en AS category_en, c.name_ar AS category_ar, cc.code AS cc_code, cc.name AS cc_name,
     COALESCE((SELECT SUM(p.amount_h) FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL),0) AS paid_h,
     (SELECT MAX(p.paid_date) FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL) AS last_paid,
@@ -402,7 +426,7 @@ function recurringOptions(db, user) {
   return { suppliers: db.prepare('SELECT id, supplier_name FROM suppliers WHERE active=1 ORDER BY supplier_name').all(),
     categories: listCategories(db, user).categories,
     cost_centers: db.prepare('SELECT id, code, name, department, branch FROM cost_centers WHERE active=1 ORDER BY code COLLATE NOCASE').all(),
-    methods: METHODS, horizon_days: horizonDays(db) };
+    methods: METHODS, horizon_days: horizonDays(db), week_start: weekStart(db), reminders: reminderSettings(db) };
 }
 function getRecurring(db, user, rid) {
   canSee(user);
@@ -806,5 +830,5 @@ module.exports = {
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
   saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,
-  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT },
+  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT, monthlyCommitment, weekStart, reminderSettings, REMINDER_KEYS, RP_SELECT },
 };

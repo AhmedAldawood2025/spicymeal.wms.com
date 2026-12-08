@@ -175,7 +175,16 @@ Rent, salaries, electricity, government fees and every other payment that repeat
   - *Set aside*: money that is not one of the recurring payments (bank charges, supplier purchases, transfers) is set aside with a reason. A line typed or imported by mistake is voided by the CFO. Nothing is ever deleted.
   - *Reconciliation*: for each month — money out on the statement, matched, set aside, still to match, and payments recorded here that are not on any statement. When every line is matched or set aside the CFO closes the month, which locks it; only the CFO can reopen it, with a reason.
 
-Not built yet (next stage): splitting one expense across several cost centers, reports and reminders.
+**Splitting, reports and reminders (stage 4)**
+
+- **Split across cost centers.** A recurring payment can carry a standing split (for example 40% kitchen, 60% branches), and any single due period can be given its own split by percentage or by amount. Percentages must total exactly 100% and amounts must equal the amount to pay; anything else is refused with a message saying how much is over or missing. If an amount later changes so an amount split no longer fits, the period is flagged and the reports show the difference as "Not allocated" — it is never silently over-allocated.
+- **Payments Dashboard** (`Payments Dashboard` in the menu): due and paid this week and this month, overdue, invoices still to pay, bank lines waiting to be matched, monthly commitments, what is coming in 7 / 15 / 30 days, expected against actual, and breakdowns by category, cost center, who is paid, fixed/variable, month and week. Every breakdown ends in the same total, because each expense is counted once and shared out. Filters by date, category, cost center and payee; Excel and print/PDF.
+- **Payment Reports**: a weekly report, a monthly report (compared with the month before) and a side-by-side comparison of any two periods.
+- **Payment Calendar** with a month view, the overdue list and a calendar file (.ics) that opens in Outlook, Google Calendar or a phone.
+- **Reminders** 7, 3 and 1 day before, on the due date and when overdue. They appear inside the system (calendar page and home page) until the payment is made or marked as seen. **Nothing is sent by e-mail, SMS or WhatsApp** — no such service is connected.
+- **Expense Alerts**: "From the records" (late, invoice missing, invoice number repeated, invoice differs from the fixed amount) is kept separate from "Worth a look" (an amount well above its own average). Unusual does not mean wrong; the page says so.
+- The administrator sets the first day of the week and which reminders are shown under Settings.
+- Not included: a separate General Manager login. The administrator login already sees all of these screens read-only.
 
 ## Ordering rules for branches
 

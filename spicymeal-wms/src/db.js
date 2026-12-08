@@ -663,6 +663,29 @@ CREATE INDEX IF NOT EXISTS ix_tx_ref ON inventory_transactions(reference_type, r
 -- The ledger is append-only.
 CREATE TRIGGER IF NOT EXISTS tx_no_update BEFORE UPDATE ON inventory_transactions
 BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
+-- Recurring payments, stage 4: which cost centers bear an expense, and reminders a user has already seen.
+CREATE TABLE IF NOT EXISTS recurring_allocations (
+  id INTEGER PRIMARY KEY,
+  recurring_payment_id INTEGER NOT NULL REFERENCES recurring_payments(id),
+  cost_center_id INTEGER NOT NULL REFERENCES cost_centers(id),
+  percent_bp INTEGER NOT NULL CHECK (percent_bp BETWEEN 1 AND 10000),
+  UNIQUE (recurring_payment_id, cost_center_id)
+);
+CREATE TABLE IF NOT EXISTS occurrence_allocations (
+  id INTEGER PRIMARY KEY,
+  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  cost_center_id INTEGER NOT NULL REFERENCES cost_centers(id),
+  percent_bp INTEGER CHECK (percent_bp IS NULL OR percent_bp BETWEEN 1 AND 10000),
+  amount_h INTEGER CHECK (amount_h IS NULL OR amount_h > 0),
+  UNIQUE (occurrence_id, cost_center_id)
+);
+CREATE TABLE IF NOT EXISTS reminder_reads (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  stage TEXT NOT NULL,
+  seen_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, occurrence_id, stage)
+);
 -- Recurring payments, stage 3: the bank statement. Nothing here talks to a bank: a statement only records what the bank already did.
 CREATE TABLE IF NOT EXISTS bank_accounts (
   id INTEGER PRIMARY KEY,
@@ -985,7 +1008,7 @@ const LATE_COLUMNS = {
   production_lines: ['weight_g INTEGER'],
   payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
-  payment_occurrences: ['invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
+  payment_occurrences: ['alloc_mode TEXT', 'alloc_by INTEGER REFERENCES users(id)', 'alloc_at TEXT', 'invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
     'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)'],
   occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
 };

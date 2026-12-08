@@ -11,6 +11,8 @@ const F = require('./finance');
 const PY = require('./payables');
 const RC = require('./recurring');
 const BK = require('./bank');
+const AL = require('./allocation');
+const PR = require('./payreports');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -272,12 +274,15 @@ route('GET', '/api/recurring', RSEE, ({ db, user, query }) => RC.listRecurring(d
 route('GET', '/api/recurring/options', RSEE, ({ db, user }) => RC.recurringOptions(db, user));
 route('PUT', '/api/recurring/settings', [ADM], ({ db, user, body }) => RC.setHorizon(db, user, body));
 route('POST', '/api/recurring', FIN, ({ db, user, body }) => RC.createRecurring(db, user, body));
-route('GET', '/api/recurring/:id', RSEE, ({ db, user, params }) => RC.getRecurring(db, user, params.id));
+route('GET', '/api/recurring/:id', RSEE, ({ db, user, params }) => { const d = RC.getRecurring(db, user, params.id); d.allocation_template = AL.templateOf(db, d.id); return d; });
+route('PUT', '/api/recurring/:id/allocation', FIN, ({ db, user, params, body }) => AL.setTemplate(db, user, params.id, body));
 route('PUT', '/api/recurring/:id', FIN, ({ db, user, params, body }) => RC.updateRecurring(db, user, params.id, body));
 route('POST', '/api/recurring/:id/active', FIN, ({ db, user, params, body }) => RC.setRecurringActive(db, user, params.id, body));
 route('POST', '/api/recurring/:id/due-payments', FIN, ({ db, user, params, body }) => RC.addOccurrence(db, user, params.id, body));
 route('GET', '/api/due-payments', RSEE, ({ db, user, query }) => RC.listOccurrences(db, user, query));
-route('GET', '/api/due-payments/:id', RSEE, ({ db, user, params }) => RC.getOccurrence(db, user, params.id));
+route('GET', '/api/due-payments/:id', RSEE, ({ db, user, params }) => { const o = RC.getOccurrence(db, user, params.id); o.allocation = AL.ofOccurrence(db, o); return o; });
+route('PUT', '/api/due-payments/:id/allocation', FIN, ({ db, user, params, body }) => AL.setOccurrence(db, user, params.id, body));
+route('POST', '/api/due-payments/:id/allocation/reset', FIN, ({ db, user, params }) => AL.resetOccurrence(db, user, params.id));
 route('PUT', '/api/due-payments/:id', FIN, ({ db, user, params, body }) => RC.updateOccurrence(db, user, params.id, body));
 route('POST', '/api/due-payments/:id/cancel', FIN, ({ db, user, params, body }) => RC.cancelOccurrence(db, user, params.id, body));
 route('POST', '/api/due-payments/:id/payments', FIN, ({ db, user, params, body }) => RC.recordPayment(db, user, params.id, body));
@@ -292,6 +297,15 @@ route('POST', '/api/change-requests/:id/withdraw', [ACC], ({ db, user, params })
 route('POST', '/api/finance-files', FIN, ({ db, user, body }) => RC.addFile(db, user, body), { maxBody: 7.5e6 });
 route('GET', '/api/finance-files/:id', RSEE, ({ db, user, params }) => RC.getFile(db, user, params.id));
 route('POST', '/api/finance-files/:id/remove', FIN, ({ db, user, params, body }) => RC.removeFile(db, user, params.id, body));
+// Recurring payments: dashboard, reports, calendar, reminders and alerts — read-only figures added up from the records
+route('GET', '/api/pay/dashboard', RSEE, ({ db, user, query }) => PR.dashboard(db, user, query));
+route('GET', '/api/pay/weekly', RSEE, ({ db, user, query }) => PR.weekly(db, user, query));
+route('GET', '/api/pay/monthly', RSEE, ({ db, user, query }) => PR.monthly(db, user, query));
+route('GET', '/api/pay/compare', RSEE, ({ db, user, query }) => PR.compare(db, user, query));
+route('GET', '/api/pay/calendar', RSEE, ({ db, user, query }) => PR.calendar(db, user, query));
+route('GET', '/api/pay/alerts', RSEE, ({ db, user }) => PR.alerts(db, user));
+route('GET', '/api/pay/reminders', RSEE, ({ db, user }) => PR.reminders(db, user));
+route('POST', '/api/pay/reminders/read', RSEE, ({ db, user, body }) => PR.markReminders(db, user, body));
 // Bank statement: import, matching and monthly reconciliation (role checks are repeated inside bank.js)
 route('GET', '/api/bank/accounts', RSEE, ({ db, user }) => BK.listAccounts(db, user));
 route('POST', '/api/bank/accounts', [CFO], ({ db, user, body }) => BK.saveAccount(db, user, null, body));

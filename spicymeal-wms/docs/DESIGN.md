@@ -445,7 +445,7 @@ The features of the separate "Repay" application are being rebuilt inside the WM
 - Definition vs. period: editing a definition updates only future periods nobody has touched (no payment, no bill amount, not edited, not cancelled). Once a payment or bill amount exists, the start date and frequency are frozen. Switching off removes untouched future periods and keeps the rest.
 - Amounts: payable = the period's bill amount if entered, else the expected amount; a variable period without a bill amount is an estimate and cannot be paid. Status is derived, never stored: Upcoming, Due (within 7 days), Partly paid, Paid (paid ≥ payable), Overdue, Cancelled. Payments cannot exceed what is outstanding or be dated in the future; they are reversed, never deleted (trigger).
 - `payables()` adds open periods that are overdue or due within 30 days as kind `RECURRING`.
-- Later stage: 4 — allocation across several cost centers, reports, reminders, calendar file.
+- Stage 4 (allocation across several cost centers, reports, reminders, calendar file) is described in §26.
 
 ## 24. Invoices, approvals, adjustments and documents — v13.0 (stage 2 of 4)
 
@@ -469,7 +469,18 @@ The features of the separate "Repay" application are being rebuilt inside the WM
 - Closing: only the CFO, only after the month has ended, only when no debit of the month is open. A closed month rejects imports, typed lines, matching, undoing, setting aside, voiding and the reversal of a payment matched in it, until the CFO reopens it with a reason.
 - Roles: ACCOUNTANT and CFO import, type lines, match, undo and set aside; CFO alone manages accounts, voids lines, closes and reopens months; ADMIN reads only. All checks are on the server.
 
-## 26. Recommendations — NOT built (flagged per brief)
+## 26. Cost center split, dashboard, reports and reminders — v15.0 (stage 4 of 4)
+
+- **Tables:** `recurring_allocations` (standing split, percent in basis points), `occurrence_allocations` (per-period split, percent and/or amount), `reminder_reads`. `payment_occurrences` gains `alloc_mode`, `alloc_by`, `alloc_at`.
+- **Resolution order** (`src/allocation.js` `resolve`): the period's own split → the recurring payment's standing split → its single cost center → none. Amounts are shared by largest remainder so the slices always add up to the payable amount to the halala. A by-amount split that no longer matches is reported as a problem; the shortfall becomes a "Not allocated" slice and an excess is scaled down for reporting, so no report can count more than the expense.
+- **Rules:** percent must total exactly 100%; amounts must equal the payable amount; estimates can only be split by percent. Only accounts and the CFO can change a split; every change is audited.
+- **Reports** (`src/payreports.js`): one `facts()` pass produces expense slices and payment slices; all breakdowns (category, cost center, payee, type, month, week) are sums of the same slices, so they reconcile by construction — the automated test checks this. Nothing is stored; every figure is computed from the records on each request.
+- **Reminders** are derived on request from due dates and the enabled thresholds (7/3/1 days, due date, overdue); there is no background job and no outbound message. `reminder_reads` only remembers who has seen what.
+- **Alerts** are labelled FACT (not settled, missing invoice, repeated invoice number, differs from fixed amount) or POSSIBLE (≥25% and ≥SAR 100 above the average of earlier invoiced periods; cost center ≥50% and ≥SAR 500 above its three-month average). The screen never calls a POSSIBLE alert an error.
+- **Calendar file** is built in the browser from the same data the page shows.
+- **Not built:** e-mail/SMS/WhatsApp delivery (no authorised integration); a General Manager role (would need a rebuild of the users table; the administrator login reads these screens).
+
+## 27. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

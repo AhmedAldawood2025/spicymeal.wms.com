@@ -153,10 +153,13 @@ async function AdminSettings(main) {
   <form class="card card-b stack" id="pf4" style="max-width:520px;margin-top:16px">
     <div><h3 style="margin:0 0 4px">Recurring payments</h3><div class="muted">Due periods of rent, salaries, bills and other recurring payments are created ahead of time, so they show in the calendar before they fall due.</div></div>
     <label class="f">Create due periods this many days ahead<input class="input" name="horizon_days" type="number" min="35" max="400" value="${rc.horizon_days}" required></label>
+    <label class="f">The week in the weekly report starts on<select class="input" name="week_start">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => opt(i, d, rc.week_start)).join('')}</select></label>
+    <div><div class="k">Show a reminder</div><div class="row" style="flex-wrap:wrap;gap:6px 18px">${[['d7', '7 days before'], ['d3', '3 days before'], ['d1', '1 day before'], ['d0', 'On the due date'], ['overdue', 'When overdue']].map(([k, l]) => `<label class="row" style="gap:6px"><input type="checkbox" name="rem_${k}" ${rc.reminders[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <div class="muted" style="margin-top:6px">Reminders appear inside the system only. Nothing is sent by e-mail, SMS or WhatsApp.</div></div>
     <div class="row"><a href="#/cost-centers">Cost Centers</a><a href="#/expense-categories">Expense Categories</a><div class="grow"></div><button class="btn primary">Save</button></div></form>`;
   $('#pf4', main).onsubmit = async (e) => {
     e.preventDefault();
-    await busy($('button', e.target), async () => { await api('PUT', '/api/recurring/settings', { horizon_days: Number(new FormData(e.target).get('horizon_days')) }); toast('Settings saved'); router(); });
+    await busy($('button', e.target), async () => { const fd = new FormData(e.target); await api('PUT', '/api/recurring/settings', { horizon_days: Number(fd.get('horizon_days')), week_start: Number(fd.get('week_start')), reminders: Object.fromEntries(['d7', 'd3', 'd1', 'd0', 'overdue'].map((k) => [k, fd.get('rem_' + k) === 'on'])) }); toast('Settings saved'); router(); });
   };
   $('#pf3', main).onsubmit = async (e) => {
     e.preventDefault();

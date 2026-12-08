@@ -1815,3 +1815,123 @@ test('Recurring payments stage 3 — bank statement import, duplicates, matching
   assert.equal(BK.parseDate('01-Feb-2026'), '2026-02-01'); assert.equal(BK.parseDate('03/04/2026', 'MDY'), '2026-03-04'); assert.equal(BK.parseDate('31/02/2026'), null);
   assert.equal(BK.guessOrder(['01/25/2026', '02/03/2026']), 'MDY');
 });
+
+test('Recurring payments stage 4 — cost center split, dashboard and reports that reconcile, reminders, alerts', () => {
+  const RC = require('../src/recurring'), AL = require('../src/allocation'), PR = require('../src/payreports');
+  const { db, acc, cfo, user } = setup();
+  const admin = user('admin');
+  RC.importCostCenters(db, admin, { file_name: 'cc.xlsx', confirm: true, rows: ['A', 'B', 'C', 'D', 'E'].map((c, i) => ({ row_number: i + 2, code: `00${i + 1}`, name: `Center ${c}` })) });
+  const cc = Object.fromEntries(RC.listCostCenters(db, acc, {}).cost_centers.map((c) => [c.name.slice(-1), c.id]));
+  const cats = RC.listCategories(db, acc).categories, util = cats.find((c) => c.name_en === 'Utilities').id, other = cats.find((c) => c.name_en !== 'Utilities').id;
+  const M0 = D.slice(0, 7), start = RC.addMonths(`${M0}-01`, -4);
+  const power = RC.createRecurring(db, acc, { name: 'Electricity', category_id: util, payment_type: 'VARIABLE', frequency: 'MONTHLY', start_date: start, backfill: true, beneficiary: 'Saudi Electricity', expected_amount: '20000', payment_method: 'SADAD' });
+  const rent = RC.createRecurring(db, acc, { name: 'Rent', category_id: other, payment_type: 'FIXED', frequency: 'MONTHLY', start_date: start, backfill: true, beneficiary: 'Al Noor', expected_amount: '9000', cost_center_id: cc.E, payment_method: 'BANK_TRANSFER' });
+  const occs = (rid) => RC.getRecurring(db, acc, rid).occurrences.filter((o) => o.due_date <= `${M0}-01`).reverse();
+  const P = occs(power.id), R = occs(rent.id);
+  const alloc = (o) => AL.ofOccurrence(db, RC.getOccurrence(db, acc, o.id));
+
+  // one cost center: the whole expense; none: everything is "not allocated"
+  assert.equal(alloc(R[0]).source, 'SINGLE'); assert.equal(alloc(R[0]).rows[0].amount_h, 900000);
+  assert.equal(alloc(P[0]).source, 'NONE'); assert.equal(alloc(P[0]).unallocated_h, 2000000);
+
+  // split across four by percentage: 20 / 15 / 40 / 25 of 20,000
+  RC.saveInvoice(db, acc, P[0].id, { amount: '20000', invoice_no: 'E-1', invoice_date: P[0].due_date });
+  const four = [['A', '20'], ['B', '15'], ['C', '40'], ['D', '25']].map(([k, p]) => ({ cost_center_id: cc[k], percent: p }));
+  assert.throws(() => AL.setOccurrence(db, admin, P[0].id, { mode: 'PERCENT', rows: four }), /Accounts access/);
+  assert.throws(() => AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four.slice(0, 3) }), /add up to 75% — they must add up to exactly 100%/);
+  assert.throws(() => AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: [...four, four[0]] }), /listed twice/);
+  AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four });
+  let a = alloc(P[0]);
+  assert.deepEqual(a.rows.map((r) => r.amount_h), [400000, 300000, 800000, 500000]); assert.equal(a.unallocated_h, 0); assert.equal(a.source, 'OWN');
+  // by amount: never more, never less than the invoice
+  const amt = (list) => list.map(([k, v]) => ({ cost_center_id: cc[k], amount: v }));
+  assert.throws(() => AL.setOccurrence(db, acc, P[0].id, { mode: 'AMOUNT', rows: amt([['A', '12000'], ['B', '9000']]) }), /SAR 1,000.00 too much/);
+  assert.throws(() => AL.setOccurrence(db, acc, P[0].id, { mode: 'AMOUNT', rows: amt([['A', '12000'], ['B', '7000']]) }), /SAR 1,000.00 is not allocated yet/);
+  assert.throws(() => AL.setOccurrence(db, acc, P[1].id, { mode: 'AMOUNT', rows: amt([['A', '20000']]) }), /Record the invoice first/);
+  AL.setOccurrence(db, acc, P[0].id, { mode: 'AMOUNT', rows: amt([['A', '12000'], ['B', '8000']]) });
+  // the invoice goes down afterwards: the split no longer fits and says so — reports still add up to the real amount
+  RC.saveInvoice(db, acc, P[0].id, { amount: '18000', invoice_no: 'E-1', invoice_date: P[0].due_date });
+  a = alloc(P[0]);
+  assert.equal(a.problem, true); assert.equal(a.unallocated_h, -200000);
+  AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four, save_as_template: true });
+  // the standing split now applies to periods without their own; a period can go back to it
+  assert.equal(alloc(P[1]).source, 'TEMPLATE'); assert.equal(AL.templateOf(db, power.id).length, 4);
+  AL.resetOccurrence(db, acc, P[0].id);
+  assert.equal(alloc(P[0]).source, 'TEMPLATE'); assert.deepEqual(alloc(P[0]).rows.map((r) => r.amount_h), [360000, 270000, 720000, 450000]);
+  assert.equal(alloc(P[1]).previous, null);
+  AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four });
+  assert.equal(alloc(P[1]).previous.rows.length, 4);
+  // odd halalas are never lost: 100.01 in three thirds
+  assert.deepEqual(AL.distribute(10001, [1, 1, 1]), [3334, 3334, 3333]);
+
+  // part payment, then the rest: paid is shared between the centers in the same proportions, never counted twice
+  RC.recordPayment(db, acc, P[0].id, { amount: '10000', paid_date: D, reference: 'P-1' });
+  a = alloc(P[0]);
+  assert.deepEqual(a.rows.map((r) => r.paid_h), [200000, 150000, 400000, 250000]);
+  RC.recordPayment(db, acc, P[0].id, { amount: '8000', paid_date: D, reference: 'P-2' });
+  assert.equal(RC.getOccurrence(db, acc, P[0].id).status, 'PAID');
+  RC.recordPayment(db, acc, R[0].id, { amount: '9000', paid_date: D, reference: 'R-1' });
+
+  // dashboard: every breakdown adds up to the same totals, and those equal the records
+  const wide = { from: start, to: S.addDays(D, 400) };
+  const d = PR.dashboard(db, cfo, wide), sum = (list, k) => list.reduce((x, r) => x + r[k], 0);
+  const raw = db.prepare('SELECT COALESCE(SUM(amount_h),0) n FROM occurrence_payments WHERE reversed_at IS NULL').get().n;
+  assert.equal(raw, 2700000);
+  for (const k of ['by_category', 'by_cost_center', 'by_payee', 'by_type', 'by_month']) { assert.equal(sum(d[k], 'expense_h'), d.range.expense_h, k); assert.equal(sum(d[k], 'paid_h'), raw, k); }
+  assert.equal(d.range.paid_h, raw);
+  const live = RC.listOccurrences(db, acc, { view: 'ALL' }).rows.filter((o) => !o.cancelled);
+  assert.equal(d.range.expense_h, live.reduce((x, o) => x + o.payable_h, 0));
+  assert.equal(d.overview.outstanding_h, live.reduce((x, o) => x + o.outstanding_h, 0));
+  assert.equal(d.overview.commitments.monthly_h, 2900000);
+  // filtered by one cost center: only its share
+  const dA = PR.dashboard(db, cfo, { ...wide, cost_center_id: cc.A });
+  assert.equal(dA.range.paid_h, 360000); assert.equal(dA.overview.commitments.monthly_h, 400000);
+  assert.equal(PR.dashboard(db, cfo, { ...wide, cost_center_id: cc.E }).range.paid_h, 900000);
+  const parts = ['A', 'B', 'C', 'D', 'E'].reduce((x, k) => x + PR.dashboard(db, cfo, { ...wide, cost_center_id: cc[k] }).range.expense_h, 0) + PR.dashboard(db, cfo, { ...wide, cost_center_id: 'none' }).range.expense_h;
+  assert.equal(parts, d.range.expense_h);
+  assert.equal(PR.dashboard(db, cfo, { ...wide, category_id: util }).range.paid_h, 1800000);
+  assert.throws(() => PR.dashboard(db, user('warehouse'), {}), /do not have access/);
+
+  // weekly report: Saturday to Friday unless changed; what is due and what was settled in that week
+  assert.deepEqual(PR.weekRange('2026-12-08', 6), { from: '2026-12-05', to: '2026-12-11' });
+  assert.deepEqual(PR.weekRange('2026-12-08', 0), { from: '2026-12-06', to: '2026-12-12' });
+  const w = PR.weekly(db, acc, { date: D });
+  assert.equal(w.totals.paid_h, raw); assert.equal(w.settled.length, 3);
+  assert.equal(sum(w.by_cost_center, 'paid_h'), raw);
+  assert.throws(() => RC.setHorizon(db, acc, { week_start: 0 }), /Only the administrator/);
+  RC.setHorizon(db, admin, { week_start: 0 });
+  assert.equal(PR.weekly(db, acc, { date: D }).week_start, 0);
+  // monthly report and month-on-month
+  const mo = PR.monthly(db, acc, { month: M0 }), pm = PR.monthly(db, acc, { month: mo.previous_month });
+  assert.equal(mo.previous.expense_h, pm.totals.expense_h);
+  assert.equal(sum(mo.by_category, 'expense_h'), mo.totals.expense_h); assert.equal(sum(mo.by_category, 'b_expense_h'), mo.previous.expense_h);
+  assert.equal(sum(mo.payees, 'paid_h'), mo.totals.paid_h);
+  const cmp = PR.compare(db, acc, { a_from: `${M0}-01`, a_to: S.addDays(RC.addMonths(`${M0}-01`, 1), -1), b_from: `${mo.previous_month}-01`, b_to: S.addDays(`${M0}-01`, -1), group: 'cc', cc_ids: `${cc.A},${cc.E}` });
+  assert.equal(cmp.rows.length, 2); assert.equal(cmp.a.expense_h, mo.totals.expense_h);
+
+  // overdue: an unpaid past period is overdue by the right number of days and appears in the alerts as a fact
+  const late = R[1], al = PR.alerts(db, acc);
+  const ns = al.alerts.find((x) => x.kind === 'NOT_SETTLED' && x.occurrence_id === late.id);
+  assert.equal(ns.days, Math.round((Date.parse(D) - Date.parse(late.due_date)) / 86400000)); assert.equal(ns.certainty, 'FACT'); assert.equal(ns.diff_h, 900000);
+  assert.ok(al.alerts.some((x) => x.kind === 'MISSING_INVOICE' && x.occurrence_id === P[1].id));
+  // an invoice well above this payment's own history is "possible", never a fact
+  RC.saveInvoice(db, acc, P[1].id, { amount: '18000', invoice_no: 'E-2', invoice_date: P[1].due_date });
+  RC.saveInvoice(db, acc, P[2].id, { amount: '30000', invoice_no: 'E-3', invoice_date: P[2].due_date });
+  const jump = PR.alerts(db, acc).alerts.find((x) => x.kind === 'ABOVE_AVERAGE' && x.occurrence_id === P[2].id);
+  assert.equal(jump.certainty, 'POSSIBLE'); assert.equal(jump.compare_h, 1800000); assert.equal(jump.pct, 67);
+
+  // reminders: shown until read, per person; switching a reminder off removes it
+  let rm = PR.reminders(db, acc);
+  const mine = rm.items.find((i) => i.id === late.id);
+  assert.equal(mine.stage, 'overdue'); assert.equal(mine.read, false);
+  PR.markReminders(db, acc, { occurrence_id: late.id, stage: 'overdue' });
+  assert.equal(PR.reminders(db, acc).items.find((i) => i.id === late.id).read, true);
+  assert.equal(PR.reminders(db, cfo).items.find((i) => i.id === late.id).read, false);
+  PR.markReminders(db, cfo, { all: true }); assert.equal(PR.unreadReminders(db, cfo), 0);
+  RC.setHorizon(db, admin, { reminders: { d7: true, d3: false, d1: false, d0: false, overdue: false } });
+  rm = PR.reminders(db, acc);
+  assert.ok(!rm.items.some((i) => i.stage === 'overdue')); assert.ok(rm.items.every((i) => i.stage === 'd7'));
+  // calendar: every due period of the month, paid ones included
+  const cal = PR.calendar(db, admin, { month: M0 });
+  assert.ok(cal.rows.length >= 2); assert.ok(cal.rows.every((r) => r.due_date.startsWith(M0)));
+});

@@ -636,7 +636,7 @@ function financeHome(db, user) {
     to_pay_h: db.prepare("SELECT COALESCE(SUM(total_h),0) n FROM payment_requests WHERE status IN ('SUBMITTED','APPROVED')").get().n,
     paid_this_month_h: db.prepare("SELECT COALESCE(SUM(total_h),0) n FROM payment_requests WHERE status='PAID' AND substr(paid_date,1,7)=?").get(m).n,
     ...(() => { const PY = require('./payables'); const pb = PY.payables(db, user).buckets;
-      return { overdue_h: pb.OVERDUE.amount_h, overdue_count: pb.OVERDUE.count, due_week_h: pb.THIS_WEEK.amount_h, over_budget: PY.overBudget(db, user), waiting_owner: PY.waitingOwnerCount(db), change_requests: require('./recurring').pendingChanges(db), bank_to_match: require('./bank').toMatchCount(db) }; })(),
+      return { overdue_h: pb.OVERDUE.amount_h, overdue_count: pb.OVERDUE.count, due_week_h: pb.THIS_WEEK.amount_h, over_budget: PY.overBudget(db, user), waiting_owner: PY.waitingOwnerCount(db), change_requests: require('./recurring').pendingChanges(db), bank_to_match: require('./bank').toMatchCount(db), reminders: require('./payreports').unreadReminders(db, user) }; })(),
     last_closed: db.prepare('SELECT month FROM periods WHERE locked=1 ORDER BY month DESC LIMIT 1').get()?.month || null,
     top_branches: monthSummary.branches.filter((b) => b.total_value_h).sort((a, b) => b.total_value_h - a.total_value_h).slice(0, 5),
   };
