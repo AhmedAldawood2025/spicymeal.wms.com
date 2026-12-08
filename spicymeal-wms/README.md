@@ -175,7 +175,7 @@ The list of everyone who works for the company. **Only the administrator can ope
 
 Not built yet: schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
 
-**Schedules (stage 3).** Staff → Schedules. A schedule is loaded from the owner's own plan file (the cashier and support-services plan, or the call-center plan) **exactly as it is**: nothing is worked out, filled in or corrected, and a file that does not fit is refused whole with the reasons. The file's version number and change log come with it.
+**Schedules (stage 3).** Staff → Schedules (address `#/staff/schedules`; the maintenance supervisor's own Schedules screen is separate). A schedule is loaded from the owner's own plan file (the cashier and support-services plan, or the call-center plan) **exactly as it is**: nothing is worked out, filled in or corrected, and a file that does not fit is refused whole with the reasons. The file's version number and change log come with it.
 
 - **See it** by person (a grid of days), by branch (day cashier, evening cashier, support), or one person at a time.
 - **Change it** one person's day at a time. Every change raises the version and is written to the change log with what it was before, who changed it and why. "Put back" restores a day as one more change; nothing is erased.

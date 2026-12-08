@@ -9,18 +9,18 @@ const SC_DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
 const SC_DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const scDow = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
 const scDM = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const scGo = (id, q) => { location.hash = `#/schedules/${id}?${qs(q)}`; };
+const scGo = (id, q) => { location.hash = `#/staff/schedules/${id}?${qs(q)}`; };
 const scWeeks = (days) => { const w = []; for (let i = 0; i < days.length; i += 7) w.push(days.slice(i, i + 7)); return w; };
 const scWho = (p) => `<span class="code" data-noi18n>${esc(p.staff_no)}</span> <span data-noi18n>${esc(p.name)}</span>`;
 const scFirst = (p) => `<span class="code" data-noi18n>${esc(p.staff_no)}</span> <span data-noi18n>${esc(String(p.name).trim().split(/\s+/)[0] || '')}</span>`;
 const scChip = (s, who) => `<div class="sc-k sc-${s.kind}"${s.note ? ` title="${esc(s.note)}"` : ''}><b>${SC_KIND[s.kind]}</b>${who ? ' ' + who : s.place_label ? ` <span data-noi18n>${esc(s.place_label)}</span>` : ''}${s.note ? '<i class="sc-dot" data-noi18n>•</i>' : ''}</div>`;
 const scSaid = (l) => (l && l.length ? l.map((s) => `<span class="sc-k sc-${s.kind}"><b>${SC_KIND[s.kind]}</b>${s.place_label ? ` <span data-noi18n>${esc(s.place_label)}</span>` : ''}${s.from && s.to ? ` <span data-noi18n>${esc(s.from)}–${esc(s.to)}</span>` : ''}</span>`).join(' ') : '<span class="sc-k sc-off">Day off</span>');
 
-async function Schedules(main) {
+async function StaffSchedules(main) {
   const r = await GET('/api/schedules');
-  const row = (s) => `<tr><td><a href="#/schedules/${s.id}"><b data-noi18n>${esc(s.name)}</b></a></td><td>${SC_FOR[s.kind]}</td><td>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</td><td class="num">${s.version}</td><td class="num">${s.people}</td><td class="num">${s.shifts}</td>
+  const row = (s) => `<tr><td><a href="#/staff/schedules/${s.id}"><b data-noi18n>${esc(s.name)}</b></a></td><td>${SC_FOR[s.kind]}</td><td>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</td><td class="num">${s.version}</td><td class="num">${s.people}</td><td class="num">${s.shifts}</td>
     <td>${s.status === 'ARCHIVED' ? '<span class="badge b-DRAFT">Put away</span>' : '<span class="badge b-RECEIVED">In use</span>'}</td><td>${fmtTime(s.updated_at)}</td></tr>`;
-  main.innerHTML = head('Schedules', 'Who works where on which day. A schedule is loaded from your own plan file exactly as it is, and every change after that is kept in its change log.', '<a class="btn primary" href="#/schedules/import">Load a schedule file</a>') + stNav('#/schedules') + `<div class="card">
+  main.innerHTML = head('Schedules', 'Who works where on which day. A schedule is loaded from your own plan file exactly as it is, and every change after that is kept in its change log.', '<a class="btn primary" href="#/staff/schedules/import">Load a schedule file</a>') + stNav('#/staff/schedules') + `<div class="card">
     ${r.schedules.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Schedule</th><th>For</th><th>Days</th><th class="num">Version</th><th class="num">People</th><th class="num">Shifts</th><th>Status</th><th>Last change</th></tr></thead><tbody>${r.schedules.map(row).join('')}</tbody></table></div>`
     : '<div class="empty">No schedule is loaded yet. Use "Load a schedule file" to bring in your current plan.</div>'}</div>`;
 }
@@ -28,7 +28,7 @@ async function Schedules(main) {
 // ───────────────────────── loading a file ─────────────────────────
 async function ScheduleImport(main) {
   let plan = null, file = '', choices = {}, agents = {};
-  main.innerHTML = head('Load a schedule file', 'Brings in a schedule exactly as it is in the file. Nothing is worked out, filled in or corrected.', '<a class="btn" href="#/schedules">Back</a>') + stNav('#/schedules') + `<div class="stack">
+  main.innerHTML = head('Load a schedule file', 'Brings in a schedule exactly as it is in the file. Nothing is worked out, filled in or corrected.', '<a class="btn" href="#/staff/schedules">Back</a>') + stNav('#/staff/schedules') + `<div class="stack">
     <div class="card card-b"><label class="f">Schedule file (.json)<input class="input" type="file" id="scf" accept=".json,application/json"></label>
       <div class="muted" style="margin-top:8px">Either the cashier and support services plan, or the call center plan. The file stays on this computer until you press Load.</div></div><div id="scprev"></div></div>`;
   const box = $('#scprev', main);
@@ -56,7 +56,7 @@ async function ScheduleImport(main) {
     for (const b of $$('.scsug', box)) b.onclick = () => { const sel = $(`.scag[data-i="${b.dataset.i}"]`, box); sel.value = b.dataset.v; sel.onchange(); b.remove(); };
     $('#scgo', box).onclick = (e) => busy(e.target, async () => {
       if (!(await modal({ title: 'Load this schedule?', body: '<span>The schedule will be saved exactly as it is in the file.</span>', ok: 'Load' }))) return;
-      const r = await api('POST', '/api/schedules/import', { plan_text: plan, file_name: file, choices, agents, name: $('#scname', box).value, confirm: true }); toast('Loaded'); location.hash = '#/schedules/' + r.id;
+      const r = await api('POST', '/api/schedules/import', { plan_text: plan, file_name: file, choices, agents, name: $('#scname', box).value, confirm: true }); toast('Loaded'); location.hash = '#/staff/schedules/' + r.id;
     });
   };
   $('#scf', main).onchange = async (e) => {
@@ -126,16 +126,16 @@ async function ScheduleView(main, { id }, query) {
   const days = week === 'all' ? d.days : weeks[week];
   const q = { view, job, week }, by = scIndex(d);
   const people = d.people.filter((p) => p.job === job), find = (j, sid) => d.people.find((p) => p.job === j && p.staff_id === Number(sid));
-  const tab = (v, l) => `<a href="#/schedules/${s.id}?${qs({ ...q, view: v })}" class="${view === v ? 'on' : ''}">${l}</a>`;
-  const jobSeg = d.jobs.length > 1 && ['people', 'person'].includes(view) ? `<div class="seg">${d.jobs.map((j) => `<a href="#/schedules/${s.id}?${qs({ ...q, job: j, person: '' })}" class="${job === j ? 'on' : ''}">${SC_JOB[j]}</a>`).join('')}</div>` : '';
+  const tab = (v, l) => `<a href="#/staff/schedules/${s.id}?${qs({ ...q, view: v })}" class="${view === v ? 'on' : ''}">${l}</a>`;
+  const jobSeg = d.jobs.length > 1 && ['people', 'person'].includes(view) ? `<div class="seg">${d.jobs.map((j) => `<a href="#/staff/schedules/${s.id}?${qs({ ...q, job: j, person: '' })}" class="${job === j ? 'on' : ''}">${SC_JOB[j]}</a>`).join('')}</div>` : '';
   const weekSel = ['people', 'places'].includes(view) ? `<label class="row" style="gap:6px"><span>Week</span><select class="input" id="scweek" style="width:auto">${weeks.map((w, i) => `<option value="${i}" ${week === i ? 'selected' : ''} data-noi18n>${scDM(w[0])} – ${scDM(w[w.length - 1])}</option>`).join('')}<option value="all" ${week === 'all' ? 'selected' : ''}>All days</option></select></label>` : '';
   const th = (day) => `<th class="sc-d${day === today ? ' sc-today' : ''}"><span>${SC_DOW3[scDow(day)]}</span><br><span data-noi18n>${scDM(day)}</span></th>`;
-  const tile = (n, label, bad) => `<a class="card tile${bad && n ? ' hot' : ''}" href="#/schedules/${s.id}?${qs({ ...q, view: 'look' })}"><div class="v" data-noi18n>${n}</div><div class="l">${label}</div></a>`;
+  const tile = (n, label, bad) => `<a class="card tile${bad && n ? ' hot' : ''}" href="#/staff/schedules/${s.id}?${qs({ ...q, view: 'look' })}"><div class="v" data-noi18n>${n}</div><div class="l">${label}</div></a>`;
   let body = '';
 
   if (view === 'people') {
     body = `<div class="card">${people.length ? `<div class="tbl-wrap sc-wrap"><table class="sc"><thead><tr><th class="sc-who">Person</th>${days.map(th).join('')}</tr></thead><tbody>
-      ${people.map((p) => `<tr><th class="sc-who"><a href="#/schedules/${s.id}?${qs({ ...q, view: 'person', person: p.staff_id })}">${scWho(p)}</a>${p.status === 'LEFT' ? ' <span class="badge b-DRAFT">Left</span>' : ''}${p.label ? `<div class="muted sc-lb" data-noi18n>${esc(p.label)}</div>` : ''}</th>
+      ${people.map((p) => `<tr><th class="sc-who"><a href="#/staff/schedules/${s.id}?${qs({ ...q, view: 'person', person: p.staff_id })}">${scWho(p)}</a>${p.status === 'LEFT' ? ' <span class="badge b-DRAFT">Left</span>' : ''}${p.label ? `<div class="muted sc-lb" data-noi18n>${esc(p.label)}</div>` : ''}</th>
         ${days.map((day) => { const l = by.get(`${job}|${p.staff_id}|${day}`); return `<td class="sc-c${live ? ' can' : ''}${day === today ? ' sc-today' : ''}" data-s="${p.staff_id}" data-d="${day}">${l ? l.map((x) => scChip(x)).join('') : '<span class="sc-none">Off</span>'}</td>`; }).join('')}</tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Nobody is on this schedule yet.</div>'}</div>
       ${live ? '<div class="muted no-print">Press a day to change it. <button class="btn sm" id="scadd" style="margin-inline-start:8px">Add a person</button></div>' : ''}`;
@@ -180,7 +180,7 @@ async function ScheduleView(main, { id }, query) {
       <div class="card"><div class="card-h"><h2>Nights a kitchen worker is the cashier and there is no support</h2></div>
         ${L.kitchen_nights.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th class="num">Nights</th><th>Which nights</th></tr></thead><tbody>${group(L.kitchen_nights).sort((a, b) => b[1].length - a[1].length).map(([label, l]) => `<tr><td data-noi18n>${esc(label)}</td><td class="num">${l.length}</td><td>${dates(l)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card-b"><span class="muted">None.</span></div>'}
         ${L.roles_unknown ? `<div class="card-b"><div class="note warn"><span data-noi18n>${L.roles_unknown}</span> <span>people on the cashier schedule have no jobs recorded in their facts, so the system cannot tell whether they are kitchen workers.</span></div></div>` : ''}</div>` : ''}
-      <div class="card"><div class="card-h"><h2>Shifts for people who have left</h2></div>${L.left.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Number</th><th>Day</th></tr></thead><tbody>${L.left.map((x) => `<tr><td><a href="#/schedules/${s.id}?${qs({ view: 'person', job: x.job, person: x.staff_id })}" data-noi18n>${esc(x.staff_no)}</a></td><td data-noi18n>${fmtDate(x.day)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card-b"><span class="muted">None.</span></div>'}</div></div>`;
+      <div class="card"><div class="card-h"><h2>Shifts for people who have left</h2></div>${L.left.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Number</th><th>Day</th></tr></thead><tbody>${L.left.map((x) => `<tr><td><a href="#/staff/schedules/${s.id}?${qs({ view: 'person', job: x.job, person: x.staff_id })}" data-noi18n>${esc(x.staff_no)}</a></td><td data-noi18n>${fmtDate(x.day)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card-b"><span class="muted">None.</span></div>'}</div></div>`;
   } else {
     const c = await GET(`/api/schedules/${id}/changes`);
     body = `<div class="card"><div class="card-b"><span>Loaded from</span> <span data-noi18n>${esc(s.source_file || '')}</span> <span>on</span> ${fmtTime(s.created_at)}${s.created_by_name ? ` <span>by</span> <span data-noi18n>${esc(s.created_by_name)}</span>` : ''}${s.source_updated ? ` · <span>The file says it was last changed</span> <span data-noi18n>${esc(s.source_updated)}</span>` : ''}</div>
@@ -192,7 +192,7 @@ async function ScheduleView(main, { id }, query) {
   }
 
   main.innerHTML = head(`<span data-noi18n>${esc(s.name)}</span>`, `${SC_FOR[s.kind]} · <span data-noi18n>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span> · ${live ? '<span class="badge b-RECEIVED">In use</span>' : '<span class="badge b-DRAFT">Put away</span>'}`,
-    `<a class="btn" href="#/schedules">All schedules</a><a class="btn" href="#/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}`) + stNav('#/schedules') + `<div class="stack">
+    `<a class="btn" href="#/staff/schedules">All schedules</a><a class="btn" href="#/staff/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}`) + stNav('#/staff/schedules') + `<div class="stack">
     ${live ? '' : '<div class="note warn">This schedule was put away. It is kept as it was and can no longer be changed.</div>'}
     ${s.kind === 'BRANCH' ? `<div class="tiles no-print">${tile(L.gaps.length, 'Shifts with no cashier', true)}${tile(L.support_places ? `${L.support_open.length} / ${L.support_places * d.days.length}` : '—', 'Support nights open', false)}${tile(L.kitchen_nights.length, 'Kitchen worker nights with no support', true)}${tile(L.left.length, 'Shifts for people who left', true)}</div>` : L.left.length ? `<div class="tiles no-print">${tile(L.left.length, 'Shifts for people who left', true)}</div>` : ''}
     <div class="row no-print" style="gap:12px;flex-wrap:wrap"><div class="seg" style="flex-wrap:wrap">${tab('people', 'By person')}${s.kind === 'BRANCH' ? tab('places', 'By branch') : ''}${tab('person', 'One person')}${tab('look', 'To look at')}${tab('log', 'Change log')}</div>${jobSeg}${weekSel}</div>
@@ -307,7 +307,7 @@ async function SchedulePrint(main, { id }, query) {
     $('#scsheet', main).innerHTML = `<div class="sc-sheet" data-noi18n dir="${ar ? 'rtl' : 'ltr'}" lang="${o.lang}">${html || `<div class="empty">${E(P('Nothing to print.'))}</div>`}</div>`;
   };
   const cashiers = d.people.filter((p, i, a) => a.findIndex((x) => x.staff_id === p.staff_id) === i);
-  main.innerHTML = `<style>@media print { @page { size: A4 landscape; margin: 9mm; } }</style>` + head('Print the schedule', `<span data-noi18n>${esc(s.name)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span>`, `<a class="btn" href="#/schedules/${s.id}">Back</a><button class="btn primary" id="scprint">Print</button>`) + `<div class="stack">
+  main.innerHTML = `<style>@media print { @page { size: A4 landscape; margin: 9mm; } }</style>` + head('Print the schedule', `<span data-noi18n>${esc(s.name)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span>`, `<a class="btn" href="#/staff/schedules/${s.id}">Back</a><button class="btn primary" id="scprint">Print</button>`) + `<div class="stack">
     <div class="card card-b no-print"><div class="form-grid">
       <label class="f">Layout<select class="input" id="pl">${layouts.map(([v, l]) => opt(v, l, o.layout)).join('')}</select></label>
       ${d.jobs.length > 1 ? `<label class="f">Who<select class="input" id="pj">${opt('all', 'Everyone', o.job)}${d.jobs.map((j) => opt(j, SC_JOB[j], o.job)).join('')}</select></label>` : ''}
