@@ -1531,7 +1531,7 @@ test('Recurring payments — cost centers, schedule, due periods, part payments,
   assert.throws(() => RC.recordPayment(db, acc, first.id, { amount: '100', paid_date: S.addDays(D, 1) }), /future/);
   assert.equal(RC.recordPayment(db, acc, first.id, { amount: '5000', paid_date: D, reference: 'TRF-1' }).status, 'PARTIALLY_PAID');
   assert.equal(RC.getOccurrence(db, acc, first.id).outstanding_h, 1000000);
-  assert.throws(() => RC.cancelOccurrence(db, acc, first.id, { reason: 'x' }), /Reverse the payment/);
+  assert.throws(() => RC.cancelOccurrence(db, cfo, first.id, { reason: 'x' }), /Reverse the payment/);
   const p2 = RC.recordPayment(db, cfo, first.id, { amount: '10000', paid_date: D });
   assert.equal(p2.status, 'PAID');
   assert.throws(() => RC.recordPayment(db, acc, first.id, { amount: '1', paid_date: D }), /paid in full/);
@@ -1552,11 +1552,11 @@ test('Recurring payments — cost centers, schedule, due periods, part payments,
   const eo = RC.getRecurring(db, acc, elec.id).occurrences.filter((o) => o.due_date <= D).reverse();
   assert.equal(eo.length, 3);
   assert.equal(eo[0].status, 'OVERDUE'); assert.equal(eo[0].estimated, true);
-  assert.throws(() => RC.recordPayment(db, acc, eo[0].id, { amount: '8000', paid_date: D }), /bill amount first/);
-  ['7800', '8350', '9100'].forEach((a, i) => RC.updateOccurrence(db, acc, eo[i].id, { actual_amount: a }));
+  assert.throws(() => RC.recordPayment(db, acc, eo[0].id, { amount: '8000', paid_date: D }), /Record the invoice first/);
+  ['7800', '8350', '9100'].forEach((a, i) => RC.saveInvoice(db, acc, eo[i].id, { amount: a }));
   RC.recordPayment(db, acc, eo[0].id, { amount: '7800', paid_date: D });
-  assert.deepEqual(RC.getRecurring(db, acc, elec.id).occurrences.filter((o) => o.due_date <= D).reverse().map((o) => [o.payable_h, o.status]), [[780000, 'PAID'], [835000, 'OVERDUE'], [910000, eo[2].due_date < D ? 'OVERDUE' : 'DUE']]);
-  assert.throws(() => RC.updateOccurrence(db, acc, eo[0].id, { actual_amount: '7000' }), /already paid/);
+  assert.deepEqual(RC.getRecurring(db, acc, elec.id).occurrences.filter((o) => o.due_date <= D).reverse().map((o) => [o.payable_h, o.status]), [[780000, 'PAID'], [835000, 'OVERDUE'], [910000, eo[2].due_date < D ? 'OVERDUE' : 'INVOICE_RECEIVED']]);
+  assert.throws(() => RC.saveInvoice(db, acc, eo[0].id, { amount: '7000' }), /already paid/);
 
   // the payables calendar shows them with everything else that is owed
   const pay = PY.payables(db, acc);
@@ -1581,7 +1581,103 @@ test('Recurring payments — cost centers, schedule, due periods, part payments,
   // by hand: one extra due payment, then cancelled with a reason
   const extra = RC.addOccurrence(db, acc, rent.id, { due_date: S.addDays(D, 10), expected_amount: '500', notes: 'Maintenance fee' });
   assert.throws(() => RC.addOccurrence(db, acc, rent.id, { due_date: S.addDays(D, 10) }), /already has/);
-  RC.cancelOccurrence(db, acc, extra.id, { reason: 'Waived' });
+  assert.throws(() => RC.cancelOccurrence(db, acc, extra.id, { reason: 'Waived' }), /Only the CFO/);
+  RC.cancelOccurrence(db, cfo, extra.id, { reason: 'Waived' });
   assert.equal(RC.getOccurrence(db, acc, extra.id).status, 'CANCELLED');
   assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action LIKE 'DUE_PAYMENT%' OR action LIKE 'RECURRING%' OR action LIKE 'COST_CENTER%'").get().n >= 12);
+});
+
+test('Recurring payments stage 2 — invoices, duplicate warnings, adjustments, change requests, documents', () => {
+  const RC = require('../src/recurring'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { db, acc, cfo, user } = setup();
+  db.uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-fin-'));
+  const admin = user('admin');
+  const cat = RC.listCategories(db, acc).categories.find((c) => c.name_en === 'Utilities').id;
+  const mk = (name, extra = {}) => RC.createRecurring(db, acc, { name, category_id: cat, payment_type: 'VARIABLE', frequency: 'MONTHLY', start_date: RC.addMonths(D, -1), backfill: true, beneficiary: 'SEC', expected_amount: '8000', payment_method: 'SADAD', ...extra });
+  const a = mk('Electricity – Factory'), b = mk('Electricity – Warehouse');
+  const occ = (rid) => RC.getRecurring(db, acc, rid).occurrences.filter((o) => o.due_date <= D).reverse();
+  const [a1, a2] = occ(a.id), [b1] = occ(b.id);
+  const get = (o) => RC.getOccurrence(db, acc, o.id);
+
+  // invoice: number, date and amount; the status says an invoice is in
+  assert.throws(() => RC.saveInvoice(db, admin, a2.id, { amount: '100' }), /Accounts access/);
+  assert.throws(() => RC.saveInvoice(db, acc, a2.id, { amount: '' }), /Enter the invoice amount/);
+  assert.throws(() => RC.saveInvoice(db, acc, a2.id, { amount: '100', invoice_date: S.addDays(D, 1) }), /future/);
+  RC.saveInvoice(db, acc, a2.id, { amount: '8350', invoice_no: 'INV-0042', invoice_date: D });
+  let o = get(a2);
+  assert.equal(o.payable_h, 835000); assert.equal(o.invoice_no, 'INV-0042'); assert.equal(o.estimated, false);
+  assert.equal(o.status, a2.due_date < D ? 'OVERDUE' : 'INVOICE_RECEIVED');
+  // the same invoice number for the same payee is stopped; only the CFO may go ahead, with an explanation
+  let dup;
+  try { RC.saveInvoice(db, acc, b1.id, { amount: '500', invoice_no: 'inv 0042' }); } catch (e) { dup = e; }
+  assert.equal(dup.status, 409); assert.equal(dup.data.duplicate, true); assert.equal(dup.data.can_override, false); assert.match(dup.data.duplicates[0].what, /Electricity – Factory/);
+  assert.throws(() => RC.saveInvoice(db, acc, b1.id, { amount: '500', invoice_no: 'inv 0042', override_reason: 'I am sure' }), /already recorded/);
+  try { RC.saveInvoice(db, cfo, b1.id, { amount: '500', invoice_no: 'inv 0042' }); } catch (e) { dup = e; }
+  assert.equal(dup.data.can_override, true);
+  RC.saveInvoice(db, cfo, b1.id, { amount: '500', invoice_no: 'inv 0042', override_reason: 'Two meters share one bill number' });
+  assert.equal(get(b1).invoice_dup_reason, 'Two meters share one bill number');
+  RC.saveInvoice(db, acc, b1.id, { amount: '550', invoice_no: 'inv 0042' }); // unchanged number: no new warning
+  assert.equal(get(b1).payable_h, 55000);
+
+  // payments: a second identical entry, or a bank reference used before, is stopped the same way
+  RC.recordPayment(db, acc, a2.id, { amount: '1000', paid_date: D, reference: 'TRF 100' });
+  try { RC.recordPayment(db, acc, a2.id, { amount: '1000', paid_date: D }); assert.fail('no warning'); } catch (e) { assert.equal(e.data?.duplicate, true); }
+  try { RC.recordPayment(db, acc, b1.id, { amount: '50', paid_date: D, reference: 'trf-100' }); assert.fail('no warning'); } catch (e) { assert.equal(e.data?.duplicate, true); }
+  const p2 = RC.recordPayment(db, cfo, a2.id, { amount: '1000', paid_date: D, override_reason: 'Two separate transfers' });
+  assert.equal(get(a2).paid_h, 200000);
+
+  // adjustment: accounts ask, the CFO decides; the CFO can also adjust directly
+  assert.throws(() => RC.addAdjustment(db, acc, a2.id, { direction: 'DOWN', amount: '350', reason: 'Credit note' }), /Only the CFO/);
+  assert.throws(() => RC.requestChange(db, cfo, { type: 'ADJUSTMENT', occurrence_id: a2.id, direction: 'DOWN', amount: '350', reason: 'x' }), /raised by accounts/);
+  assert.throws(() => RC.requestChange(db, acc, { type: 'ADJUSTMENT', occurrence_id: a1.id, direction: 'DOWN', amount: '1', reason: 'x' }), /Record the invoice/);
+  assert.throws(() => RC.requestChange(db, acc, { type: 'ADJUSTMENT', occurrence_id: a2.id, direction: 'DOWN', amount: '7000', reason: 'x' }), /already paid/);
+  const rq = RC.requestChange(db, acc, { type: 'ADJUSTMENT', occurrence_id: a2.id, direction: 'DOWN', amount: '350', reason: 'Credit note CN-7' });
+  assert.equal(get(a2).payable_h, 835000, 'a request changes nothing until it is approved');
+  assert.equal(RC.listChanges(db, cfo, {}).pending, 1);
+  assert.throws(() => RC.decideChange(db, acc, rq.id, { decision: 'APPROVE' }), /Only the CFO/);
+  assert.throws(() => RC.decideChange(db, cfo, rq.id, { decision: 'REJECT' }), /Give a reason/);
+  RC.decideChange(db, cfo, rq.id, { decision: 'APPROVE' });
+  assert.throws(() => RC.decideChange(db, cfo, rq.id, { decision: 'APPROVE' }), /already been decided/);
+  o = get(a2);
+  assert.equal(o.payable_h, 800000); assert.equal(o.outstanding_h, 600000); assert.equal(o.adjustments.length, 1); assert.equal(o.adjustments[0].requested_by_name, acc.name);
+  RC.addAdjustment(db, cfo, a2.id, { direction: 'UP', amount: '50', reason: 'Late fee' });
+  assert.equal(get(a2).payable_h, 805000);
+  assert.throws(() => db.prepare('DELETE FROM occurrence_adjustments').run(), /never deleted/);
+  assert.throws(() => RC.voidInvoice(db, acc, a2.id, { reason: 'x' }), /Reverse them/);
+
+  // reversal and cancel go the same way; a rejected request changes nothing; own requests can be withdrawn
+  const rv = RC.requestChange(db, acc, { type: 'PAYMENT_REVERSAL', payment_id: p2.id, reason: 'Entered twice' });
+  assert.throws(() => RC.requestChange(db, acc, { type: 'PAYMENT_REVERSAL', payment_id: p2.id, reason: 'again' }), /already waiting/);
+  RC.decideChange(db, cfo, rv.id, { decision: 'REJECT', note: 'It is on the bank statement' });
+  assert.equal(get(a2).paid_h, 200000);
+  const rv2 = RC.requestChange(db, acc, { type: 'PAYMENT_REVERSAL', payment_id: p2.id, reason: 'Bank returned it' });
+  RC.decideChange(db, cfo, rv2.id, { decision: 'APPROVE' });
+  assert.equal(get(a2).paid_h, 100000);
+  assert.throws(() => RC.requestChange(db, acc, { type: 'CANCEL', occurrence_id: a2.id, reason: 'x' }), /reversed first/);
+  const cx = RC.requestChange(db, acc, { type: 'CANCEL', occurrence_id: a1.id, reason: 'Meter was not ours yet' });
+  assert.throws(() => RC.withdrawChange(db, cfo, cx.id), /Only the person/);
+  RC.withdrawChange(db, acc, cx.id);
+  const cx2 = RC.requestChange(db, acc, { type: 'CANCEL', occurrence_id: a1.id, reason: 'Meter was not ours yet' });
+  RC.decideChange(db, cfo, cx2.id, { decision: 'APPROVE' });
+  assert.equal(get(a1).status, 'CANCELLED');
+  assert.deepEqual(RC.listChanges(db, admin, { status: 'ALL' }).rows.map((r) => r.status).sort(), ['APPROVED', 'APPROVED', 'APPROVED', 'REJECTED', 'WITHDRAWN']);
+
+  // removing an invoice puts the period back to an estimate
+  RC.voidInvoice(db, acc, b1.id, { reason: 'Wrong meter' });
+  assert.equal(get(b1).estimated, true); assert.equal(get(b1).invoice_no, null);
+
+  // documents: PDF, JPEG or PNG only; removed ones stay on record but cannot be opened
+  const pdf = Buffer.from('%PDF-1.4\n%test').toString('base64');
+  assert.throws(() => RC.addFile(db, acc, { occurrence_id: a2.id, kind: 'INVOICE', file_name: 'x.exe', data: Buffer.from('MZ....').toString('base64') }), /Only PDF/);
+  assert.throws(() => RC.addFile(db, admin, { occurrence_id: a2.id, kind: 'INVOICE', file_name: 'x.pdf', data: pdf }), /Accounts access/);
+  const f1 = RC.addFile(db, acc, { occurrence_id: a2.id, kind: 'INVOICE', file_name: '../../bill:nov.pdf', data: 'data:application/pdf;base64,' + pdf });
+  const f2 = RC.addFile(db, acc, { recurring_id: a.id, kind: 'CONTRACT', file_name: 'عقد.pdf', data: pdf });
+  const got = RC.getFile(db, admin, f1.id);
+  assert.equal(got.mime, 'application/pdf'); assert.equal(got.name, '.._.._bill_nov.pdf'); assert.ok(got.file.startsWith(db.uploadsDir)); assert.ok(fs.existsSync(got.file));
+  assert.equal(RC.getRecurring(db, acc, a.id).files[0].original_name, 'عقد.pdf');
+  assert.throws(() => RC.getFile(db, user('jish'), f1.id), /access/);
+  RC.removeFile(db, acc, f2.id, { reason: 'Old contract' });
+  assert.throws(() => RC.getFile(db, acc, f2.id), /Not found/);
+  assert.equal(RC.getRecurring(db, acc, a.id).files[0].removed, 1);
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action IN ('INVOICE_RECORDED','DUPLICATE_OVERRIDDEN','AMOUNT_ADJUSTED','CHANGE_REQUESTED','CHANGE_APPROVED','CHANGE_REJECTED','DOCUMENT_ADDED','DOCUMENT_REMOVED','INVOICE_REMOVED')").get().n >= 14);
 });

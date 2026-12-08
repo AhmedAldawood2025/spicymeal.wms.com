@@ -585,6 +585,53 @@ CREATE INDEX IF NOT EXISTS ix_occpay ON occurrence_payments(occurrence_id);
 -- A payment is never deleted: a mistake is reversed, with the reason kept.
 CREATE TRIGGER IF NOT EXISTS occpay_no_delete BEFORE DELETE ON occurrence_payments
 BEGIN SELECT RAISE(ABORT, 'payments are never deleted'); END;
+-- Recurring payments, stage 2: approved changes to what is payable, requests waiting for the CFO, and documents.
+CREATE TABLE IF NOT EXISTS occurrence_adjustments (
+  id INTEGER PRIMARY KEY,
+  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  amount_h INTEGER NOT NULL CHECK (amount_h <> 0),          -- minus = credit note / discount, plus = penalty / extra charge
+  reason TEXT NOT NULL,
+  requested_by INTEGER NOT NULL REFERENCES users(id),
+  approved_by INTEGER NOT NULL REFERENCES users(id),
+  approved_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_occadj ON occurrence_adjustments(occurrence_id);
+CREATE TRIGGER IF NOT EXISTS occadj_no_delete BEFORE DELETE ON occurrence_adjustments
+BEGIN SELECT RAISE(ABORT, 'adjustments are never deleted'); END;
+CREATE TABLE IF NOT EXISTS change_requests (
+  id INTEGER PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL')),
+  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  payment_id INTEGER REFERENCES occurrence_payments(id),
+  amount_h INTEGER,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED','WITHDRAWN')),
+  requested_by INTEGER NOT NULL REFERENCES users(id),
+  requested_at TEXT NOT NULL,
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT,
+  decision_note TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_chreq ON change_requests(status);
+CREATE TABLE IF NOT EXISTS finance_files (
+  id INTEGER PRIMARY KEY,
+  recurring_payment_id INTEGER REFERENCES recurring_payments(id),
+  occurrence_id INTEGER REFERENCES payment_occurrences(id),
+  kind TEXT NOT NULL CHECK (kind IN ('CONTRACT','INVOICE','PAYMENT_PROOF','OTHER')),
+  original_name TEXT NOT NULL,
+  stored_name TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  removed_by INTEGER REFERENCES users(id),
+  removed_at TEXT,
+  remove_reason TEXT,
+  uploaded_by INTEGER NOT NULL REFERENCES users(id),
+  uploaded_at TEXT NOT NULL,
+  CHECK ((recurring_payment_id IS NOT NULL) + (occurrence_id IS NOT NULL) = 1)
+);
+CREATE INDEX IF NOT EXISTS ix_ffile_occ ON finance_files(occurrence_id);
 CREATE TABLE IF NOT EXISTS recipes (
   id INTEGER PRIMARY KEY,
   output_item_id INTEGER NOT NULL REFERENCES items(id),
@@ -832,6 +879,9 @@ const LATE_COLUMNS = {
   production_lines: ['weight_g INTEGER'],
   payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
+  payment_occurrences: ['invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
+    'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)'],
+  occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
 };
 function ensureLateColumns(db) {
   let changed = false;

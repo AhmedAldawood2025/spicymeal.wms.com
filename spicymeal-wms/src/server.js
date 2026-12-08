@@ -281,6 +281,16 @@ route('PUT', '/api/due-payments/:id', FIN, ({ db, user, params, body }) => RC.up
 route('POST', '/api/due-payments/:id/cancel', FIN, ({ db, user, params, body }) => RC.cancelOccurrence(db, user, params.id, body));
 route('POST', '/api/due-payments/:id/payments', FIN, ({ db, user, params, body }) => RC.recordPayment(db, user, params.id, body));
 route('POST', '/api/due-payment-entries/:id/reverse', [CFO], ({ db, user, params, body }) => RC.reversePayment(db, user, params.id, body));
+route('PUT', '/api/due-payments/:id/invoice', FIN, ({ db, user, params, body }) => RC.saveInvoice(db, user, params.id, body));
+route('POST', '/api/due-payments/:id/invoice/void', FIN, ({ db, user, params, body }) => RC.voidInvoice(db, user, params.id, body));
+route('POST', '/api/due-payments/:id/adjustments', [CFO], ({ db, user, params, body }) => RC.addAdjustment(db, user, params.id, body));
+route('GET', '/api/change-requests', RSEE, ({ db, user, query }) => RC.listChanges(db, user, query));
+route('POST', '/api/change-requests', [ACC], ({ db, user, body }) => RC.requestChange(db, user, body));
+route('POST', '/api/change-requests/:id/decide', [CFO], ({ db, user, params, body }) => RC.decideChange(db, user, params.id, body));
+route('POST', '/api/change-requests/:id/withdraw', [ACC], ({ db, user, params }) => RC.withdrawChange(db, user, params.id));
+route('POST', '/api/finance-files', FIN, ({ db, user, body }) => RC.addFile(db, user, body), { maxBody: 7.5e6 });
+route('GET', '/api/finance-files/:id', RSEE, ({ db, user, params }) => RC.getFile(db, user, params.id));
+route('POST', '/api/finance-files/:id/remove', FIN, ({ db, user, params, body }) => RC.removeFile(db, user, params.id, body));
 route('POST', '/api/finance/requests/:id/paid', [CFO], ({ db, user, params, body }) => F.markPaid(db, user, params.id, body));
 // Maintenance — role checks are repeated inside maintenance.js (location scoping, supervisor-only actions)
 const ANY = [BR, MGR, DRV, SUP, TEC, ACC, CFO];
@@ -408,13 +418,14 @@ function createServer({ dbFile }) {
       const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
       const query = Object.fromEntries(url.searchParams);
       const out = r.handler({ db, user, body, query, params, token, req, res, failedLogins });
-      if (out && out.file) { // a stored photo
-        res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline' });
+      if (out && out.file) { // a stored photo or document; documents open on their own, sandboxed
+        res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600',
+          'Content-Disposition': out.name ? `inline; filename*=UTF-8''${encodeURIComponent(out.name)}` : 'inline', ...(out.name ? { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'self'" } : {}) });
         return fs.createReadStream(out.file).on('error', () => res.destroy()).pipe(res);
       }
       send(200, out ?? { ok: true });
     } catch (e) {
-      if (e instanceof S.AppError) return send(e.status, { error: e.message });
+      if (e instanceof S.AppError) return send(e.status, { ...(e.data || {}), error: e.message });
       if (e instanceof URIError || /CHECK constraint|FOREIGN KEY/.test(e.message)) return send(400, { error: 'Invalid data' });
       console.error(e);
       send(500, { error: 'Unexpected server error' });

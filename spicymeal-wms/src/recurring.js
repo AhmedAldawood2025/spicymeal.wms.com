@@ -4,6 +4,9 @@
 //   • a recurring payment is the definition; every due period is its own row (an "occurrence");
 //   • each payment made against a period is kept, and a mistake is reversed, never deleted.
 // All money is integer halalas (1 SAR = 100). Dates are Riyadh business dates (YYYY-MM-DD).
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
 const S = require('./services');
 
 const { AppError, money, audit, id, reqDate, bad, notFound, conflict, now, today, addDays } = S;
@@ -232,7 +235,8 @@ function generateAll(db) {
   return n;
 }
 // Future periods nobody has touched: no payment, no bill amount, not edited, not cancelled.
-const UNTOUCHED = `o.origin='SCHEDULE' AND o.user_modified=0 AND o.cancelled=0 AND o.actual_amount_h IS NULL AND NOT EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)`;
+const UNTOUCHED = `o.origin='SCHEDULE' AND o.user_modified=0 AND o.cancelled=0 AND o.actual_amount_h IS NULL AND NOT EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)
+  AND NOT EXISTS (SELECT 1 FROM finance_files f WHERE f.occurrence_id=o.id) AND NOT EXISTS (SELECT 1 FROM change_requests q WHERE q.occurrence_id=o.id) AND NOT EXISTS (SELECT 1 FROM occurrence_adjustments a WHERE a.occurrence_id=o.id)`;
 function refreshFuture(db, d) {
   const t = today();
   const keep = new Set(d.active ? scheduleBetween(d, d.generate_from > t ? d.generate_from : t, addDays(t, horizonDays(db))) : []);
@@ -248,18 +252,21 @@ const hasHistory = (db, rid) => !!db.prepare(`SELECT 1 FROM payment_occurrences 
 const OCC_SELECT = `SELECT o.*, rp.code AS rp_code, rp.name, rp.payment_type, rp.payment_method, rp.frequency, rp.supplier_id, rp.active AS rp_active,
     COALESCE(s.supplier_name, rp.beneficiary) AS payee, c.name_en AS category_en, c.name_ar AS category_ar, cc.code AS cc_code, cc.name AS cc_name,
     COALESCE((SELECT SUM(p.amount_h) FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL),0) AS paid_h,
-    (SELECT MAX(p.paid_date) FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL) AS last_paid
+    (SELECT MAX(p.paid_date) FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL) AS last_paid,
+    COALESCE((SELECT SUM(a.amount_h) FROM occurrence_adjustments a WHERE a.occurrence_id=o.id),0) AS adjust_h
   FROM payment_occurrences o JOIN recurring_payments rp ON rp.id=o.recurring_payment_id
   JOIN expense_categories c ON c.id=rp.category_id LEFT JOIN suppliers s ON s.id=rp.supplier_id LEFT JOIN cost_centers cc ON cc.id=rp.cost_center_id`;
 const DUE_SOON_DAYS = 7;
 // What is payable is this period's real bill once it is entered; until then the expected amount.
 // For a variable payment the expected amount is only an estimate.
 function decorate(o, t = today()) {
-  o.payable_h = o.actual_amount_h ?? o.expected_amount_h;
+  o.base_h = o.actual_amount_h ?? o.expected_amount_h;   // the invoice amount once recorded, else the expected amount
+  o.payable_h = o.base_h + (o.adjust_h || 0);            // plus approved adjustments (credit notes, discounts, penalties)
+  o.has_invoice = o.invoice_at != null;
   o.estimated = o.payment_type === 'VARIABLE' && o.actual_amount_h == null;
   o.outstanding_h = o.cancelled ? 0 : Math.max(0, o.payable_h - o.paid_h);
   o.status = o.cancelled ? 'CANCELLED' : o.paid_h > 0 && o.paid_h >= o.payable_h ? 'PAID' : o.paid_h > 0 ? 'PARTIALLY_PAID'
-    : o.due_date < t ? 'OVERDUE' : o.due_date <= addDays(t, DUE_SOON_DAYS) ? 'DUE' : 'UPCOMING';
+    : o.due_date < t ? 'OVERDUE' : o.has_invoice ? 'INVOICE_RECEIVED' : o.due_date <= addDays(t, DUE_SOON_DAYS) ? 'DUE' : 'UPCOMING';
   o.overdue = !o.cancelled && o.status !== 'PAID' && o.due_date < t;
   o.days_overdue = o.overdue ? daysBetween(o.due_date, t) : 0;
   return o;
@@ -284,14 +291,20 @@ function listOccurrences(db, user, { view = 'OPEN', from, to, recurring_id, cate
   return { today: t, view: v, rows: rows.slice(0, 1000), can_edit: [ACC, CFO].includes(user.role), can_reverse: user.role === CFO,
     totals: { overdue_h: sum(open.filter((o) => o.overdue)), overdue: open.filter((o) => o.overdue).length,
       week_h: sum(open.filter((o) => !o.overdue && o.due_date <= week)), month_h: sum(open.filter((o) => !o.overdue && o.due_date <= month)), open_h: sum(open),
-      estimates: open.filter((o) => o.estimated).length } };
+      estimates: open.filter((o) => o.estimated).length, requests: pendingChanges(db) } };
 }
 function getOccurrence(db, user, occId) {
   canSee(user);
   const o = getOcc(db, occId);
   o.payments = db.prepare(`SELECT p.*, u.name AS by_name, r.name AS reversed_by_name FROM occurrence_payments p JOIN users u ON u.id=p.recorded_by LEFT JOIN users r ON r.id=p.reversed_by
     WHERE p.occurrence_id=? ORDER BY p.paid_date, p.id`).all(o.id);
-  o.can_edit = [ACC, CFO].includes(user.role); o.can_reverse = user.role === CFO;
+  o.adjustments = db.prepare(`SELECT a.*, r.name AS requested_by_name, u.name AS approved_by_name FROM occurrence_adjustments a JOIN users r ON r.id=a.requested_by JOIN users u ON u.id=a.approved_by
+    WHERE a.occurrence_id=? ORDER BY a.id`).all(o.id);
+  o.requests = db.prepare(`${CR_SELECT} WHERE q.occurrence_id=? ORDER BY q.id DESC`).all(o.id);
+  o.files = filesOf(db, 'occurrence_id', o.id);
+  o.invoice_by_name = o.invoice_by ? db.prepare('SELECT name FROM users WHERE id=?').get(o.invoice_by)?.name : null;
+  o.can_edit = [ACC, CFO].includes(user.role); o.can_reverse = user.role === CFO; o.can_decide = user.role === CFO; o.can_request = user.role === ACC;
+  o.today = today();
   return o;
 }
 // Open recurring payments for the payables calendar: everything overdue, and what falls due in the next 30 days.
@@ -399,6 +412,7 @@ function getRecurring(db, user, rid) {
   d.schedule_locked = hasHistory(db, d.id);
   d.upcoming_dates = d.active ? scheduleBetween(d, t, addDays(t, 366 * 3), 6) : [];
   d.can_edit = [ACC, CFO].includes(user.role); d.can_reverse = user.role === CFO;
+  d.files = filesOf(db, 'recurring_payment_id', d.id);
   d.today = t;
   return d;
 }
@@ -486,22 +500,23 @@ function updateOccurrence(db, user, occId, body) {
     if (o.cancelled) throw conflict('This due payment is cancelled');
     const next = { due_date: body.due_date === undefined ? o.due_date : reqDate(body.due_date, 'due date'),
       expected_amount_h: body.expected_amount === undefined ? o.expected_amount_h : money(body.expected_amount, 'expected amount') ?? 0,
-      actual_amount_h: body.actual_amount === undefined ? o.actual_amount_h : money(body.actual_amount, 'bill amount'),
       notes: body.notes === undefined ? o.notes : text(body.notes, 'Notes', 500) };
     const t = today();
     if (next.due_date !== o.due_date && (next.due_date < addDays(t, -366 * 3) || next.due_date > addDays(t, 366 * 2))) throw bad('The due date is out of range');
-    const payable = next.actual_amount_h ?? next.expected_amount_h;
+    if (o.has_invoice && next.expected_amount_h !== o.expected_amount_h) throw conflict('An invoice is recorded for this period — change the invoice instead');
+    const payable = (o.actual_amount_h ?? next.expected_amount_h) + o.adjust_h;
+    if (payable < 0) throw conflict('The amount cannot be lower than the adjustments already approved');
     if (o.paid_h > payable) throw conflict(`SAR ${sar(o.paid_h)} is already paid against this period, so the amount cannot be lower than that`);
     const changed = Object.keys(next).filter((k) => (next[k] ?? null) !== (o[k] ?? null));
     if (!changed.length) return { id: o.id, changed: 0 };
-    db.prepare('UPDATE payment_occurrences SET due_date=?, expected_amount_h=?, actual_amount_h=?, notes=?, user_modified=1 WHERE id=?').run(next.due_date, next.expected_amount_h, next.actual_amount_h, next.notes, o.id);
+    db.prepare('UPDATE payment_occurrences SET due_date=?, expected_amount_h=?, notes=?, user_modified=1 WHERE id=?').run(next.due_date, next.expected_amount_h, next.notes, o.id);
     const show = (k, v) => (v == null ? '—' : k.endsWith('_h') ? `SAR ${sar(v)}` : v);
-    audit(db, user, 'DUE_PAYMENT_CHANGED', 'payment_occurrence', o.id, `${o.code} (${o.name}): ${changed.map((k) => `${{ due_date: 'due date', expected_amount_h: 'expected amount', actual_amount_h: 'bill amount', notes: 'notes' }[k]} ${show(k, o[k])} → ${show(k, next[k])}`).join('; ')}`);
+    audit(db, user, 'DUE_PAYMENT_CHANGED', 'payment_occurrence', o.id, `${o.code} (${o.name}): ${changed.map((k) => `${{ due_date: 'due date', expected_amount_h: 'expected amount', notes: 'notes' }[k]} ${show(k, o[k])} → ${show(k, next[k])}`).join('; ')}`);
     return { id: o.id, changed: changed.length };
   });
 }
 function cancelOccurrence(db, user, occId, body) {
-  finOnly(user);
+  if (user.role !== CFO) throw new AppError(403, 'Only the CFO can cancel or restore a due payment. Accounts can ask for it.');
   return db.tx(() => {
     const o = getOcc(db, occId);
     if (body.restore === true) {
@@ -512,11 +527,13 @@ function cancelOccurrence(db, user, occId, body) {
     }
     if (o.cancelled) throw conflict('This due payment is already cancelled');
     if (o.paid_h > 0) throw conflict('Money is already paid against this period. Reverse the payment first.');
-    const reason = text(body.reason, 'Reason', 300, true);
-    db.prepare('UPDATE payment_occurrences SET cancelled=1, cancel_reason=?, cancelled_by=?, cancelled_at=?, user_modified=1 WHERE id=?').run(reason, user.id, now(), o.id);
-    audit(db, user, 'DUE_PAYMENT_CANCELLED', 'payment_occurrence', o.id, `${o.code} (${o.name}, due ${o.due_date}) cancelled: ${reason}`);
+    doCancel(db, user, o, text(body.reason, 'Reason', 300, true));
     return { id: o.id };
   });
+}
+function doCancel(db, user, o, reason) {
+  db.prepare('UPDATE payment_occurrences SET cancelled=1, cancel_reason=?, cancelled_by=?, cancelled_at=?, user_modified=1 WHERE id=?').run(reason, user.id, now(), o.id);
+  audit(db, user, 'DUE_PAYMENT_CANCELLED', 'payment_occurrence', o.id, `${o.code} (${o.name}, due ${o.due_date}) cancelled: ${reason}`);
 }
 // A period is paid only when the money recorded equals what is payable. Part payments add up.
 function recordPayment(db, user, occId, body) {
@@ -524,7 +541,7 @@ function recordPayment(db, user, occId, body) {
   return db.tx(() => {
     const o = getOcc(db, occId);
     if (o.cancelled) throw conflict('This due payment is cancelled');
-    if (o.estimated) throw conflict('Enter this period’s bill amount first — the expected amount of a variable payment is only an estimate');
+    if (o.estimated) throw conflict('Record the invoice first — the expected amount of a variable payment is only an estimate');
     const amount = money(body.amount, 'amount');
     if (!amount) throw bad('Enter the amount paid');
     if (o.outstanding_h <= 0) throw conflict('This due payment is already paid in full');
@@ -533,30 +550,248 @@ function recordPayment(db, user, occId, body) {
     if (paid > today()) throw bad('The payment date cannot be in the future');
     if (paid < addDays(today(), -366 * 3)) throw bad('The payment date is too far back');
     const method = oneOf(body.method || o.payment_method, METHODS, 'payment method');
-    const pid = lastId(db.prepare('INSERT INTO occurrence_payments (occurrence_id, paid_date, amount_h, method, reference, note, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(o.id, paid, amount, method, text(body.reference, 'Reference', 100), text(body.note, 'Note', 300), user.id, now()));
+    const reference = text(body.reference, 'Reference', 100), refNorm = norm(reference);
+    // the same amount on the same day for the same period, or a bank reference already used anywhere
+    const dups = db.prepare(`SELECT p.id, p.paid_date, p.amount_h, p.reference, o.code, rp.name FROM occurrence_payments p JOIN payment_occurrences o ON o.id=p.occurrence_id JOIN recurring_payments rp ON rp.id=o.recurring_payment_id
+      WHERE p.reversed_at IS NULL AND ((p.occurrence_id=? AND p.amount_h=? AND p.paid_date=?) OR (? IS NOT NULL AND p.reference_norm=?)) ORDER BY p.id LIMIT 10`).all(o.id, amount, paid, refNorm, refNorm)
+      .map((p) => ({ what: `${p.code} · ${p.name}`, detail: `SAR ${sar(p.amount_h)} · ${p.paid_date}${p.reference ? ` · ${p.reference}` : ''}` }));
+    const override = resolveDuplicate(user, 'This looks like a payment that is already recorded', dups, body.override_reason);
+    const pid = lastId(db.prepare('INSERT INTO occurrence_payments (occurrence_id, paid_date, amount_h, method, reference, reference_norm, note, dup_reason, dup_by, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(o.id, paid, amount, method, reference, refNorm, text(body.note, 'Note', 300), override, override ? user.id : null, user.id, now()));
+    if (override) audit(db, user, 'DUPLICATE_OVERRIDDEN', 'payment_occurrence', o.id, `${o.code}: duplicate payment warning overridden: ${override}`);
     const left = o.outstanding_h - amount;
     audit(db, user, 'DUE_PAYMENT_PAID', 'payment_occurrence', o.id, `${o.code} (${o.name}): SAR ${sar(amount)} paid on ${paid}${left ? `, SAR ${sar(left)} still to pay` : ' — paid in full'}`);
     return { id: pid, outstanding_h: left, status: left ? 'PARTIALLY_PAID' : 'PAID' };
   });
 }
+const getPayment = (db, payId) => { const p = db.prepare('SELECT * FROM occurrence_payments WHERE id=?').get(id(payId, 'payment')); if (!p) throw notFound('Payment not found'); if (p.reversed_at) throw conflict('This payment is already reversed'); return p; };
+function doReverse(db, user, p, reason) {
+  db.prepare('UPDATE occurrence_payments SET reversed_at=?, reversed_by=?, reverse_reason=? WHERE id=?').run(now(), user.id, reason, p.id);
+  const o = getOcc(db, p.occurrence_id);
+  audit(db, user, 'DUE_PAYMENT_REVERSED', 'payment_occurrence', o.id, `${o.code} (${o.name}): payment of SAR ${sar(p.amount_h)} on ${p.paid_date} reversed: ${reason}`);
+}
 function reversePayment(db, user, payId, body) {
   if (user.role !== CFO) throw new AppError(403, 'Only the CFO can reverse a payment');
   return db.tx(() => {
-    const p = db.prepare('SELECT * FROM occurrence_payments WHERE id=?').get(id(payId, 'payment'));
-    if (!p) throw notFound('Payment not found');
-    if (p.reversed_at) throw conflict('This payment is already reversed');
-    const reason = text(body.reason, 'Reason', 300, true);
-    db.prepare('UPDATE occurrence_payments SET reversed_at=?, reversed_by=?, reverse_reason=? WHERE id=?').run(now(), user.id, reason, p.id);
-    const o = getOcc(db, p.occurrence_id);
-    audit(db, user, 'DUE_PAYMENT_REVERSED', 'payment_occurrence', o.id, `${o.code} (${o.name}): payment of SAR ${sar(p.amount_h)} on ${p.paid_date} reversed: ${reason}`);
+    const p = getPayment(db, payId);
+    doReverse(db, user, p, text(body.reason, 'Reason', 300, true));
     return { id: p.id };
   });
+}
+
+// ───────────────────────── duplicates ─────────────────────────
+// A suspected duplicate stops the entry and lists what it looks like. Only the CFO may go ahead,
+// and only with a written explanation, which is kept.
+const norm = (v) => { const k = String(v || '').toUpperCase().replace(/[\s\-_/.]/g, '').replace(/^0+(?=\d)/, ''); return k || null; };
+function resolveDuplicate(user, message, duplicates, overrideReason) {
+  if (!duplicates.length) return null;
+  const allowed = user.role === CFO;
+  const reason = allowed ? text(overrideReason, 'Explanation', 300) : null;
+  if (!reason) throw new AppError(409, message, { duplicate: true, duplicates, can_override: allowed });
+  if (reason.length < 5) throw bad('Explain why this is not a duplicate');
+  return reason;
+}
+
+// ───────────────────────── invoice of a period ─────────────────────────
+function saveInvoice(db, user, occId, body) {
+  finOnly(user);
+  return db.tx(() => {
+    const o = getOcc(db, occId);
+    if (o.cancelled) throw conflict('This due payment is cancelled');
+    const amount = money(body.amount, 'invoice amount');
+    if (!amount) throw bad('Enter the invoice amount');
+    if (amount + o.adjust_h < 0) throw conflict('The invoice amount cannot be lower than the adjustments already approved');
+    if (amount + o.adjust_h < o.paid_h) throw conflict(`SAR ${sar(o.paid_h)} is already paid against this period, so the amount cannot be lower than that`);
+    const number = text(body.invoice_no, 'Invoice number', 60), numNorm = norm(number);
+    const date = body.invoice_date ? reqDate(body.invoice_date, 'invoice date') : null;
+    if (date && date > today()) throw bad('The invoice date cannot be in the future');
+    if (date && date < addDays(today(), -366 * 5)) throw bad('The invoice date is too far back');
+    const notes = text(body.invoice_notes, 'Notes', 500);
+    let override = null;
+    if (numNorm && numNorm !== o.invoice_no_norm) {
+      const rp = db.prepare('SELECT supplier_id, beneficiary FROM recurring_payments WHERE id=?').get(o.recurring_payment_id);
+      const dups = db.prepare(`SELECT x.code, x.due_date, x.invoice_no, r.name FROM payment_occurrences x JOIN recurring_payments r ON r.id=x.recurring_payment_id
+        WHERE x.id<>? AND x.cancelled=0 AND x.invoice_no_norm=? AND (r.id=? OR (? IS NOT NULL AND r.supplier_id=?) OR (? IS NOT NULL AND r.beneficiary=? COLLATE NOCASE)) LIMIT 10`)
+        .all(o.id, numNorm, o.recurring_payment_id, rp.supplier_id, rp.supplier_id, rp.beneficiary, rp.beneficiary)
+        .map((x) => ({ what: `${x.code} · ${x.name}`, detail: `${x.invoice_no} · ${x.due_date}` }));
+      if (rp.supplier_id) for (const x of db.prepare('SELECT id, invoice_no, received_date FROM supplier_receipts WHERE supplier_id=? AND invoice_no IS NOT NULL').all(rp.supplier_id)) {
+        if (norm(x.invoice_no) === numNorm) dups.push({ what: `Supplier invoice #${x.id}`, detail: `${x.invoice_no} · ${x.received_date}` });
+      }
+      override = resolveDuplicate(user, 'This invoice number is already recorded for the same payee', dups.slice(0, 10), body.override_reason);
+    }
+    const first = !o.has_invoice;
+    db.prepare(`UPDATE payment_occurrences SET actual_amount_h=?, invoice_no=?, invoice_no_norm=?, invoice_date=?, invoice_notes=?, invoice_by=?, invoice_at=COALESCE(invoice_at, ?),
+      invoice_dup_reason=COALESCE(?, invoice_dup_reason), invoice_dup_by=COALESCE(?, invoice_dup_by), user_modified=1 WHERE id=?`)
+      .run(amount, number, numNorm, date, notes, user.id, now(), override, override ? user.id : null, o.id);
+    const diff = [];
+    if (o.actual_amount_h !== amount) diff.push(`amount ${o.actual_amount_h == null ? `(expected SAR ${sar(o.expected_amount_h)})` : `SAR ${sar(o.actual_amount_h)}`} → SAR ${sar(amount)}`);
+    if ((o.invoice_no ?? null) !== number) diff.push(`number ${o.invoice_no ?? '—'} → ${number ?? '—'}`);
+    if ((o.invoice_date ?? null) !== date) diff.push(`date ${o.invoice_date ?? '—'} → ${date ?? '—'}`);
+    if (first || diff.length) audit(db, user, first ? 'INVOICE_RECORDED' : 'INVOICE_CHANGED', 'payment_occurrence', o.id, `${o.code} (${o.name}): invoice ${first ? 'recorded' : 'changed'}${diff.length ? ` — ${diff.join('; ')}` : ''}`);
+    if (override) audit(db, user, 'DUPLICATE_OVERRIDDEN', 'payment_occurrence', o.id, `${o.code}: duplicate invoice number ${number} overridden: ${override}`);
+    return { id: o.id };
+  });
+}
+// Taking the invoice off puts the period back to its expected amount. Nothing paid may hang on it.
+function voidInvoice(db, user, occId, body) {
+  finOnly(user);
+  return db.tx(() => {
+    const o = getOcc(db, occId);
+    if (!o.has_invoice) throw conflict('No invoice is recorded for this period');
+    if (o.paid_h > 0) throw conflict('Payments are recorded against this invoice. Reverse them before removing it.');
+    if (o.adjust_h) throw conflict('This invoice has approved adjustments, so it cannot be removed. Change it instead.');
+    const reason = text(body.reason, 'Reason', 300, true);
+    db.prepare('UPDATE payment_occurrences SET actual_amount_h=NULL, invoice_no=NULL, invoice_no_norm=NULL, invoice_date=NULL, invoice_notes=NULL, invoice_by=NULL, invoice_at=NULL, invoice_dup_reason=NULL, invoice_dup_by=NULL WHERE id=?').run(o.id);
+    audit(db, user, 'INVOICE_REMOVED', 'payment_occurrence', o.id, `${o.code} (${o.name}): invoice ${o.invoice_no ?? ''} of SAR ${sar(o.actual_amount_h)} removed: ${reason}`);
+    return { id: o.id };
+  });
+}
+
+// ───────────────────────── adjustments (credit notes, discounts, penalties) ─────────────────────────
+function readAdjustment(o, body) {
+  if (o.cancelled) throw conflict('This due payment is cancelled');
+  if (o.estimated) throw conflict('Record the invoice before adjusting the amount');
+  const amount = money(body.amount, 'amount');
+  if (!amount) throw bad('Enter the amount of the adjustment');
+  const signed = oneOf(body.direction, ['DOWN', 'UP'], 'adjustment') === 'DOWN' ? -amount : amount;
+  if (o.payable_h + signed < 0 || o.payable_h + signed < o.paid_h) throw conflict('The adjusted amount cannot be lower than what is already paid');
+  return signed;
+}
+function applyAdjustment(db, approver, o, signed, reason, requestedBy) {
+  const aid = lastId(db.prepare('INSERT INTO occurrence_adjustments (occurrence_id, amount_h, reason, requested_by, approved_by, approved_at) VALUES (?,?,?,?,?,?)').run(o.id, signed, reason, requestedBy, approver.id, now()));
+  audit(db, approver, 'AMOUNT_ADJUSTED', 'payment_occurrence', o.id, `${o.code} (${o.name}): amount ${signed < 0 ? 'reduced' : 'increased'} by SAR ${sar(Math.abs(signed))} to SAR ${sar(o.payable_h + signed)}: ${reason}`);
+  return aid;
+}
+function addAdjustment(db, user, occId, body) {
+  if (user.role !== CFO) throw new AppError(403, 'Only the CFO can adjust an amount. Accounts can ask for it.');
+  return db.tx(() => {
+    const o = getOcc(db, occId);
+    const signed = readAdjustment(o, body);
+    return { id: applyAdjustment(db, user, o, signed, text(body.reason, 'Reason', 300, true), user.id) };
+  });
+}
+
+// ───────────────────────── change requests: accounts ask, the CFO decides ─────────────────────────
+const CR_SELECT = `SELECT q.*, r.name AS requested_by_name, u.name AS decided_by_name, o.code AS occ_code, o.due_date, rp.name AS payment_name, p.amount_h AS payment_amount_h, p.paid_date AS payment_date
+  FROM change_requests q JOIN users r ON r.id=q.requested_by LEFT JOIN users u ON u.id=q.decided_by JOIN payment_occurrences o ON o.id=q.occurrence_id
+  JOIN recurring_payments rp ON rp.id=o.recurring_payment_id LEFT JOIN occurrence_payments p ON p.id=q.payment_id`;
+const pendingChanges = (db) => db.prepare("SELECT COUNT(*) n FROM change_requests WHERE status='PENDING'").get().n;
+function listChanges(db, user, { status = 'PENDING' } = {}) {
+  canSee(user);
+  const st = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'].includes(status) ? status : null;
+  return { status: st || 'ALL', rows: db.prepare(`${CR_SELECT} ${st ? 'WHERE q.status=?' : ''} ORDER BY q.id DESC LIMIT 300`).all(...(st ? [st] : [])),
+    pending: pendingChanges(db), can_decide: user.role === CFO, me: user.id };
+}
+function requestChange(db, user, body) {
+  if (user.role !== ACC) throw new AppError(403, 'Requests are raised by accounts. The CFO makes the change directly.');
+  return db.tx(() => {
+    const type = oneOf(body.type, ['ADJUSTMENT', 'PAYMENT_REVERSAL', 'CANCEL'], 'request');
+    const reason = text(body.reason, 'Reason', 300, true);
+    let o, amount = null, payment = null;
+    if (type === 'PAYMENT_REVERSAL') { payment = getPayment(db, body.payment_id); o = getOcc(db, payment.occurrence_id); }
+    else o = getOcc(db, body.occurrence_id);
+    if (type === 'ADJUSTMENT') amount = readAdjustment(o, body);
+    if (type === 'CANCEL') {
+      if (o.cancelled) throw conflict('This due payment is already cancelled');
+      if (o.paid_h > 0) throw conflict('Money is already paid against this period. Ask for the payment to be reversed first.');
+    }
+    if (type !== 'ADJUSTMENT' && db.prepare("SELECT 1 FROM change_requests WHERE status='PENDING' AND type=? AND occurrence_id=? AND COALESCE(payment_id,0)=?").get(type, o.id, payment?.id || 0)) throw conflict('A request for this is already waiting for the CFO');
+    const qid = lastId(db.prepare('INSERT INTO change_requests (type, occurrence_id, payment_id, amount_h, reason, requested_by, requested_at) VALUES (?,?,?,?,?,?,?)').run(type, o.id, payment?.id ?? null, amount, reason, user.id, now()));
+    audit(db, user, 'CHANGE_REQUESTED', 'payment_occurrence', o.id, `${o.code} (${o.name}): ${{ ADJUSTMENT: `asked to ${amount < 0 ? 'reduce' : 'increase'} the amount by SAR ${sar(Math.abs(amount || 0))}`, PAYMENT_REVERSAL: `asked to reverse the payment of SAR ${sar(payment?.amount_h || 0)}`, CANCEL: 'asked to cancel this due payment' }[type]}: ${reason}`);
+    return { id: qid };
+  });
+}
+function decideChange(db, user, reqId, body) {
+  if (user.role !== CFO) throw new AppError(403, 'Only the CFO decides these requests');
+  return db.tx(() => {
+    const q = db.prepare('SELECT * FROM change_requests WHERE id=?').get(id(reqId, 'request'));
+    if (!q) throw notFound('Request not found');
+    if (q.status !== 'PENDING') throw conflict('This request has already been decided');
+    if (q.requested_by === user.id) throw new AppError(403, 'A request must be decided by someone other than the person who raised it');
+    const approve = oneOf(body.decision, ['APPROVE', 'REJECT'], 'decision') === 'APPROVE';
+    const note = text(body.note, 'Note', 300);
+    if (!approve && !note) throw bad('Give a reason for rejecting the request');
+    const o = getOcc(db, q.occurrence_id);
+    if (approve) { // checked again now: things may have changed since it was asked
+      if (q.type === 'ADJUSTMENT') {
+        if (o.cancelled) throw conflict('This due payment is cancelled');
+        if (o.payable_h + q.amount_h < 0 || o.payable_h + q.amount_h < o.paid_h) throw conflict('The adjusted amount cannot be lower than what is already paid');
+        applyAdjustment(db, user, o, q.amount_h, q.reason, q.requested_by);
+      } else if (q.type === 'PAYMENT_REVERSAL') doReverse(db, user, getPayment(db, q.payment_id), q.reason);
+      else {
+        if (o.cancelled) throw conflict('This due payment is already cancelled');
+        if (o.paid_h > 0) throw conflict('Money is already paid against this period. Reverse the payment first.');
+        doCancel(db, user, o, q.reason);
+      }
+    }
+    db.prepare('UPDATE change_requests SET status=?, decided_by=?, decided_at=?, decision_note=? WHERE id=?').run(approve ? 'APPROVED' : 'REJECTED', user.id, now(), note, q.id);
+    audit(db, user, approve ? 'CHANGE_APPROVED' : 'CHANGE_REJECTED', 'payment_occurrence', o.id, `${o.code} (${o.name}): request ${approve ? 'approved' : 'rejected'}${note ? `: ${note}` : ''}`);
+    return { id: q.id, status: approve ? 'APPROVED' : 'REJECTED' };
+  });
+}
+function withdrawChange(db, user, reqId) {
+  finOnly(user);
+  const q = db.prepare('SELECT * FROM change_requests WHERE id=?').get(id(reqId, 'request'));
+  if (!q) throw notFound('Request not found');
+  if (q.status !== 'PENDING') throw conflict('This request has already been decided');
+  if (q.requested_by !== user.id) throw new AppError(403, 'Only the person who raised a request can withdraw it');
+  db.prepare("UPDATE change_requests SET status='WITHDRAWN', decided_at=? WHERE id=?").run(now(), q.id);
+  audit(db, user, 'CHANGE_WITHDRAWN', 'payment_occurrence', q.occurrence_id, `Request withdrawn: ${q.reason}`);
+  return { id: q.id };
+}
+
+// ───────────────────────── documents: contracts, invoices, payment proofs ─────────────────────────
+const FILE_KINDS = ['CONTRACT', 'INVOICE', 'PAYMENT_PROOF', 'OTHER'];
+const MAX_FILE_BYTES = 5e6, MAX_FILES = 20;
+const filesOf = (db, col, ownerId) => db.prepare(`SELECT f.id, f.kind, f.original_name, f.mime, f.size, f.uploaded_at, f.removed, f.removed_at, f.remove_reason, u.name AS by_name
+  FROM finance_files f JOIN users u ON u.id=f.uploaded_by WHERE f.${col}=? ORDER BY f.id`).all(ownerId);
+function addFile(db, user, body) {
+  finOnly(user);
+  const kind = oneOf(body.kind, FILE_KINDS, 'document type');
+  const toOcc = body.occurrence_id !== undefined && body.occurrence_id !== null && body.occurrence_id !== '';
+  const ownerId = toOcc ? getOcc(db, body.occurrence_id).id : id(body.recurring_id, 'recurring payment');
+  const col = toOcc ? 'occurrence_id' : 'recurring_payment_id';
+  if (!toOcc && !db.prepare('SELECT 1 FROM recurring_payments WHERE id=?').get(ownerId)) throw notFound('Recurring payment not found');
+  if (db.prepare(`SELECT COUNT(*) n FROM finance_files WHERE ${col}=? AND removed=0`).get(ownerId).n >= MAX_FILES) throw conflict(`At most ${MAX_FILES} documents`);
+  if (typeof body.data !== 'string') throw bad('Choose a file');
+  const buf = Buffer.from(body.data.replace(/^data:[^,]*,/, ''), 'base64');
+  if (!buf.length) throw bad('Choose a file');
+  if (buf.length > MAX_FILE_BYTES) throw new AppError(413, 'The file is too large (at most 5 MB)');
+  const type = buf.subarray(0, 5).toString('latin1') === '%PDF-' ? ['pdf', 'application/pdf'] : buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? ['jpg', 'image/jpeg']
+    : buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? ['png', 'image/png'] : null;
+  if (!type) throw bad('Only PDF, JPEG and PNG files can be attached');
+  const original = (text(String(body.file_name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_'), 'File name', 150) || `document.${type[0]}`);
+  const stored = `fin-${toOcc ? 'due' : 'rp'}-${ownerId}-${crypto.randomBytes(10).toString('hex')}.${type[0]}`;
+  fs.mkdirSync(db.uploadsDir, { recursive: true });
+  fs.writeFileSync(path.join(db.uploadsDir, stored), buf, { mode: 0o600 });
+  const fid = lastId(db.prepare(`INSERT INTO finance_files (${col}, kind, original_name, stored_name, mime, size, sha256, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(ownerId, kind, original, stored, type[1], buf.length, crypto.createHash('sha256').update(buf).digest('hex'), user.id, now()));
+  audit(db, user, 'DOCUMENT_ADDED', toOcc ? 'payment_occurrence' : 'recurring_payment', ownerId, `Document attached (${kind.toLowerCase().replace('_', ' ')}): ${original}`);
+  return { id: fid };
+}
+function getFile(db, user, fileId) {
+  canSee(user);
+  const f = db.prepare('SELECT * FROM finance_files WHERE id=?').get(id(fileId, 'document'));
+  if (!f || f.removed) throw notFound('Not found');
+  const file = path.join(db.uploadsDir, path.basename(f.stored_name));
+  if (!fs.existsSync(file)) throw notFound('Not found');
+  return { file, mime: f.mime, name: f.original_name };
+}
+// Removed documents stay on record (and on disk) but can no longer be opened.
+function removeFile(db, user, fileId, body) {
+  finOnly(user);
+  const f = db.prepare('SELECT * FROM finance_files WHERE id=?').get(id(fileId, 'document'));
+  if (!f || f.removed) throw notFound('Not found');
+  const reason = text(body.reason, 'Reason', 300, true);
+  db.prepare('UPDATE finance_files SET removed=1, removed_by=?, removed_at=?, remove_reason=? WHERE id=?').run(user.id, now(), reason, f.id);
+  audit(db, user, 'DOCUMENT_REMOVED', f.occurrence_id ? 'payment_occurrence' : 'recurring_payment', f.occurrence_id || f.recurring_payment_id, `Document removed: ${f.original_name}: ${reason}`);
+  return { id: f.id };
 }
 
 module.exports = {
   listCategories, saveCategory, listCostCenters, saveCostCenter, importCostCenters, listImports, getImport,
   listRecurring, recurringOptions, getRecurring, createRecurring, updateRecurring, setRecurringActive,
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
+  saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,
 };

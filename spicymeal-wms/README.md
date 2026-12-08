@@ -162,7 +162,13 @@ Rent, salaries, electricity, government fees and every other payment that repeat
 - **Due Payments** — every due period is its own record, created automatically 60 days ahead (the administrator can change this in Settings). For a variable payment the amount is only an estimate until that period's bill is entered. Payments are recorded against a period — in part or in full, never more than is owed — and a period is "Paid" only when the money recorded equals the amount. A wrong entry is reversed by the CFO with a reason; it is never deleted.
 - **Payables Calendar** — recurring payments that are overdue or fall due in the next 30 days appear there with everything else that is owed.
 
-Not built yet (next stages): invoices and attachments, approvals, bank statement import and matching, splitting one expense across several cost centers, reports and reminders.
+- **Invoices** — on a due payment, accounts record that period's invoice: number, date, amount and notes. The invoice amount becomes the amount to pay. If the same invoice number is already recorded for the same payee (here or in supplier receipts) the system stops and warns; only the CFO can save it anyway, and must write why.
+- **Duplicate payment warning** — the same amount on the same date for the same period, or a payment reference that is already used, is stopped in the same way.
+- **Adjustments** — a credit note, discount, penalty or extra charge changes the amount to pay without touching the invoice. Each adjustment is kept with its reason and who approved it.
+- **Change Requests** — accounts cannot adjust an amount, reverse a payment or cancel a due payment on their own: they ask, and the CFO approves or rejects (a rejection needs a reason; nobody decides their own request). The CFO can also make these changes directly. Nothing changes until a request is approved.
+- **Documents** — contracts on a recurring payment; invoices, payment proofs and other papers on a due payment. PDF, JPEG or PNG, up to 5 MB each. Only accounts, the CFO and the administrator can open them. A removed document stays on record as removed.
+
+Not built yet (next stages): bank statement import and matching, splitting one expense across several cost centers, reports and reminders.
 
 ## Ordering rules for branches
 

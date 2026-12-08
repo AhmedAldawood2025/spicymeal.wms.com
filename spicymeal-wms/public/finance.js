@@ -70,6 +70,7 @@ async function FinanceHome(main) {
       ${tile(sar(h.due_week_h), 'Due in the next 7 days (SAR)', '#/payables')}
       ${h.over_budget ? tile(h.over_budget, 'Budget areas over budget', '#/budgets', true) : ''}
       ${h.waiting_owner ? tile(h.waiting_owner, 'Payments waiting for the administrator', '#/requests?status=APPROVED') : ''}
+      ${h.change_requests ? tile(h.change_requests, 'Change requests waiting for the CFO', '#/change-requests', isCfo()) : ''}
       ${tile(sar(h.month_value_h), 'Issued to branches this month (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_wh_h), 'From warehouse (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_fac_h), 'From factory (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}

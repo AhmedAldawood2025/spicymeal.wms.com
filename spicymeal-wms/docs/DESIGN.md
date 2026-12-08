@@ -445,9 +445,18 @@ The features of the separate "Repay" application are being rebuilt inside the WM
 - Definition vs. period: editing a definition updates only future periods nobody has touched (no payment, no bill amount, not edited, not cancelled). Once a payment or bill amount exists, the start date and frequency are frozen. Switching off removes untouched future periods and keeps the rest.
 - Amounts: payable = the period's bill amount if entered, else the expected amount; a variable period without a bill amount is an estimate and cannot be paid. Status is derived, never stored: Upcoming, Due (within 7 days), Partly paid, Paid (paid ≥ payable), Overdue, Cancelled. Payments cannot exceed what is outstanding or be dated in the future; they are reversed, never deleted (trigger).
 - `payables()` adds open periods that are overdue or due within 30 days as kind `RECURRING`.
-- Later stages: 2 — invoices, attachments, approvals, adjustments, duplicate protection; 3 — bank statement import, matching and reconciliation; 4 — allocation across several cost centers, reports, reminders, calendar file.
+- Later stages: 3 — bank statement import, matching and reconciliation; 4 — allocation across several cost centers, reports, reminders, calendar file.
 
-## 24. Recommendations — NOT built (flagged per brief)
+## 24. Invoices, approvals, adjustments and documents — v13.0 (stage 2 of 4)
+
+- Tables: `occurrence_adjustments` (signed halalas, no delete), `change_requests` (ADJUSTMENT / PAYMENT_REVERSAL / CANCEL; PENDING → APPROVED / REJECTED / WITHDRAWN), `finance_files` (belongs to a recurring payment or a due period; soft remove). Invoice fields live on `payment_occurrences`; `occurrence_payments` gained a normalised reference and the accepted-duplicate note.
+- Amounts: payable = (invoice amount, else expected) + sum of adjustments. A variable period cannot be paid before its invoice. The adjusted amount can never fall below what is already paid; an invoice with payments or adjustments cannot be removed.
+- Duplicates: invoice numbers and payment references are compared after normalising (upper case, letters and digits only). An invoice number is checked against the same recurring payment, supplier or payee name and against `supplier_receipts`; a payment against the same period + amount + date and against every reference. A hit returns 409 with `{duplicate, duplicates[], can_override}` and saves nothing. Only the CFO may resend with `override_reason` (5+ characters); the reason and the user are stored and audited.
+- Separation of duties: ACCOUNTANT records invoices, payments and documents and raises change requests; CFO adjusts, reverses, cancels and decides requests (never their own; rejection needs a note). A decision re-validates against the current state and performs the change in the same transaction. ADMIN reads only.
+- Files: PDF / JPEG / PNG recognised by their first bytes (not by name), at most 5 MB each and 20 per record, stored outside the web folder under a random name with a SHA-256. Served only to ACCOUNTANT, CFO and ADMIN, with `Content-Disposition` and a `sandbox` content-security policy.
+- `S.AppError` can carry extra data, which the server merges into the error reply and the browser exposes as `err.data`.
+
+## 25. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

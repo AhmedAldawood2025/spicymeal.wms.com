@@ -2,7 +2,7 @@
 // Business rules for SpicyMeal WMS. HTTP-agnostic: every function takes (db, user, input).
 
 class AppError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, data) { super(message); this.status = status; if (data) this.data = data; } // data: extra fields for the screen
 }
 const bad = (m) => new AppError(400, m);
 const notFound = (m = 'Not found') => new AppError(404, m);
