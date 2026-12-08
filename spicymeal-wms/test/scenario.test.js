@@ -1935,3 +1935,74 @@ test('Recurring payments stage 4 — cost center split, dashboard and reports th
   const cal = PR.calendar(db, admin, { month: M0 });
   assert.ok(cal.rows.length >= 2); assert.ok(cal.rows.every((r) => r.due_date.startsWith(M0)));
 });
+
+test('Staff stage 1 — list for the administrator only, import that never removes anyone, leavers kept, history', () => {
+  const ST = require('../src/staff');
+  const { db, acc, cfo, user } = setup();
+  const admin = user('admin');
+  for (const u of [acc, cfo, user('warehouse'), user('jish')]) {
+    assert.throws(() => ST.listStaff(db, u, {}), /Only the administrator/);
+    assert.throws(() => ST.importStaff(db, u, { file_name: 'x.json', rows: [{ staff_no: 'T-1', name: 'x' }] }), /Only the administrator/);
+  }
+  assert.equal(ST.listStaff(db, admin, {}).summary.total, 0);
+  const br = db.prepare('SELECT id, branch_name FROM branches ORDER BY id').all(), b0 = br[0], b1 = br[1];
+  // TEST DATA — not real people
+  const rows = [
+    { staff_no: 'TS-001', name: 'TEST Person One', job_title: 'Cashier', department: 'POS Operations', location: b0.branch_name.toUpperCase() },
+    { staff_no: 'TS-002', name: 'TEST Person Two', job_title: 'Cashier', department: 'POS Operations', location: 'Branch Spelled Differently' },
+    { staff_no: 'TS-003', name: 'TEST Person Three', job_title: 'Call Center Agent', department: 'Call Center', location: 'Call Center' },
+    { staff_no: 'TS-003', name: 'TEST Duplicate', location: 'Call Center' },
+    { staff_no: '', name: 'TEST No Number' },
+    { staff_no: 'TS-004', name: '' },
+    { staff_no: 'TS 005!', name: 'TEST Bad Number' },
+    { staff_no: 'TS-006', name: 'TEST Person Six' },
+  ];
+  const pv = ST.importStaff(db, admin, { file_name: 'TEST staff.json', rows });
+  assert.equal(pv.saved, false); assert.equal(ST.listStaff(db, admin, {}).summary.total, 0); // a preview saves nothing
+  assert.deepEqual([pv.summary.created, pv.summary.rejected], [4, 4]);
+  assert.deepEqual(pv.unknown_places.map((u) => u.name).sort(), ['Branch Spelled Differently', 'Call Center']);
+  assert.throws(() => ST.importStaff(db, admin, { file_name: 'TEST staff.json', rows, confirm: true }), /Choose where each workplace belongs/);
+  const places = Object.fromEntries(pv.unknown_places.map((u) => [u.key, u.name === 'Call Center' ? 0 : b1.id]));
+  const done = ST.importStaff(db, admin, { file_name: 'TEST staff.json', rows, places, confirm: true });
+  assert.equal(done.saved, true);
+  let l = ST.listStaff(db, admin, { status: 'all' });
+  assert.equal(l.summary.total, 4);
+  const by = (no) => ST.listStaff(db, admin, { status: 'all', search: no }).staff[0];
+  assert.equal(by('TS-001').branch_id, b0.id); assert.equal(by('TS-002').branch_id, b1.id);
+  assert.equal(by('TS-003').branch_id, null); assert.equal(by('TS-003').place, 'Call Center');
+  assert.equal(by('TS-006').place, null); assert.equal(by('TS-006').job_title, null); // nothing invented
+  // the choices are remembered: the same file again asks nothing and changes nothing
+  const again = ST.importStaff(db, admin, { file_name: 'TEST staff.json', rows });
+  assert.equal(again.unknown_places.length, 0); assert.deepEqual([again.summary.created, again.summary.updated, again.summary.unchanged], [0, 0, 4]);
+  // someone leaves: kept, and a later file neither brings them back nor removes anybody
+  const two = by('TS-002');
+  assert.throws(() => ST.markLeft(db, admin, two.id, { left_on: S.addDays(D, 400) }), /future/);
+  ST.markLeft(db, admin, two.id, { left_on: D, reason: 'TEST resigned' });
+  assert.throws(() => ST.markLeft(db, admin, two.id, { left_on: D }), /already marked as left/);
+  assert.equal(ST.listStaff(db, admin, {}).staff.length, 3); assert.equal(ST.listStaff(db, admin, { status: 'left' }).staff.length, 1);
+  const next = ST.importStaff(db, admin, { file_name: 'TEST staff 2.json', confirm: true, rows: [
+    { staff_no: 'ts-001', name: 'TEST Person One', job_title: 'Supervisor', department: 'POS Operations', location: b0.branch_name },
+    { staff_no: 'TS-002', name: 'TEST Person Two', job_title: '', department: '', location: '' },
+    { staff_no: 'TS-007', name: 'TEST Person Seven', location: 'Call Center' }] });
+  assert.deepEqual([next.summary.created, next.summary.updated, next.summary.unchanged, next.summary.not_in_file], [1, 1, 1, 2]);
+  assert.equal(by('TS-001').job_title, 'Supervisor');
+  assert.equal(by('TS-002').status, 'LEFT'); assert.equal(by('TS-002').job_title, 'Cashier'); // empty cells never wipe a record
+  assert.equal(ST.listStaff(db, admin, { status: 'all' }).summary.total, 5);
+  // by hand
+  const made = ST.createStaff(db, admin, { staff_no: 'TS-100', name: 'TEST By Hand', workplace: 'Head Office' });
+  assert.throws(() => ST.createStaff(db, admin, { staff_no: 'ts-100', name: 'TEST Same Number' }), /already used/);
+  assert.throws(() => ST.createStaff(db, admin, { staff_no: 'TS-101', name: 'x', branch_id: 99999 }), /Invalid branch/);
+  ST.updateStaff(db, admin, made.id, { staff_no: 'TS-100', name: 'TEST By Hand', branch_id: b0.id, workplace: 'Head Office', job_title: 'Accountant' });
+  const d = ST.getStaff(db, admin, made.id);
+  assert.equal(d.branch_id, b0.id); assert.equal(d.workplace, null); assert.equal(d.place, b0.branch_name);
+  assert.deepEqual(d.history[0].details.changes.map((c) => c.field).sort(), ['Branch', 'Job', 'Workplace']);
+  assert.equal(ST.updateStaff(db, admin, made.id, { staff_no: 'TS-100', name: 'TEST By Hand', branch_id: b0.id, job_title: 'Accountant' }).changed, false);
+  ST.returnStaff(db, admin, two.id, { reason: 'TEST came back' });
+  assert.equal(by('TS-002').status, 'ACTIVE'); assert.equal(ST.getStaff(db, admin, two.id).history.length, 3);
+  // there is no way to delete a person, and nobody but the administrator sees staff entries in the change log
+  assert.equal(Object.keys(ST).some((k) => /delete|remove/i.test(k)), false);
+  assert.throws(() => db.prepare("INSERT INTO staff (staff_no, name, branch_id, workplace, created_at, updated_at) VALUES ('X','x',?,'y','t','t')").run(b0.id), /CHECK/);
+  const log = F.listAudit(db, acc, {});
+  assert.ok(!log.entries.some((e) => /^staff/.test(e.entity))); assert.ok(!log.actions.some((a) => /^STAFF/.test(a)));
+  assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST Person|TEST By Hand/.test(a.summary))); // numbers only, no names
+});

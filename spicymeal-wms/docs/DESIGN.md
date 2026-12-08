@@ -480,7 +480,17 @@ The features of the separate "Repay" application are being rebuilt inside the sy
 - **Calendar file** is built in the browser from the same data the page shows.
 - **Not built:** e-mail/SMS/WhatsApp delivery (no authorised integration); a General Manager role (would need a rebuild of the users table; the administrator login reads these screens).
 
-## 27. Recommendations — NOT built (flagged per brief)
+## 27. Staff list — v16.0 (staff stage 1 of 4)
+
+The workforce-planning work done in a separate application (Python / React / PostgreSQL) is being rebuilt inside this system in four stages: 1 staff list, 2 staffing facts and rules, 3 schedules, 4 schedule builder.
+
+- **Tables:** `staff` (staff_no unique, name, name_en, job_title, department, branch_id **or** workplace text — never both, status ACTIVE/LEFT, left_on, left_reason, note) and `staff_imports`. No pay columns.
+- **Access:** every function in `src/staff.js` checks for the administrator, and the routes are administrator-only. Audit entries for staff carry the staff number only (names are in the details, read through the staff page), and the accountant / CFO change log excludes the `staff` entities.
+- **No delete:** the module has no delete function; leaving is a status with a date.
+- **Import** (`evaluate` → preview → confirm): matched by staff number (case-insensitive). Outcomes CREATED / UPDATED / UNCHANGED / REJECTED. Workplace names are matched to branches by name ignoring case, spaces and punctuation; the rest are chosen by the administrator and remembered in `app_meta` `staff.place_map`, so no branch name is written in code. People not in the file are untouched.
+- **Privacy:** real staff files are imported at run time and live only in the database (`data/`, not in git). Tests and docs use made-up people.
+
+## 28. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

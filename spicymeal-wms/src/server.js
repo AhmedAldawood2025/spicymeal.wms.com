@@ -13,6 +13,7 @@ const RC = require('./recurring');
 const BK = require('./bank');
 const AL = require('./allocation');
 const PR = require('./payreports');
+const ST = require('./staff');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -306,6 +307,16 @@ route('GET', '/api/pay/calendar', RSEE, ({ db, user, query }) => PR.calendar(db,
 route('GET', '/api/pay/alerts', RSEE, ({ db, user }) => PR.alerts(db, user));
 route('GET', '/api/pay/reminders', RSEE, ({ db, user }) => PR.reminders(db, user));
 route('POST', '/api/pay/reminders/read', RSEE, ({ db, user, body }) => PR.markReminders(db, user, body));
+// Staff list (administrator only; the role is checked again inside staff.js)
+route('GET', '/api/staff', [ADM], ({ db, user, query }) => ST.listStaff(db, user, query));
+route('GET', '/api/staff/options', [ADM], ({ db, user }) => ST.staffOptions(db, user));
+route('GET', '/api/staff/imports', [ADM], ({ db, user }) => ST.listImports(db, user));
+route('POST', '/api/staff/import', [ADM], ({ db, user, body }) => ST.importStaff(db, user, body), { maxBody: 2 * 1024 * 1024 });
+route('POST', '/api/staff', [ADM], ({ db, user, body }) => ST.createStaff(db, user, body));
+route('GET', '/api/staff/:id', [ADM], ({ db, user, params }) => ST.getStaff(db, user, params.id));
+route('PUT', '/api/staff/:id', [ADM], ({ db, user, params, body }) => ST.updateStaff(db, user, params.id, body));
+route('POST', '/api/staff/:id/leave', [ADM], ({ db, user, params, body }) => ST.markLeft(db, user, params.id, body));
+route('POST', '/api/staff/:id/return', [ADM], ({ db, user, params, body }) => ST.returnStaff(db, user, params.id, body));
 // Bank statement: import, matching and monthly reconciliation (role checks are repeated inside bank.js)
 route('GET', '/api/bank/accounts', RSEE, ({ db, user }) => BK.listAccounts(db, user));
 route('POST', '/api/bank/accounts', [CFO], ({ db, user, body }) => BK.saveAccount(db, user, null, body));

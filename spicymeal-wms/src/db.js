@@ -794,6 +794,38 @@ CREATE TABLE IF NOT EXISTS bank_closings (
 CREATE UNIQUE INDEX IF NOT EXISTS ux_bankclose ON bank_closings(account_id, month) WHERE reopened_at IS NULL;
 CREATE TRIGGER IF NOT EXISTS tx_no_delete BEFORE DELETE ON inventory_transactions
 BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
+-- Staff (administrator only). People are never deleted; a leaver keeps the record with status LEFT.
+CREATE TABLE IF NOT EXISTS staff_imports (
+  id INTEGER PRIMARY KEY,
+  file_name TEXT NOT NULL,
+  total_rows INTEGER NOT NULL,
+  created_count INTEGER NOT NULL,
+  updated_count INTEGER NOT NULL,
+  unchanged_count INTEGER NOT NULL,
+  rejected_count INTEGER NOT NULL,
+  imported_by INTEGER NOT NULL REFERENCES users(id),
+  imported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS staff (
+  id INTEGER PRIMARY KEY,
+  staff_no TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
+  name_en TEXT,
+  job_title TEXT,
+  department TEXT,
+  branch_id INTEGER REFERENCES branches(id),
+  workplace TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','LEFT')),
+  left_on TEXT,
+  left_reason TEXT,
+  note TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_import_id INTEGER REFERENCES staff_imports(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (branch_id IS NULL OR workplace IS NULL)
+);
+CREATE INDEX IF NOT EXISTS staff_status ON staff(status);
 `;
 
 const DEFAULT_PASSWORD = '1234';

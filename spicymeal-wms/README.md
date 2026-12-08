@@ -153,6 +153,19 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 - **Refresh when there is something new** — the waiting screens (home pages, order lists, drivers and picking, branch receiving, payment requests, change requests, maintenance jobs, driver tasks) check every 20 seconds whether anything changed and reload quietly only if it did. They never reload while a pop-up is open, something is typed or picked, the cursor is in a box, a save is in progress, or the person touched the screen in the last 5 seconds. Every screen shows "Updated 10:42" with a Refresh button; on a form with unsaved typing it asks first.
 - **Barcode scanning** — on phones and tablets a scan button sits beside every item box. It reads the barcode saved on an item (Items → Edit → Barcode), an item code, or one of our own batch labels. It uses the browser's built-in reader (Chrome on Android); elsewhere the same window lets you type the code. A handheld USB/Bluetooth scanner works everywhere without any setup.
 
+## Staff (stage 1 of 4)
+
+The list of everyone who works for the company. **Only the administrator can open it**; no other login sees the menu, the screens, the data or the staff entries in the change log. No pay information is stored.
+
+- **Staff list** — number, name, job, department and workplace (one of the branches, or another place such as the head office or call center), with search, filters, counts by workplace and job, Excel and print.
+- **Import from a file** — reads a `.json` staff list in the browser and shows a preview first: new people, what would change, and rows that cannot be imported and why. Workplace names that do not match a branch are asked about once and remembered. An import never removes anyone, never changes who has left, and an empty cell never wipes what is recorded.
+- **Leavers are kept** — "Mark as left" records the last day and reason; the person stays in the records. There is no delete.
+- **History** — every change to a person, with who and when.
+- **Nothing is invented** — whatever the file or the administrator does not give stays empty.
+- **Real staff files are never put in the repository.** They are imported through the screen into the database, which is not in git. The automated tests use made-up people marked TEST.
+
+Not built yet: staffing facts and rules (stage 2), schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
+
 ## Recurring payments and cost centers
 
 Rent, salaries, electricity, government fees and every other payment that repeats. Accounts and the CFO work here; the administrator imports cost centers, manages categories and can read everything.
