@@ -1,4 +1,4 @@
-// Master data for SpicyMeal WMS.
+// Master data for SpicyMeal ERP.
 // ITEMS: the official SpicyMeal item list (received 15/09/2026) — [code, English, Arabic, source, category].
 // The order here is the order shown to branches. Codes are authoritative; do not invent SKUs.
 // English names: light clean-up of spacing/typos only. W0088 had no English name — "Macaroni order bag" is a translation.

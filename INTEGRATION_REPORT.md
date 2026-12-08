@@ -1,4 +1,4 @@
-# SpicyMeal WMS — Integration Report
+# SpicyMeal ERP — Integration Report
 
 Prepared 18 Nov 2026 by reading the repository only. Nothing was changed apart from adding this file.
 

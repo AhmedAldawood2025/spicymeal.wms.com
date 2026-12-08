@@ -1,4 +1,4 @@
-# SpicyMeal WMS — Design Document
+# SpicyMeal ERP — Design Document
 
 Version 2.0 · 15 Sep 2026 — adds the Factory as a second supply source
 
@@ -436,7 +436,7 @@ checks the work).
 
 ## 23. Recurring payments and cost centers — v12.0 (stage 1 of 4)
 
-The features of the separate "Repay" application are being rebuilt inside the WMS as a finance module, reusing its users, roles, suppliers, audit log, backups and Arabic layer. Stage 1 is the foundation.
+The features of the separate "Repay" application are being rebuilt inside the system (formerly called the WMS) as a finance module, reusing its users, roles, suppliers, audit log, backups and Arabic layer. Stage 1 is the foundation.
 
 - Tables: `expense_categories` (two levels, seeded once), `cost_centers` + `cost_center_imports` + `cost_center_import_rows`, `recurring_payments`, `payment_occurrences`, `occurrence_payments`. Money is integer halalas.
 - Roles: ACCOUNTANT and CFO manage the register, due periods and payments; only the CFO reverses a payment; ADMIN imports cost centers, manages categories and the planning horizon, and reads everything. All checks are on the server (`src/recurring.js`).

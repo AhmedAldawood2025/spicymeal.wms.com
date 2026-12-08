@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — single-page frontend (no build step). */
+/* SpicyMeal ERP — single-page frontend (no build step). */
 
 // ───────────────────────── helpers ─────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -201,7 +201,7 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art">
       <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
-      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>Warehouse Management</h1><p>Daily branch orders, picking, deliveries and stock — in one place.</p>
+      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>ERP System</h1><p>Warehouse, purchasing, production, branches and payments — in one place.</p>
       <div class="ar-line">نظام إدارة مستودع سبايسي ميل</div></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="lf" autocomplete="on">

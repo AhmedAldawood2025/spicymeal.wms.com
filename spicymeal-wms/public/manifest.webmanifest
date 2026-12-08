@@ -1,7 +1,7 @@
 {
-  "name": "SpicyMeal WMS",
+  "name": "SpicyMeal ERP",
   "short_name": "SpicyMeal",
-  "description": "SpicyMeal warehouse, factory and branch system",
+  "description": "SpicyMeal ERP: warehouse, purchasing, production, branches and payments",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

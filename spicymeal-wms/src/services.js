@@ -1,5 +1,5 @@
 'use strict';
-// Business rules for SpicyMeal WMS. HTTP-agnostic: every function takes (db, user, input).
+// Business rules for SpicyMeal ERP. HTTP-agnostic: every function takes (db, user, input).
 
 class AppError extends Error {
   constructor(status, message, data) { super(message); this.status = status; if (data) this.data = data; } // data: extra fields for the screen

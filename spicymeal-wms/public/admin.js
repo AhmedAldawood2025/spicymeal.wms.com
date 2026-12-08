@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — administrator screens: users, branches, items, settings. */
+/* SpicyMeal ERP — administrator screens: users, branches, items, settings. */
 
 const ADMIN_ROLES = [['BRANCH', 'Branch'], ['WAREHOUSE_MANAGER', 'Warehouse / Factory Manager'], ['ACCOUNTANT', 'Accountant'], ['CFO', 'CFO'],
   ['MAINT_SUPERVISOR', 'Maintenance Supervisor'], ['TECHNICIAN', 'Technician'], ['ADMIN', 'Administrator']];

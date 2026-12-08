@@ -1,8 +1,8 @@
 @echo off
-title SpicyMeal WMS
+title SpicyMeal ERP
 cd /d "%~dp0"
 echo.
-echo  SpicyMeal WMS
+echo  SpicyMeal ERP
 echo  -------------
 echo.
 

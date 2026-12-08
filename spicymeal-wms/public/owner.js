@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — owner dashboard and branch scorecard. */
+/* SpicyMeal ERP — owner dashboard and branch scorecard. */
 
 const pctChange = (now, before) => (before ? Math.round(((now - before) / before) * 100) : null);
 // "good" says which direction is good news: 'up' for sales, 'down' for costs and losses.

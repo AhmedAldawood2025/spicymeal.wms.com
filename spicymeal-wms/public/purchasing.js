@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — purchasing screens: purchase orders, receiving against an order, write-offs & returns, losses. */
+/* SpicyMeal ERP — purchasing screens: purchase orders, receiving against an order, write-offs & returns, losses. */
 
 const PO_STATE = { DRAFT: ['Draft', 'DRAFT'], PENDING_APPROVAL: ['Waiting for approval', 'SUBMITTED'], APPROVED: ['Approved', 'ACCEPTED'],
   PARTIALLY_RECEIVED: ['Partly delivered', 'DISPATCHED'], RECEIVED: ['Delivered', 'RECEIVED'], CLOSED: ['Closed', 'RECEIVED'], REJECTED: ['Rejected', 'REJECTED'], CANCELLED: ['Cancelled', 'REJECTED'] };

@@ -1,4 +1,4 @@
-# SpicyMeal WMS
+# SpicyMeal ERP
 
 A lean warehouse system for SpicyMeal: branches submit their daily orders, the
 warehouse accepts them, assigns drivers and dispatches, branches confirm what

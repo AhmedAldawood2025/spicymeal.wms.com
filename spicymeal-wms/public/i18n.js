@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — Arabic interface.
+/* SpicyMeal ERP — Arabic interface.
    The screens are written in English. When Arabic is chosen, every piece of text that appears on the page
    (including messages from the server) is looked up in AR below and replaced. Data such as item, branch
    and people names is left as it is. Numbers in a phrase are matched with {n}. */
@@ -10,7 +10,7 @@ const LANG = getLang();
 
 const AR = {
   // ── general ──
-  'SpicyMeal': 'سبايسي ميل', 'Warehouse Management': 'إدارة المستودع', 'Loading…': 'جارٍ التحميل…', 'Loading': 'جارٍ التحميل',
+  'SpicyMeal': 'سبايسي ميل', 'Warehouse Management': 'إدارة المستودع', 'ERP System': 'نظام ERP', 'Warehouse, purchasing, production, branches and payments — in one place.': 'المستودع والمشتريات والإنتاج والفروع والمدفوعات — في مكان واحد.', 'Loading…': 'جارٍ التحميل…', 'Loading': 'جارٍ التحميل',
   'Daily branch orders, picking, deliveries and stock': 'طلبات الفروع اليومية والتجهيز والتوصيل والمخزون',
   'in one place.': 'في مكان واحد.',
   'Sign in': 'تسجيل الدخول', 'Sign out': 'تسجيل الخروج', 'Username': 'اسم المستخدم', 'Password': 'كلمة المرور',
@@ -1521,7 +1521,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-lang-swi
 if (LANG === 'ar') {
   document.documentElement.lang = 'ar';
   document.documentElement.dir = 'rtl';
-  document.title = 'نظام سبايسي ميل للمستودعات';
+  document.title = 'سبايسي ميل ERP';
   const start = () => {
     translateNode(document.body);
     new MutationObserver((muts) => {

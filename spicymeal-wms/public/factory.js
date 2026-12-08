@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — factory screens: recipes, production plan, yield check, labels. */
+/* SpicyMeal ERP — factory screens: recipes, production plan, yield check, labels. */
 
 const kg = (g) => (g == null ? '—' : (g / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }));
 const q3 = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 3 });

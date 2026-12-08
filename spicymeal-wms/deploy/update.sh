@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SpicyMeal WMS — install the latest version from GitHub. Run on the server:  sudo bash /opt/spicymeal/spicymeal-wms/deploy/update.sh
+# SpicyMeal ERP — install the latest version from GitHub. Run on the server:  sudo bash /opt/spicymeal/spicymeal-wms/deploy/update.sh
 # Makes a backup first; the database and passwords are not touched.
 set -euo pipefail
 APP_USER=spicymeal

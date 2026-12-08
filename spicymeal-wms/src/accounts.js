@@ -33,7 +33,7 @@ function writePasswordSheet(dir, list) {
   const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   const w = Math.max(8, ...list.map((x) => x.username.length));
   const lines = [
-    `SpicyMeal WMS — temporary passwords (created ${stamp})`,
+    `SpicyMeal ERP — temporary passwords (created ${stamp})`,
     'Give each person their own line. They must choose a new password the first time they sign in.',
     'Delete this file once everyone has signed in.', '',
     `${'Username'.padEnd(w)}  Temporary password  Name`,

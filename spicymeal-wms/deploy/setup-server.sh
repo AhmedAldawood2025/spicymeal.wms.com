@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SpicyMeal WMS — one-time setup of an online server (Ubuntu 22.04 or 24.04).
+# SpicyMeal ERP — one-time setup of an online server (Ubuntu 22.04 or 24.04).
 # Run on the server as root (full steps in GO-LIVE.md):
 #   sudo bash /opt/spicymeal/spicymeal-wms/deploy/setup-server.sh wms.spicymeal.com.sa
 # Safe to run again, e.g. to repair the setup.
@@ -70,7 +70,7 @@ chmod -R u+rwX,go+rX,go-w "$APP_DIR"
 echo "== 5/7 Background service (starts on boot, restarts if it stops)"
 cat > /etc/systemd/system/spicymeal.service <<EOF
 [Unit]
-Description=SpicyMeal WMS
+Description=SpicyMeal ERP
 After=network-online.target
 Wants=network-online.target
 
@@ -115,7 +115,7 @@ ufw --force enable >/dev/null
 for _ in $(seq 1 20); do [ -f "$DATA_DIR/wms.db" ] && break; sleep 1; done
 sleep 2
 echo
-if systemctl is-active --quiet spicymeal; then echo "SpicyMeal WMS is running."; else echo "The service did not start. Details:  journalctl -u spicymeal -n 50"; exit 1; fi
+if systemctl is-active --quiet spicymeal; then echo "SpicyMeal ERP is running."; else echo "The service did not start. Details:  journalctl -u spicymeal -n 50"; exit 1; fi
 
 MY_IP=$(curl -fsS -4 https://api.ipify.org 2>/dev/null || true)
 DNS_IP=$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)

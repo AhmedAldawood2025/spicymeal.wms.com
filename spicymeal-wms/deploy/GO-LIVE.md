@@ -1,4 +1,4 @@
-# Putting SpicyMeal WMS online
+# Putting SpicyMeal ERP online
 
 The goal: everyone opens **https://wms.spicymeal.com.sa** from any phone or computer.
 Three people are involved; each step is short.

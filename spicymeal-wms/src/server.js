@@ -484,7 +484,7 @@ if (require.main === module) {
   backup();
   setInterval(backup, 3600e3).unref();
   server.listen(port, process.env.HOST || undefined, () => { // HOST=127.0.0.1 behind a reverse proxy
-    console.log(`SpicyMeal WMS running on http://localhost:${port}`);
+    console.log(`SpicyMeal ERP running on http://localhost:${port}`);
     if (seeded) console.log('Database created and master data loaded (warehouse: 87 items, factory: 34 items, 17 branches). See README for logins.');
     if (migrated) console.log('Database upgraded. Existing data kept.');
     if (sheet) console.log(`\n${issued.length} account(s) were given new temporary passwords. Open this file to see them:\n  ${sheet}\nEach person must choose their own password at their first sign-in.\n`);

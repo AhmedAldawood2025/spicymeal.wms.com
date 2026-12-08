@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — branch stock: counts, waste, transfers, usage; photos; expiry list; head-office branch reports. */
+/* SpicyMeal ERP — branch stock: counts, waste, transfers, usage; photos; expiry list; head-office branch reports. */
 
 const WASTE_REASON = { EXPIRED: 'Expired', DAMAGED: 'Damaged', SPILLED: 'Spilled or dropped', OVERCOOKED: 'Overcooked or badly prepared', RETURNED: 'Returned by a customer', OTHER: 'Other' };
 const TRANSFER_STATE = { SENT: ['On its way', 'SUBMITTED'], RECEIVED: ['Received', 'RECEIVED'], REJECTED: ['Refused', 'REJECTED'], CANCELLED: ['Cancelled', 'REJECTED'] };

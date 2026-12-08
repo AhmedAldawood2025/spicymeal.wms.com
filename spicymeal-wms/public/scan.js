@@ -1,5 +1,5 @@
 'use strict';
-/* SpicyMeal WMS — barcode scanning with the phone camera, and installing the system as a phone app.
+/* SpicyMeal ERP — barcode scanning with the phone camera, and installing the system as a phone app.
    Scanning uses the browser's built-in barcode reader (Chrome on Android). Where the browser has none
    (iPhone today), the same window lets the person type the code instead. A handheld USB / Bluetooth
    scanner needs none of this: it types into whichever box is selected. */

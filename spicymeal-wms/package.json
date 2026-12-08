@@ -1,7 +1,7 @@
 {
   "name": "spicymeal-wms",
   "version": "1.0.0",
-  "description": "SpicyMeal Warehouse Management System \u2014 branch orders, picking, receiving, inventory ledger, accepted-quantity reporting",
+  "description": "SpicyMeal ERP \u2014 branch orders, picking, receiving, inventory ledger, accepted-quantity reporting",
   "private": true,
   "engines": {
     "node": ">=22.13"

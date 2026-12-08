@@ -149,7 +149,7 @@ function prIcs(rows) {
   const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
   const fold = (line) => { const out = []; let s = line; while (s.length > 70) { out.push(s.slice(0, 70)); s = ' ' + s.slice(70); } out.push(s); return out.join('\r\n'); };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', day = (d) => d.replace(/-/g, ''), next = (d) => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SpicyMeal WMS//Recurring payments//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SpicyMeal ERP//Recurring payments//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const o of rows) lines.push('BEGIN:VEVENT', `UID:${o.code}@spicymeal-wms`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${day(o.due_date)}`, `DTEND;VALUE=DATE:${day(next(o.due_date))}`,
     fold(`SUMMARY:${escIcs(`${o.name} — SAR ${sar(o.estimated ? o.payable_h : o.outstanding_h)}${o.estimated ? ' (estimate)' : ''}`)}`), fold(`DESCRIPTION:${escIcs(`${o.code} · ${o.payee || ''}`)}`), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   lines.push('END:VCALENDAR');
