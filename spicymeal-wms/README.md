@@ -246,7 +246,10 @@ Rent, salaries, electricity, government fees and every other payment that repeat
   "all branch users"). A **request** is a message with a due date that someone must do: the first person
   to press **I'll do it** owns it, can pass it on, and marks it **Done**; the person who asked can reopen it.
   The **+** at the top (on a computer) or **New request** in **Go to…** starts one from any screen.
-* **The bell** shows new messages, requests, calendar invitations and reminders. **Notifications**
+* **The bell** shows new messages, requests, calendar invitations and reminders — and anything waiting for your
+  approval, plus the answer to anything you sent: payment requests, purchase orders above the limit, maintenance
+  jobs, contractor bills ready to check, transfers between branches and the answer to a branch order. Payment and
+  purchase notifications show only the reference number, never an amount. **Notifications**
   (menu footer, or the menu under your name on a phone) is where each person chooses what they are told about.
 * **Calendar** — month, week and list views. Each entry is private, shared with chosen people or teams,
   or shared with everyone; invited people answer Yes / Maybe / No. Requests with a due date show on the

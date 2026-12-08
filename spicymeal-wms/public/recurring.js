@@ -351,7 +351,7 @@ async function DuePaymentDetail(main, { id }) {
   if (o.can_edit && !o.cancelled) {
     if (o.status !== 'PAID') acts.push(`<button class="btn ${o.estimated ? '' : 'primary'}" id="pay">Record a payment</button>`);
     acts.push(`<button class="btn ${o.estimated ? 'primary' : ''}" id="inv">${o.has_invoice ? 'Change the invoice' : 'Record the invoice'}</button>`);
-    acts.push(`<button class="btn" id="chg">${o.has_invoice ? 'Change the due date' : 'Change amount or date'}</button>`);
+    acts.push(`<button class="btn" id="chg">${o.has_invoice ? 'Change the due date' : 'Change the expected amount or due date'}</button>`);
     if (!o.estimated) acts.push(`<button class="btn" id="adj">${o.can_decide ? 'Adjust the amount' : 'Ask to adjust the amount'}</button>`);
     if (!o.paid_h) acts.push(`<button class="btn danger" id="cx">${o.can_decide ? 'Cancel this due payment' : 'Ask to cancel'}</button>`);
   }
@@ -415,7 +415,11 @@ async function DuePaymentDetail(main, { id }) {
   });
   on('#invx', async () => { const reason = await modal({ title: 'Remove the invoice?', body: 'The period goes back to its expected amount.', ok: 'Remove', okClass: 'danger', input: 'Reason' }); if (reason) send('POST', `/api/due-payments/${o.id}/invoice/void`, { reason }, 'Invoice removed'); });
   on('#chg', async () => {
-    const val = await formModal({ title: o.has_invoice ? 'Change the due date' : 'Change amount or date', fields: [
+    // Before the invoice: the expected amount and the date can change. After it: the amount is the invoice's, only the date can change.
+    const note = o.has_invoice
+      ? '<div class="muted" style="margin-bottom:10px">The amount now comes from the invoice. To change it, use <b>Change the invoice</b>. To correct what is owed, use <b>Adjust the amount</b>.</div>'
+      : '<div class="muted" style="margin-bottom:10px">This changes what is expected for this period before its invoice arrives. Once the invoice is recorded, the invoice amount is used.</div>';
+    const val = await formModal({ title: o.has_invoice ? 'Change the due date' : 'Change the expected amount or due date', note, fields: [
       ...(o.has_invoice ? [] : [{ name: 'expected_amount', label: o.payment_type === 'VARIABLE' ? 'Estimated amount (SAR)' : 'Amount (SAR)', value: sarIn(o.expected_amount_h), required: true, attrs: 'inputmode="decimal"' }]),
       { name: 'due_date', label: 'Due date', type: 'date', value: o.due_date, required: true }, { name: 'notes', label: 'Notes', value: o.notes || '', full: true }],
       save: (v) => api('PUT', `/api/due-payments/${o.id}`, v) });

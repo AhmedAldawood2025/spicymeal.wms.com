@@ -163,6 +163,20 @@ function nextNumber(db) {
 }
 const note = (db, user, jobId, text) => db.prepare('INSERT INTO maint_job_notes (job_id, user_id, at, note) VALUES (?,?,?,?)').run(jobId, user?.id ?? null, now(), String(text).slice(0, 1000));
 
+// ───────────────────────── notifications ─────────────────────────
+// Job notifications carry the job number and its short title (what the requester typed) — never a cost.
+const N = () => require('./notify');
+const sups = (db) => N().roleUsers(db, SUP);
+function tellJob(db, user, to, kind, title, body, jobId) { N().notify(db, to, { kind, title, body, link: `#/maintenance/${jobId}` }, user); }
+// A contractor bill is ready for accounts once the work is finished and the cost and invoice number are in.
+const billRow = (db, jid) => db.prepare('SELECT id, number, status, contractor_id, cost_h, invoice_no, matched_at FROM maint_jobs WHERE id=?').get(jid);
+const billReady = (r) => !!(r && r.contractor_id && r.cost_h != null && r.invoice_no && ['DONE', 'CLOSED'].includes(r.status) && !r.matched_at);
+function tellBillReady(db, user, jid, wasReady) {
+  const r = billRow(db, jid);
+  if (wasReady || !billReady(r)) return;
+  N().notify(db, N().roleUsers(db, ACC), { kind: 'REQUEST', title: `Contractor bill ready to check: ${r.number}`, body: 'Open Maintenance Bills to check it against the invoice.', link: '#/maint-bills' }, user);
+}
+
 // ───────────────────────── jobs ─────────────────────────
 function insertJob(db, user, f) {
   const number = nextNumber(db);
@@ -193,6 +207,9 @@ function createJob(db, user, body) {
     if (isSup(user)) { f.tech_id = techId(db, body.tech_id); f.contractor_id = contractorId(db, user, body); }
     if (body.document_id && isSup(user)) f.document_id = id(body.document_id, 'document');
     const jid = insertJob(db, user, f);
+    const number = db.prepare('SELECT number FROM maint_jobs WHERE id=?').get(jid).number;
+    if (kind === 'REQUEST' && !isSup(user)) tellJob(db, user, sups(db), 'REQUEST', `New maintenance request ${number}: ${title}`, `From ${user.name}`, jid);
+    if (f.tech_id) tellJob(db, user, [f.tech_id], 'REQUEST', `Job assigned to you: ${number}: ${title}`, null, jid);
     return getJob(db, user, jid);
   });
 }
@@ -292,6 +309,7 @@ function updateJob(db, user, jobId, body) {
     const keys = Object.keys(set);
     if (keys.length) db.prepare(`UPDATE maint_jobs SET ${keys.map((k) => `${k}=?`).join(', ')} WHERE id=?`).run(...keys.map((k) => set[k]), j.id);
     if (changes.length) audit(db, user, set.status === 'ASSIGNED' ? 'MAINT_ASSIGNED' : 'MAINT_UPDATED', 'maint_job', j.id, `${j.number}: ${changes.join(', ')}`);
+    if (set.tech_id) tellJob(db, user, [set.tech_id], 'REQUEST', `Job assigned to you: ${j.number}: ${set.title || j.title}`, null, j.id);
     return getJob(db, user, j.id);
   });
 }
@@ -313,12 +331,17 @@ const startJob = (db, user, jobId) => {
 };
 
 function finishJob(db, user, jobId, { work_note }) {
-  const j = getJob(db, user, jobId);
-  if (!j.can.finish) throw new AppError(403, 'You cannot finish this job');
-  const w = str(work_note, 1000);
-  if (!w) throw bad('Write what was done');
-  transition(db, user, j.id, ['ASSIGNED', 'IN_PROGRESS'], 'DONE', { done_at: now(), done_by: user.id, work_note: w, started_at: j.started_at || now() }, 'MAINT_DONE', 'work done', `Work done: ${w}`);
-  return getJob(db, user, j.id);
+  return db.tx(() => {
+    const j = getJob(db, user, jobId);
+    if (!j.can.finish) throw new AppError(403, 'You cannot finish this job');
+    const w = str(work_note, 1000);
+    if (!w) throw bad('Write what was done');
+    const was = billReady(billRow(db, j.id));
+    transition(db, user, j.id, ['ASSIGNED', 'IN_PROGRESS'], 'DONE', { done_at: now(), done_by: user.id, work_note: w, started_at: j.started_at || now() }, 'MAINT_DONE', 'work done', `Work done: ${w}`);
+    tellJob(db, user, sups(db), 'REQUEST', `Work done, waiting for your check: ${j.number}: ${j.title}`, null, j.id);
+    tellBillReady(db, user, j.id, was);
+    return getJob(db, user, j.id);
+  });
 }
 
 function closeJob(db, user, jobId, { note: text, new_expires_on, new_reference_no }) {
@@ -326,7 +349,10 @@ function closeJob(db, user, jobId, { note: text, new_expires_on, new_reference_n
   return db.tx(() => {
     const j = loadJob(db, user, jobId);
     if (j.document_id && new_expires_on) renewDocument(db, user, j.document_id, { expires_on: new_expires_on, reference_no: new_reference_no, note: `Renewed by ${j.number}` });
+    const was = billReady(billRow(db, j.id));
     transition(db, user, j.id, ['DONE'], 'CLOSED', { closed_at: now(), closed_by: user.id }, 'MAINT_CLOSED', 'checked and closed', str(text, 500) && `Closed: ${str(text, 500)}`);
+    if (j.kind === 'REQUEST') tellJob(db, user, [j.requested_by], 'REQUEST_DONE', `Your maintenance request is done: ${j.number}: ${j.title}`, null, j.id);
+    tellBillReady(db, user, j.id, was);
     return getJob(db, user, j.id);
   });
 }
@@ -338,6 +364,7 @@ function sendBack(db, user, jobId, { reason }) {
     const j = loadJob(db, user, jobId);
     if (billLock(j)) throw conflict(lockedMsg(j, 'sent back'));
     transition(db, user, jobId, ['DONE'], 'IN_PROGRESS', { done_at: null, done_by: null }, 'MAINT_SENT_BACK', `sent back: ${r}`, `Sent back: ${r}`);
+    if (j.tech_id) tellJob(db, user, [j.tech_id], 'REQUEST', `Sent back to you: ${j.number}: ${j.title}`, r, j.id);
     return getJob(db, user, jobId);
   });
 }
@@ -345,15 +372,21 @@ function rejectJob(db, user, jobId, { reason }) {
   supOnly(user);
   const r = str(reason, 500);
   if (!r) throw bad('A reason is required');
-  transition(db, user, jobId, ['OPEN', 'ASSIGNED'], 'REJECTED', { reject_reason: r, closed_at: now(), closed_by: user.id }, 'MAINT_REJECTED', `rejected: ${r}`);
-  return getJob(db, user, jobId);
+  return db.tx(() => {
+    const j = transition(db, user, jobId, ['OPEN', 'ASSIGNED'], 'REJECTED', { reject_reason: r, closed_at: now(), closed_by: user.id }, 'MAINT_REJECTED', `rejected: ${r}`);
+    tellJob(db, user, [j.requested_by, j.tech_id], 'REQUEST_UPDATE', `Maintenance request rejected: ${j.number}: ${j.title}`, r, j.id);
+    return getJob(db, user, jobId);
+  });
 }
 function cancelJob(db, user, jobId, { reason } = {}) {
   const j = getJob(db, user, jobId);
   if (isSup(user) && billLock(j)) throw conflict(lockedMsg(j, 'cancelled'));
   if (!j.can.cancel) throw new AppError(403, 'You cannot cancel this job');
-  transition(db, user, j.id, ['OPEN', 'ASSIGNED', 'IN_PROGRESS'], 'CANCELLED', { closed_at: now(), closed_by: user.id }, 'MAINT_CANCELLED', `cancelled${str(reason, 300) ? `: ${str(reason, 300)}` : ''}`);
-  return getJob(db, user, j.id);
+  return db.tx(() => {
+    transition(db, user, j.id, ['OPEN', 'ASSIGNED', 'IN_PROGRESS'], 'CANCELLED', { closed_at: now(), closed_by: user.id }, 'MAINT_CANCELLED', `cancelled${str(reason, 300) ? `: ${str(reason, 300)}` : ''}`);
+    tellJob(db, user, [j.requested_by, j.tech_id, ...(isSup(user) ? [] : sups(db))], 'REQUEST_UPDATE', `Maintenance job cancelled: ${j.number}: ${j.title}`, str(reason, 300), j.id);
+    return getJob(db, user, j.id);
+  });
 }
 
 function setJobCost(db, user, jobId, { cost, invoice_no }) {
@@ -365,7 +398,9 @@ function setJobCost(db, user, jobId, { cost, invoice_no }) {
     const c = cost === undefined ? j.cost_h : money(cost, 'cost');
     const inv = invoice_no === undefined ? j.invoice_no : str(invoice_no, 60);
     if (c === j.cost_h && inv === j.invoice_no) return j;
+    const was = billReady(billRow(db, j.id));
     db.prepare('UPDATE maint_jobs SET cost_h=?, invoice_no=? WHERE id=?').run(c, inv, j.id);
+    tellBillReady(db, user, j.id, was);
     audit(db, user, 'MAINT_COST', 'maint_job', j.id, `${j.number} cost ${j.cost_h == null ? '—' : (j.cost_h / 100).toFixed(2)}→${c == null ? '—' : (c / 100).toFixed(2)}${inv ? ` (invoice ${inv})` : ''}`);
     return getJob(db, user, j.id);
   });

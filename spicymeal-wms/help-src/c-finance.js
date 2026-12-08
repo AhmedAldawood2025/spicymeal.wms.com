@@ -180,6 +180,7 @@ H('requests', 'ACCOUNTANT', {
     ['Press **Excel** to download the list.', 'اضغط **إكسل** لتنزيل القائمة.'],
   ],
   tips: [
+    ['The bell tells you when one of your requests is approved, returned or paid.', 'يخبرك الجرس عند الموافقة على أحد طلباتك أو إعادته أو دفعه.'],
     ['Overdue due dates are shown in red. **Waiting for administrator** means a large payment needs the administrator after the CFO.', 'تواريخ الاستحقاق المتأخرة تظهر بالأحمر. **بانتظار مدير النظام** تعني أن الدفعة الكبيرة تحتاج اعتماده بعد المدير المالي.'],
   ],
 });
@@ -194,6 +195,7 @@ H('requests', 'CFO', {
     ['Press **Excel** to download the list.', 'اضغط **إكسل** لتنزيل القائمة.'],
   ],
   tips: [
+    ['The bell tells you when accounts send you a request, or withdraw one.', 'يخبرك الجرس عندما ترسل لك الحسابات طلبًا أو تسحبه.'],
     ['**Waiting for administrator** means the payment is above the limit and needs the administrator before you can pay it.', '**بانتظار مدير النظام** تعني أن الدفعة تتجاوز الحد وتحتاج اعتماده قبل أن تدفعها.'],
   ],
 });
@@ -208,6 +210,7 @@ H('requests', 'ADMIN', {
     ['Press **Excel** to download the list.', 'اضغط **إكسل** لتنزيل القائمة.'],
   ],
   tips: [
+    ['The bell tells you when a payment waits for your second approval.', 'يخبرك الجرس عندما تنتظر دفعة موافقتك الثانية.'],
     ['You set the limit in **Settings** (**Your approval needed above (SAR)**).', 'تحدّد الحد من **الإعدادات** (**يلزم اعتمادك لما يتجاوز (ريال)**).'],
   ],
 });
@@ -611,7 +614,7 @@ H('due-payments/:id', 'ACCOUNTANT', {
   steps: [
     ['For a variable bill, first press **Record the invoice** (or **Change the invoice**).', 'للفاتورة المتغيرة، اضغط أولًا **تسجيل الفاتورة** (أو **تغيير الفاتورة**).', '#inv'],
     ['Press **Record a payment**; a smaller amount is saved as a part payment.', 'اضغط **تسجيل دفعة**؛ والمبلغ الأقل يُحفظ كدفعة جزئية.', '#pay'],
-    ['Before anything is paid, use **Change amount or date**, **Change the due date** or **Remove the invoice**.', 'قبل أي دفع، استخدم **تغيير المبلغ أو التاريخ** أو **تغيير تاريخ الاستحقاق** أو **إزالة الفاتورة**.', '#chg'],
+    ['Before the invoice is recorded, **Change the expected amount or due date** changes what this period expects. Once the invoice is in, the button becomes **Change the due date**: the amount comes from the invoice, so change it with **Change the invoice** or **Remove the invoice**.', 'قبل تسجيل الفاتورة، يغيّر زر **تغيير المبلغ المتوقع أو تاريخ الاستحقاق** ما هو متوقع لهذه الفترة. وبعد تسجيل الفاتورة يصبح الزر **تغيير تاريخ الاستحقاق**: فالمبلغ يُؤخذ من الفاتورة، ويُغيَّر عبر **تغيير الفاتورة** أو **إزالة الفاتورة**.', '#chg'],
     ['Use **Ask to adjust the amount**, **Ask to cancel** or **Ask to reverse**; the CFO decides, and you can **Withdraw** while it waits.', 'استخدم **طلب تعديل المبلغ** أو **طلب الإلغاء** أو **طلب العكس**؛ ويقرر المدير المالي، ويمكنك **سحب** الطلب ما دام منتظرًا.'],
     ['Press **Allocate to cost centers** or **Change the split**, then **Save the split**.', 'اضغط **التوزيع على مراكز التكلفة** أو **تغيير التوزيع**، ثم **حفظ التوزيع**.', '#aledit'],
     ['Under **Documents**, press **Attach a file** for the invoice or payment proof.', 'في **الوثائق**، اضغط **إرفاق ملف** للفاتورة أو إثبات الدفع.', '#fadd'],
@@ -628,7 +631,7 @@ H('due-payments/:id', 'CFO', {
   what: ['One period of a recurring payment: record, correct or reverse its money, and decide on requests.', 'فترة واحدة من دفعة متكررة: سجّل أموالها أو صحّحها أو اعكسها، وقرّر في الطلبات.'],
   steps: [
     ['Press **Record the invoice** (needed first for a variable bill), then **Record a payment**.', 'اضغط **تسجيل الفاتورة** (مطلوبة أولًا للفاتورة المتغيرة)، ثم **تسجيل دفعة**.', '#pay'],
-    ['Use **Change amount or date**, **Change the due date** or **Adjust the amount** to correct it.', 'استخدم **تغيير المبلغ أو التاريخ** أو **تغيير تاريخ الاستحقاق** أو **تعديل المبلغ** للتصحيح.', '#adj'],
+    ['To correct it: before the invoice, **Change the expected amount or due date**; after the invoice, **Change the due date** for the date, and **Adjust the amount** for what is owed.', 'للتصحيح: قبل الفاتورة، **تغيير المبلغ المتوقع أو تاريخ الاستحقاق**؛ وبعد الفاتورة، **تغيير تاريخ الاستحقاق** للتاريخ، و**تعديل المبلغ** لما هو مستحق.', '#chg'],
     ['Press **Cancel this due payment** when nothing is paid, or **Restore** to bring it back.', 'اضغط **إلغاء هذه الدفعة المستحقة** إذا لم يُدفع شيء، أو **استعادة** لإرجاعها.', '#cx'],
     ['Press **Reverse** on a wrong payment; the amount becomes owed again.', 'اضغط **عكس** على الدفعة الخاطئة؛ ويعود المبلغ مستحقًا.'],
     ['On an accountant request, press **Approve**, or **Reject** with a reason.', 'على طلب المحاسب، اضغط **موافقة**، أو **رفض** مع السبب.'],

@@ -228,6 +228,7 @@ function getOrder(db, user, orderId) {
   if (isMgr(user) && o.warehouse_id !== whOf(user)) throw notFound('Order not found');
   const lines = orderLines(db, o.id);
   o.version = orderVersion(lines);
+  o.too_late = deadDraft(db, o) ? 1 : 0; // a draft whose day (or ordering time) has passed can no longer be sent
   const committed = COMMITTED.includes(o.status);
   if (user.role === 'BRANCH' && !committed) lines.forEach((l) => { l.accepted_quantity = null; });
   if (user.role === 'WAREHOUSE_MANAGER') {
@@ -374,7 +375,7 @@ function listOrders(db, user, { date, from, to, branch_id, status, diff, source 
     LEFT JOIN drivers d ON d.id=da.driver_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     GROUP BY o.id ${diff === '1' ? 'HAVING discrepancies > 0' : ''} ORDER BY o.order_date DESC, b.branch_code, o.warehouse_id`).all(...p);
-  if (user.role === 'BRANCH') rows.forEach((r) => { if (!COMMITTED.includes(r.status)) r.accepted_total = null; });
+  if (user.role === 'BRANCH') rows.forEach((r) => { if (!COMMITTED.includes(r.status)) r.accepted_total = null; r.too_late = deadDraft(db, r) ? 1 : 0; });
   return rows;
 }
 
@@ -442,6 +443,7 @@ function acceptOrder(db, user, orderId, { lines, version }) {
     const diffs = plan.filter((x) => (first ? x.newQ !== x.e.requested_quantity : x.delta !== 0))
       .map((x) => ({ item: codeOf(x.e.item_id), requested: x.e.requested_quantity, from: first ? null : x.oldQ, to: x.newQ }));
     if (first) audit(db, user, 'ORDER_ACCEPTED', 'order', orderId, `Accepted order #${orderId}${diffs.length ? ` (${diffs.length} line(s) changed from requested)` : ''}`, diffs.length ? diffs : undefined);
+    if (first) tellOrderBranch(db, user, o.branch_id, orderId, `Your order #${orderId} for ${o.order_date} was accepted`, diffs.length ? 'Some quantities were changed — open it to see them.' : null);
     else if (changes) audit(db, user, 'ORDER_REVISED', 'order', orderId, `Changed accepted quantities on order #${orderId}: ` + diffs.map((d) => `${d.item} ${d.from}→${d.to}`).join(', '), diffs);
     const out = getOrder(db, user, orderId);
     out.changes = changes;
@@ -450,16 +452,23 @@ function acceptOrder(db, user, orderId, { lines, version }) {
   });
 }
 
+// Tell the people of a branch what happened to their order.
+function tellOrderBranch(db, user, branchId, orderId, title, body) {
+  const N = require('./notify');
+  N.notify(db, N.roleUsers(db, 'BRANCH', { branch_id: branchId }), { kind: 'REQUEST_UPDATE', title, body, link: `#/orders/${orderId}` }, user);
+}
+
 function rejectOrder(db, user, orderId, { reason }) {
   orderId = id(orderId);
   const r = String(reason || '').trim();
   if (!r) throw bad('A reason is required to reject an order');
   return db.tx(() => {
-    const o = ownOrder(db, user, orderId, 'status, order_date');
+    const o = ownOrder(db, user, orderId, 'status, order_date, branch_id');
     if (o.status !== 'SUBMITTED') throw conflict('Only submitted orders can be rejected');
     assertOpen(db, o.order_date);
     db.prepare("UPDATE orders SET status='REJECTED', reject_reason=?, accepted_by=?, accepted_at=? WHERE id=?").run(r.slice(0, 500), user.id, now(), orderId);
     audit(db, user, 'ORDER_REJECTED', 'order', orderId, `Rejected order #${orderId}: ${r.slice(0, 200)}`);
+    tellOrderBranch(db, user, o.branch_id, orderId, `Your order #${orderId} for ${o.order_date} was rejected`, r.slice(0, 300));
     return getOrder(db, user, orderId);
   });
 }

@@ -81,8 +81,8 @@ async function FinanceHome(main) {
       ${tile(h.last_closed ? monthName(h.last_closed) : 'None', 'Last closed month', '#/periods')}
     </div>
     <div class="card"><div class="card-h"><h2>Top branches this month</h2><a class="btn sm" href="#/summary">All branches</a></div>
-      ${h.top_branches.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th class="num">Warehouse</th><th class="num">Factory</th><th class="num">Total SAR</th></tr></thead><tbody>
-      ${h.top_branches.map((b) => `<tr class="click" data-href="#/statement?branch_id=${b.branch_id}&month=${h.month}"><td><b>${esc(b.branch_name)}</b></td><td class="num">${sar(b.wh_value_h)}</td><td class="num">${sar(b.fac_value_h)}</td><td class="num"><b>${sar(b.total_value_h)}</b></td></tr>`).join('')}
+      ${h.top_branches.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th class="num">Warehouse</th><th class="num">Factory</th><th class="num">Returned</th><th class="num">Total SAR</th></tr></thead><tbody>
+      ${h.top_branches.map((b) => `<tr class="click" data-href="#/statement?branch_id=${b.branch_id}&month=${h.month}"><td><b>${esc(b.branch_name)}</b></td><td class="num">${sar(b.wh_value_h)}</td><td class="num">${sar(b.fac_value_h)}</td><td class="num">${b.returned_qty ? sar(-b.returned_value_h || 0) : '—'}</td><td class="num"><b>${sar(b.total_value_h)}</b></td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">No valued issues yet this month. Add item cost prices to see values.</div>'}</div>
   </div>`;
   clickRows(main);

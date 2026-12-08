@@ -560,6 +560,7 @@ function createPaymentRequest(db, user, { supplier_id, receipt_ids, job_ids, add
     const insJ = db.prepare('INSERT INTO payment_request_jobs (request_id, job_id, amount_h) VALUES (?,?,?)');
     for (const jid of jids) insJ.run(prId, jid, availJobs.get(jid).cost_h);
     audit(db, user, 'PAYMENT_REQUESTED', 'payment_request', prId, `${number} sent to CFO: ${sup.supplier_name}, ${ids.length + jids.length} invoice(s), SAR ${((subtotal + vat) / 100).toFixed(2)}`);
+    tellPr(db, user, roleUsers(db, CFO), 'REQUEST', `${user.name} asks for your approval: payment request ${number}`, 'Open it to approve or return it.', prId);
     return getPaymentRequest(db, user, prId);
   });
 }
@@ -602,7 +603,14 @@ function getPaymentRequest(db, user, prId) {
   return pr;
 }
 
-function transition(db, user, prId, from, to, fields, action, summary) {
+// Notifications about a payment request name only its number — never the supplier, an amount or a reason.
+function tellPr(db, user, to, kind, title, body, prId) {
+  require('./notify').notify(db, to, { kind, title, body, link: `#/requests/${prId}` }, user);
+}
+const roleUsers = (db, role) => require('./notify').roleUsers(db, role);
+
+// tell(pr): who to notify, given the request as it was before the change (inside the same transaction).
+function transition(db, user, prId, from, to, fields, action, summary, tell) {
   return db.tx(() => {
     const pr = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
     if (!pr) throw notFound('Payment request not found');
@@ -610,6 +618,7 @@ function transition(db, user, prId, from, to, fields, action, summary) {
     const keys = Object.keys(fields);
     db.prepare(`UPDATE payment_requests SET status=?${keys.map((k) => `, ${k}=?`).join('')} WHERE id=?`).run(to, ...keys.map((k) => fields[k]), pr.id);
     audit(db, user, action, 'payment_request', pr.id, `${pr.number} ${summary}`);
+    if (tell) tell(pr);
     return getPaymentRequest(db, user, pr.id);
   });
 }
@@ -634,14 +643,19 @@ function approveRequest(db, user, prId) {
     if (needs && pr.total_h <= limit) why = `together with ${others.map((o) => o.number).join(', ')} this week the supplier gets SAR ${(total / 100).toFixed(2)}, above the limit of SAR ${(limit / 100).toFixed(2)}`;
   }
   return transition(db, user, prId, ['SUBMITTED'], 'APPROVED', { approved_by: user.id, approved_at: now(), needs_owner: needs, owner_approved_by: null, owner_approved_at: null },
-    'PAYMENT_APPROVED', needs ? `approved by the CFO — ${why}, waiting for the administrator` : 'approved');
+    'PAYMENT_APPROVED', needs ? `approved by the CFO — ${why}, waiting for the administrator` : 'approved', (p) => {
+      tellPr(db, user, [p.created_by], 'REQUEST_UPDATE', `${user.name} approved your payment request: ${p.number}`,
+        needs ? 'It now waits for the administrator\'s approval because it is above the limit.' : null, p.id);
+      if (needs) tellPr(db, user, roleUsers(db, 'ADMIN'), 'REQUEST', `${user.name} asks for your second approval: payment request ${p.number}`, 'Open it to approve or return it.', p.id);
+    });
 }
 
 function ownerApprove(db, user, prId) {
   if (user.role !== 'ADMIN') throw new AppError(403, 'Only the administrator can do this');
   const pr = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
   if (pr && !waitingOwner(pr)) throw conflict('This request is not waiting for your approval');
-  return transition(db, user, prId, ['APPROVED'], 'APPROVED', { owner_approved_by: user.id, owner_approved_at: now() }, 'PAYMENT_OWNER_APPROVED', 'approved by the administrator');
+  return transition(db, user, prId, ['APPROVED'], 'APPROVED', { owner_approved_by: user.id, owner_approved_at: now() }, 'PAYMENT_OWNER_APPROVED', 'approved by the administrator',
+    (p) => tellPr(db, user, [p.created_by, p.approved_by, ...roleUsers(db, CFO)], 'REQUEST_UPDATE', `${user.name} gave the second approval: payment request ${p.number}`, 'It can be paid now.', p.id));
 }
 
 function rejectRequest(db, user, prId, { reason }) {
@@ -651,7 +665,8 @@ function rejectRequest(db, user, prId, { reason }) {
   } else cfoOnly(user);
   const why = str(reason, 300);
   if (!why) throw bad('A reason is required');
-  return transition(db, user, prId, ['SUBMITTED', 'APPROVED'], 'REJECTED', { rejected_by: user.id, rejected_at: now(), reject_reason: why }, 'PAYMENT_REJECTED', `returned to accounts: ${why}`);
+  return transition(db, user, prId, ['SUBMITTED', 'APPROVED'], 'REJECTED', { rejected_by: user.id, rejected_at: now(), reject_reason: why }, 'PAYMENT_REJECTED', `returned to accounts: ${why}`,
+    (p) => tellPr(db, user, [p.created_by, p.approved_by], 'REQUEST_UPDATE', `${user.name} returned payment request ${p.number}`, 'Open it to see why.', p.id));
 }
 
 function markPaid(db, user, prId, { paid_date, payment_ref, paid_from }) {
@@ -665,10 +680,12 @@ function markPaid(db, user, prId, { paid_date, payment_ref, paid_from }) {
   if (cur && waitingOwner(cur)) throw conflict('This payment is above the limit and is waiting for the administrator to approve it');
   // Paid to the bank details saved on the request (see createPaymentRequest), named in the history.
   const to = cur && cur.pay_supplier_name !== null ? ` to ${[cur.pay_bank_name, cur.pay_iban && `IBAN ${ibanEnd(cur.pay_iban)}`].filter(Boolean).join(' ') || 'no bank details on the request'}` : '';
-  return transition(db, user, prId, ['APPROVED'], 'PAID', { paid_by: user.id, paid_at: now(), paid_date: d, payment_ref: ref, paid_from: from }, 'PAYMENT_PAID', `paid on ${d} from ${from}${to} (ref ${ref})`);
+  return transition(db, user, prId, ['APPROVED'], 'PAID', { paid_by: user.id, paid_at: now(), paid_date: d, payment_ref: ref, paid_from: from }, 'PAYMENT_PAID', `paid on ${d} from ${from}${to} (ref ${ref})`,
+    (p) => tellPr(db, user, [p.created_by], 'REQUEST_DONE', `Payment request ${p.number} was paid`, null, p.id));
 }
 
-const cancelRequest = (db, user, prId) => { accOnly(user); return transition(db, user, prId, ['SUBMITTED'], 'CANCELLED', { cancelled_at: now() }, 'PAYMENT_CANCELLED', 'cancelled by accounts'); };
+const cancelRequest = (db, user, prId) => { accOnly(user); return transition(db, user, prId, ['SUBMITTED'], 'CANCELLED', { cancelled_at: now() }, 'PAYMENT_CANCELLED', 'cancelled by accounts',
+  (p) => tellPr(db, user, roleUsers(db, CFO), 'REQUEST_UPDATE', `${user.name} withdrew payment request ${p.number}`, null, p.id)); };
 
 // ───────────────────────── accounts home ─────────────────────────
 function financeHome(db, user) {

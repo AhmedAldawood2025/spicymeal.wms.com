@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -283,6 +284,7 @@ H("po", "FACTORY WAREHOUSE_MANAGER", {
     ["Tap an order to see it, place it, receive it or print it.","اضغط على الطلب لعرضه أو تأكيده أو استلامه أو طباعته."]
   ],
   tips: [
+    ["The bell tells you when the administrator approves or rejects an order that needed approval.","يخبرك الجرس عندما يوافق مدير النظام على أمر كان يحتاج موافقة أو يرفضه."],
     ["Suggestions use the last 28 days of usage, the delivery time and the days of stock to keep, and count what is already on order.","تعتمد الاقتراحات على استهلاك آخر 28 يومًا، ومدة التوريد، وعدد أيام المخزون المطلوب، وتحسب ما هو قيد الطلب."],
     ["The **Delivered** column shows units delivered out of units ordered.","عمود **تم التوصيل** يبيّن الوحدات المسلَّمة من الوحدات المطلوبة."]
   ],
@@ -567,6 +569,7 @@ H("maintenance", "BRANCH WAREHOUSE_MANAGER DRIVER", {
     ["Tap a row to open the job, read its notes or add one.","اضغط على أي سطر لفتح العمل وقراءة ملاحظاته أو إضافة ملاحظة."]
   ],
   tips: [
+    ["The bell tells you when your request is done or rejected.","يخبرك الجرس عند تنفيذ طلبك أو رفضه."],
     ["You see the jobs for your branch, warehouse or factory, the ones you reported, and, for drivers, jobs on the vehicle assigned to you.","تظهر لك أعمال فرعك أو مستودعك أو المصنع، والأعمال التي أبلغت عنها، وللسائق أعمال المركبة المسندة إليه."]
   ],
 });

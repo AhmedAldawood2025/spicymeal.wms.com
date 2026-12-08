@@ -539,6 +539,14 @@ The workforce-planning work done in a separate application (Python / React / Pos
   placeholders, numbers counting up on summary tiles; all motion is switched off for people who ask their device
   for reduced motion. On phones, the name at the top opens a menu with Password, Notifications, User manual,
   Go to…, colours and Sign out (before, phones had no link to these screens).
+- **Approval notifications** (`notify.roleUsers` + a `tell…` helper in each module, written inside the same transaction
+  as the change): whoever must act is told, and whoever asked hears the answer. Payment requests (CFO; the administrator
+  for a second approval; accounts for approved / returned / paid), purchase orders above the limit (administrator;
+  the manager hears the decision), maintenance (supervisor for new requests and finished work, the technician when a
+  job is assigned or sent back, the requester when it is done or rejected, accounts once a contractor bill has its cost
+  and invoice number), transfers between branches, and the warehouse's answer to a branch order. Payment and purchase
+  notifications carry only the reference number — never the supplier, an amount or a reason — because they can also go
+  out on WhatsApp. Nobody is told about their own action, and inactive users are skipped.
 
 ## 30. Recommendations — NOT built (flagged per brief)
 

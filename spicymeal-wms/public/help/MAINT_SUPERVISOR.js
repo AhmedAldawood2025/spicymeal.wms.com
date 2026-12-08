@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -162,6 +163,7 @@ H("jobs", "MAINT_SUPERVISOR", {
     ["Tap **Excel** to download the list you see.","اضغط **إكسل** لتنزيل القائمة المعروضة.","[data-xlsx]"]
   ],
   tips: [
+    ["The bell tells you about new requests, and about work that is finished and waits for your check.","يخبرك الجرس بالطلبات الجديدة، وبالأعمال المنتهية التي تنتظر فحصك."],
     ["Jobs are sorted with work in progress first, then by priority and due date.","تُرتب الأعمال بحيث يظهر ما هو قيد التنفيذ أولًا، ثم حسب الأولوية وتاريخ الاستحقاق."],
     ["When you come from Vehicles & Equipment, only that item's jobs show; tap **Show all** to see every job.","عند القدوم من المركبات والمعدات تظهر أعمال تلك المركبة أو المعدة فقط، اضغط **عرض الكل** لرؤية كل الأعمال."]
   ],

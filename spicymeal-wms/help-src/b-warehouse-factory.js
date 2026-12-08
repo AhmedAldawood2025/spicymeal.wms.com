@@ -191,6 +191,7 @@ H('po', 'FACTORY WAREHOUSE_MANAGER', {
     ['Tap an order to see it, place it, receive it or print it.', 'اضغط على الطلب لعرضه أو تأكيده أو استلامه أو طباعته.'],
   ],
   tips: [
+    ['The bell tells you when the administrator approves or rejects an order that needed approval.', 'يخبرك الجرس عندما يوافق مدير النظام على أمر كان يحتاج موافقة أو يرفضه.'],
     ['Suggestions use the last 28 days of usage, the delivery time and the days of stock to keep, and count what is already on order.', 'تعتمد الاقتراحات على استهلاك آخر 28 يومًا، ومدة التوريد، وعدد أيام المخزون المطلوب، وتحسب ما هو قيد الطلب.'],
     ['The **Delivered** column shows units delivered out of units ordered.', 'عمود **تم التوصيل** يبيّن الوحدات المسلَّمة من الوحدات المطلوبة.'],
   ],
@@ -206,6 +207,7 @@ H('po', 'ADMIN', {
     ['Tap an order marked **Waiting for approval** to open it and approve or reject it.', 'اضغط على طلب عليه **بانتظار الموافقة** لفتحه والموافقة عليه أو رفضه.'],
   ],
   tips: [
+    ['The bell tells you when a purchase order waits for your approval.', 'يخبرك الجرس عندما ينتظر أمر شراء موافقتك.'],
     ['Drafts appear only after the manager places them.', 'المسودات لا تظهر إلا بعد أن يؤكدها المدير.'],
   ],
 });

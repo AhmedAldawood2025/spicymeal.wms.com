@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -131,6 +132,7 @@ H("home", "TECHNICIAN", {
     ["Tap a card to open the job and start or finish it.","اضغط على البطاقة لفتح العمل وبدئه أو إنهائه."]
   ],
   tips: [
+    ["The bell tells you when a job is assigned to you or sent back to you.","يخبرك الجرس عندما يُسند إليك عمل أو يُعاد إليك."],
     ["The most urgent jobs are at the top of each group.","الأعمال الأكثر استعجالًا تظهر في أعلى كل مجموعة."],
     ["Once the supervisor closes a job, it leaves this page.","عندما يغلق المشرف العمل يختفي من هذه الصفحة."]
   ],

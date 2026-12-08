@@ -62,6 +62,11 @@ function notify(db, to, n, author) {
   }
   return out;
 }
+// The active people in a role — for "waiting for your approval" notifications. A branch or warehouse narrows it down.
+function roleUsers(db, role, { branch_id = null, warehouse_id = null } = {}) {
+  return db.prepare(`SELECT id FROM users WHERE role=? AND active=1${branch_id != null ? ' AND branch_id=?' : ''}${warehouse_id != null ? ' AND warehouse_id=?' : ''}`)
+    .all(role, ...(branch_id != null ? [branch_id] : []), ...(warehouse_id != null ? [warehouse_id] : [])).map((u) => u.id);
+}
 // A copy on WhatsApp — only for people who switched it on for this kind of notification.
 function queueWhatsApp(db, uid, nid, n) {
   if (!require('./whatsapp').ready(db)) return;
@@ -140,4 +145,4 @@ function digestLine(db, uid, day) {
   return parts.join(' · ');
 }
 
-module.exports = { notify, listNotifications, counts, markRead, getMyContact, saveMyContact, runReminders, internal: { normPhone, contactOf, riyadh, clip, KINDS } };
+module.exports = { notify, roleUsers, listNotifications, counts, markRead, getMyContact, saveMyContact, runReminders, internal: { normPhone, contactOf, riyadh, clip, KINDS } };

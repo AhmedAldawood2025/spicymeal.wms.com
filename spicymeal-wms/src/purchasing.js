@@ -155,6 +155,7 @@ function savePO(db, user, { po_id, supplier_id, supplier_name, expected_date, no
         db.prepare("UPDATE purchase_orders SET status='PENDING_APPROVAL', order_date=?, placed_at=? WHERE id=?").run(today, S.now(), po.id);
         const why = total > limit ? `above SAR ${sar(limit)}` : `together with ${others.map((o) => o.number).join(', ')} today, SAR ${sar(dayTotal)} to this supplier is above SAR ${sar(limit)}`;
         audit(db, user, 'PO_PLACED', 'purchase_order', po.id, `${po.number} to ${supplier}: SAR ${sar(total)} — waiting for approval (${why})`);
+        tellPo(db, user, N().roleUsers(db, 'ADMIN'), 'REQUEST', `${user.name} asks for your approval: purchase order ${po.number}`, 'Open it to approve or reject it.', po.id);
       } else {
         db.prepare("UPDATE purchase_orders SET status='APPROVED', order_date=?, placed_at=?, approved_at=? WHERE id=?").run(today, S.now(), S.now(), po.id);
         audit(db, user, 'PO_PLACED', 'purchase_order', po.id, `${po.number} to ${supplier}: SAR ${sar(total)} — approved automatically (within SAR ${sar(limit)})`);
@@ -164,6 +165,10 @@ function savePO(db, user, { po_id, supplier_id, supplier_name, expected_date, no
   });
 }
 
+// Notifications about a purchase order name only its number — never the supplier or an amount.
+const N = () => require('./notify');
+function tellPo(db, user, to, kind, title, body, poId) { N().notify(db, to, { kind, title, body, link: `#/po/${poId}` }, user); }
+
 function decide(db, admin, poId, approve, reason) {
   admOnly(admin);
   return db.tx(() => {
@@ -172,11 +177,13 @@ function decide(db, admin, poId, approve, reason) {
     if (approve) {
       db.prepare("UPDATE purchase_orders SET status='APPROVED', approved_by=?, approved_at=? WHERE id=?").run(admin.id, S.now(), po.id);
       audit(db, admin, 'PO_APPROVED', 'purchase_order', po.id, `${po.number} approved: SAR ${sar(po.total_h)} to ${po.supplier_name}`);
+      tellPo(db, admin, [po.created_by], 'REQUEST_DONE', `${admin.name} approved your purchase order: ${po.number}`, 'You can send it to the supplier now.', po.id);
     } else {
       const why = text(reason, 300);
       if (!why) throw bad('A reason is required');
       db.prepare("UPDATE purchase_orders SET status='REJECTED', rejected_by=?, rejected_at=?, reject_reason=? WHERE id=?").run(admin.id, S.now(), why, po.id);
       audit(db, admin, 'PO_REJECTED', 'purchase_order', po.id, `${po.number} rejected: ${why}`);
+      tellPo(db, admin, [po.created_by], 'REQUEST_UPDATE', `${admin.name} rejected your purchase order: ${po.number}`, 'Open it to see why.', po.id);
     }
     return getPO(db, admin, po.id);
   });
@@ -202,6 +209,7 @@ function closePO(db, user, poId, { reason } = {}) {
     if (['DRAFT', 'PENDING_APPROVAL', 'APPROVED'].includes(po.status) && !po.receipts.length) {
       db.prepare("UPDATE purchase_orders SET status='CANCELLED', closed_at=?, closed_by=?, close_reason=? WHERE id=?").run(S.now(), user.id, why, po.id);
       if (po.status !== 'DRAFT') audit(db, user, 'PO_CANCELLED', 'purchase_order', po.id, `${po.number} cancelled${why ? ': ' + why : ''}`);
+      if (po.status === 'PENDING_APPROVAL') tellPo(db, user, N().roleUsers(db, 'ADMIN'), 'REQUEST_UPDATE', `${user.name} cancelled purchase order ${po.number}`, 'It no longer needs your approval.', po.id);
     } else if (po.status === 'PARTIALLY_RECEIVED') {
       if (!why) throw bad('Say why the rest will not be delivered');
       db.prepare("UPDATE purchase_orders SET status='CLOSED', closed_at=?, closed_by=?, close_reason=? WHERE id=?").run(S.now(), user.id, why, po.id);

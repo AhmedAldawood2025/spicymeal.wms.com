@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -178,6 +179,7 @@ H("orders", "BRANCH", {
     ["Tap any line to open the order details.","اضغط أي سطر لفتح تفاصيل الطلب."]
   ],
   tips: [
+    ["The bell tells you when your order is accepted or rejected.","يخبرك الجرس عند قبول طلبك أو رفضه."],
     ["This screen refreshes itself when something changes.","تتحدّث هذه الشاشة تلقائيًا عند حدوث أي تغيير."]
   ],
 });
@@ -235,6 +237,7 @@ H("stock", "BRANCH", {
     ["**Usage** shows what the branch used between its last two counts.","**الاستهلاك** يعرض ما استهلكه الفرع بين آخر جردين."]
   ],
   tips: [
+    ["The bell tells you when another branch sends you a transfer, and when yours is received, refused or cancelled.","يخبرك الجرس عندما يرسل إليك فرع آخر تحويلًا، وعندما يُستلم تحويلك أو يُرفض أو يُلغى."],
     ["Saving a count again on the same day replaces it. Usage needs at least two counts.","حفظ الجرد مرة أخرى في اليوم نفسه يستبدله. والاستهلاك يحتاج جردين على الأقل."],
     ["Waste can be dated up to 7 days back; the reason **Other** needs a note. Refusing a transfer needs a reason.","يمكن تسجيل الهدر بتاريخ حتى 7 أيام سابقة؛ والسبب **أخرى** يحتاج ملاحظة. ورفض التحويل يحتاج سببًا."]
   ],
@@ -250,6 +253,7 @@ H("maintenance", "BRANCH WAREHOUSE_MANAGER DRIVER", {
     ["Tap a row to open the job, read its notes or add one.","اضغط على أي سطر لفتح العمل وقراءة ملاحظاته أو إضافة ملاحظة."]
   ],
   tips: [
+    ["The bell tells you when your request is done or rejected.","يخبرك الجرس عند تنفيذ طلبك أو رفضه."],
     ["You see the jobs for your branch, warehouse or factory, the ones you reported, and, for drivers, jobs on the vehicle assigned to you.","تظهر لك أعمال فرعك أو مستودعك أو المصنع، والأعمال التي أبلغت عنها، وللسائق أعمال المركبة المسندة إليه."]
   ],
 });

@@ -152,8 +152,15 @@ function createTransfer(db, user, { to_branch_id, note, lines }) {
     for (const [itemId, q] of clean) ins.run(tid, itemId, q);
     const names = db.prepare('SELECT (SELECT branch_name FROM branches WHERE id=?) f, (SELECT branch_name FROM branches WHERE id=?) t').get(user.branch_id, to);
     audit(db, user, 'BRANCH_TRANSFER', 'branch_transfer', tid, `Transfer #${tid}: ${names.f} → ${names.t}, ${clean.size} item(s)`);
+    tellBranch(db, user, to, `Transfer #${tid} from ${names.f} is on its way`, 'Confirm it on the Transfers tab when it arrives.');
     return { id: tid };
   });
+}
+
+// Tell the people of a branch about a transfer — they find it on the Transfers tab of Stock.
+function tellBranch(db, user, branchId, title, body) {
+  const N = require('./notify');
+  N.notify(db, N.roleUsers(db, 'BRANCH', { branch_id: branchId }), { kind: 'REQUEST_UPDATE', title, body, link: '#/stock?tab=transfers' }, user);
 }
 
 // The receiving branch confirms or refuses; the sending branch can cancel while it is still on its way.
@@ -171,6 +178,9 @@ function decideTransfer(db, user, transferId, { action, note }) {
     if (action === 'refuse' && !why) throw bad('A reason is required');
     db.prepare('UPDATE branch_transfers SET status=?, decided_by=?, decided_at=?, decide_note=? WHERE id=?').run(status, user.id, S.now(), why, t.id);
     audit(db, user, 'BRANCH_TRANSFER', 'branch_transfer', t.id, `Transfer #${t.id} ${status.toLowerCase()}${why ? ': ' + why : ''}`);
+    const other = mine ? t.from_branch_id : t.to_branch_id;
+    const here = db.prepare('SELECT branch_name FROM branches WHERE id=?').get(user.branch_id).branch_name;
+    tellBranch(db, user, other, `Transfer #${t.id} was ${{ RECEIVED: 'received', REJECTED: 'refused', CANCELLED: 'cancelled' }[status]} by ${here}`, why);
     return { ok: true, status };
   });
 }

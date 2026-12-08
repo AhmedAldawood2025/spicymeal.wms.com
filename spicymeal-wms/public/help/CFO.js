@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -310,6 +311,7 @@ H("requests", "CFO", {
     ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
   ],
   tips: [
+    ["The bell tells you when accounts send you a request, or withdraw one.","يخبرك الجرس عندما ترسل لك الحسابات طلبًا أو تسحبه."],
     ["**Waiting for administrator** means the payment is above the limit and needs the administrator before you can pay it.","**بانتظار مدير النظام** تعني أن الدفعة تتجاوز الحد وتحتاج اعتماده قبل أن تدفعها."]
   ],
 });
@@ -543,7 +545,7 @@ H("due-payments/:id", "CFO", {
   what: ["One period of a recurring payment: record, correct or reverse its money, and decide on requests.","فترة واحدة من دفعة متكررة: سجّل أموالها أو صحّحها أو اعكسها، وقرّر في الطلبات."],
   steps: [
     ["Press **Record the invoice** (needed first for a variable bill), then **Record a payment**.","اضغط **تسجيل الفاتورة** (مطلوبة أولًا للفاتورة المتغيرة)، ثم **تسجيل دفعة**.","#pay"],
-    ["Use **Change amount or date**, **Change the due date** or **Adjust the amount** to correct it.","استخدم **تغيير المبلغ أو التاريخ** أو **تغيير تاريخ الاستحقاق** أو **تعديل المبلغ** للتصحيح.","#adj"],
+    ["To correct it: before the invoice, **Change the expected amount or due date**; after the invoice, **Change the due date** for the date, and **Adjust the amount** for what is owed.","للتصحيح: قبل الفاتورة، **تغيير المبلغ المتوقع أو تاريخ الاستحقاق**؛ وبعد الفاتورة، **تغيير تاريخ الاستحقاق** للتاريخ، و**تعديل المبلغ** لما هو مستحق.","#chg"],
     ["Press **Cancel this due payment** when nothing is paid, or **Restore** to bring it back.","اضغط **إلغاء هذه الدفعة المستحقة** إذا لم يُدفع شيء، أو **استعادة** لإرجاعها.","#cx"],
     ["Press **Reverse** on a wrong payment; the amount becomes owed again.","اضغط **عكس** على الدفعة الخاطئة؛ ويعود المبلغ مستحقًا."],
     ["On an accountant request, press **Approve**, or **Reject** with a reason.","على طلب المحاسب، اضغط **موافقة**، أو **رفض** مع السبب."],

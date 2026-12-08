@@ -986,7 +986,12 @@ test('order cut-off: branches cannot send or change orders after the deadline', 
   S.saveBranchOrder(db, awjam, { date: tomorrow, source: 1, submit: false, lines: [{ item_id: FF, quantity: 2 }] });
   AD.setSettings(db, admin, { cutoff_time: '00:00', cutoff_days: 1 });
   assert.equal(S.newOrderInfo(db, awjam, 1).open_order, null);
-  assert.ok(S.saveBranchOrder(db, awjam, { date: dayAfter, source: 1, submit: true, lines: [{ item_id: FF, quantity: 2 }] }).id);
+  // the branch's screen is told the same, so it does not count that draft as open either
+  const dead = S.listOrders(db, awjam, { status: 'DRAFT,SUBMITTED' });
+  assert.deepEqual(dead.map((x) => [x.order_date, x.too_late]), [[tomorrow, 1]]);
+  assert.equal(S.getOrder(db, awjam, dead[0].id).too_late, 1);
+  const next = S.saveBranchOrder(db, awjam, { date: dayAfter, source: 1, submit: true, lines: [{ item_id: FF, quantity: 2 }] });
+  assert.equal(S.getOrder(db, awjam, next.id).too_late, 0);
 });
 
 test('order suggestions: last order and the usual order for that weekday', () => {
@@ -3087,4 +3092,118 @@ test('upgrade: change requests made before whole-payment requests are kept and l
     assert.equal(db.prepare('SELECT cancelled FROM payment_occurrences WHERE id=?').get(occ).cancelled, 1);
     db.close();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('notifications: every approval reaches the right people, and finance ones name only the reference', () => {
+  const P = require('../src/purchasing'), PY = require('../src/payables'), BS = require('../src/branchstock');
+  const { db, mgr, acc, cfo, sup, tech, user, item, branch } = setup();
+  const adm = user('admin'), jish = user('jish'), awjam = user('awjam'), FF = item('W0001');
+  let seen = 0;
+  // what each person got since the last look
+  const fresh = () => { const rows = db.prepare('SELECT n.*, u.email FROM notifications n JOIN users u ON u.id=n.user_id WHERE n.id>? ORDER BY n.id').all(seen); seen = rows.length ? rows[rows.length - 1].id : seen; return rows; };
+  const to = (rows) => rows.map((r) => r.email).sort();
+  const noMoney = (rows) => { for (const r of rows) assert.doesNotMatch(`${r.title} ${r.body || ''}`, /SAR|ABC Food|\d+\.\d\d|Price/i, r.title); };
+
+  // payment request: accounts → CFO → administrator (above the limit) → paid
+  PY.setPaymentSettings(db, adm, { owner_approval_above: '2000' });
+  const abc = db.prepare("SELECT id FROM suppliers WHERE supplier_name='ABC Food'").get().id;
+  const r1 = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-1', date: D, lines: [{ item_id: FF, quantity: 50, unit_price: '100' }] });
+  F.setInvoiceMatched(db, acc, r1.id, { matched: true });
+  fresh();
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [r1.id] });
+  let n = fresh();
+  assert.deepEqual(to(n), ['cfo']);
+  assert.equal(n[0].title, `${acc.name} asks for your approval: payment request ${pr.number}`);
+  assert.equal(n[0].link, `#/requests/${pr.id}`);
+  F.approveRequest(db, cfo, pr.id);
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['accounts', 'admin']);
+  assert.match(n.find((x) => x.email === 'accounts').body, /administrator/);
+  assert.equal(n.find((x) => x.email === 'admin').title, `${cfo.name} asks for your second approval: payment request ${pr.number}`);
+  F.ownerApprove(db, adm, pr.id);
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['accounts', 'cfo']);
+  F.markPaid(db, cfo, pr.id, { payment_ref: 'TR-1', paid_from: 'TEST bank' });
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['accounts']);
+  assert.equal(n[0].title, `Payment request ${pr.number} was paid`);
+  // returned by the CFO, and withdrawn by accounts
+  const r2 = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-2', date: D, lines: [{ item_id: FF, quantity: 1, unit_price: '10' }] });
+  const r3 = S.supplierReceipt(db, mgr, { supplier_name: 'ABC Food', invoice_no: 'INV-3', date: D, lines: [{ item_id: FF, quantity: 1, unit_price: '10' }] });
+  F.setInvoiceMatched(db, acc, r2.id, { matched: true }); F.setInvoiceMatched(db, acc, r3.id, { matched: true });
+  const pr2 = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [r2.id] });
+  const pr3 = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [r3.id] });
+  fresh();
+  F.rejectRequest(db, cfo, pr2.id, { reason: 'Wrong price SAR 99.00' });
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['accounts'], 'the reason stays on the request, not in the notification');
+  F.cancelRequest(db, acc, pr3.id);
+  assert.deepEqual(to(fresh()), ['cfo']);
+
+  // purchase order above the limit: manager → administrator → manager
+  const po = P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 200, unit_price: '52' }] });
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['admin']);
+  assert.equal(n[0].link, `#/po/${po.id}`);
+  P.approvePO(db, adm, po.id);
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['warehouse']);
+  const po2 = P.savePO(db, mgr, { supplier_name: 'ABC Food', place: true, lines: [{ item_id: FF, quantity: 200, unit_price: '52' }] });
+  fresh();
+  P.rejectPO(db, adm, po2.id, { reason: 'Too much' });
+  assert.deepEqual(to(fresh()), ['warehouse']);
+
+  // maintenance: branch request → supervisor → technician → supervisor → branch; contractor bill → accounts
+  const j = M.createJob(db, jish, { category: 'LIGHTING', title: 'Kitchen light flickering' });
+  n = fresh();
+  assert.deepEqual(to(n), ['maintenance']);
+  assert.equal(n[0].title, `New maintenance request ${j.number}: Kitchen light flickering`);
+  assert.equal(n[0].link, `#/maintenance/${j.id}`);
+  M.updateJob(db, sup, j.id, { tech_id: tech.id });
+  assert.deepEqual(to(fresh()), ['tech1']);
+  M.finishJob(db, tech, j.id, { work_note: 'New starter' });
+  assert.deepEqual(to(fresh()), ['maintenance']);
+  M.sendBack(db, sup, j.id, { reason: 'Still flickering' });
+  n = fresh();
+  assert.deepEqual(to(n), ['tech1']);
+  assert.equal(n[0].body, 'Still flickering');
+  M.finishJob(db, tech, j.id, { work_note: 'New tube' });
+  fresh();
+  M.updateJob(db, sup, j.id, { contractor_name: 'TEST Electric Co' });
+  assert.deepEqual(to(fresh()), [], 'nothing until the job is finished with a cost and an invoice number');
+  M.setJobCost(db, sup, j.id, { cost: '350' });
+  assert.deepEqual(to(fresh()), [], 'no invoice number yet');
+  M.setJobCost(db, sup, j.id, { invoice_no: 'TE-5' });
+  n = fresh(); noMoney(n);
+  assert.deepEqual(to(n), ['accounts']);
+  assert.equal(n[0].link, '#/maint-bills');
+  M.setJobCost(db, sup, j.id, { cost: '360' });
+  assert.deepEqual(to(fresh()), [], 'told once');
+  M.closeJob(db, sup, j.id, {});
+  assert.deepEqual(to(fresh()), ['jish']);
+  const j2 = M.createJob(db, jish, { category: 'OTHER', title: 'Door handle' });
+  fresh();
+  M.rejectJob(db, sup, j2.id, { reason: 'Not ours — landlord' });
+  assert.deepEqual(to(fresh()), ['jish']);
+
+  // transfers between branches, and the warehouse's answer to an order
+  const tr = BS.createTransfer(db, jish, { to_branch_id: branch('Awjam'), lines: [{ item_id: FF, quantity: 3 }] });
+  n = fresh();
+  assert.deepEqual(to(n), ['awjam']);
+  assert.equal(n[0].link, '#/stock?tab=transfers');
+  BS.decideTransfer(db, awjam, tr.id, { action: 'refuse', note: 'Not needed' });
+  assert.deepEqual(to(fresh()), ['jish']);
+  const o1 = S.saveBranchOrder(db, jish, { date: D, submit: true, lines: [{ item_id: FF, quantity: 5 }] });
+  const o2 = S.saveBranchOrder(db, awjam, { date: D, submit: true, lines: [{ item_id: FF, quantity: 5 }] });
+  fresh();
+  S.rejectOrder(db, mgr, o1.id, { reason: 'Duplicate' });
+  n = fresh();
+  assert.deepEqual(to(n), ['jish']);
+  assert.equal(n[0].link, `#/orders/${o1.id}`);
+  S.acceptOrder(db, mgr, o2.id, { version: o2.version, lines: [{ item_id: FF, accepted_quantity: 4 }] });
+  n = fresh();
+  assert.deepEqual(to(n), ['awjam']);
+  assert.match(n[0].body, /quantities were changed/);
+  S.acceptOrder(db, mgr, o2.id, { lines: [{ item_id: FF, accepted_quantity: 3 }] });
+  assert.deepEqual(to(fresh()), [], 'only the first answer is announced');
 });

@@ -63,6 +63,7 @@ H('maintenance', 'BRANCH WAREHOUSE_MANAGER DRIVER', {
       'اضغط على أي سطر لفتح العمل وقراءة ملاحظاته أو إضافة ملاحظة.'],
   ],
   tips: [
+    ['The bell tells you when your request is done or rejected.', 'يخبرك الجرس عند تنفيذ طلبك أو رفضه.'],
     ['You see the jobs for your branch, warehouse or factory, the ones you reported, and, for drivers, jobs on the vehicle assigned to you.',
       'تظهر لك أعمال فرعك أو مستودعك أو المصنع، والأعمال التي أبلغت عنها، وللسائق أعمال المركبة المسندة إليه.'],
   ],
@@ -279,6 +280,7 @@ H('home', 'TECHNICIAN', {
       'اضغط على البطاقة لفتح العمل وبدئه أو إنهائه.'],
   ],
   tips: [
+    ['The bell tells you when a job is assigned to you or sent back to you.', 'يخبرك الجرس عندما يُسند إليك عمل أو يُعاد إليك.'],
     ['The most urgent jobs are at the top of each group.',
       'الأعمال الأكثر استعجالًا تظهر في أعلى كل مجموعة.'],
     ['Once the supervisor closes a job, it leaves this page.',
@@ -304,6 +306,7 @@ H('jobs', 'MAINT_SUPERVISOR', {
       'اضغط **إكسل** لتنزيل القائمة المعروضة.', '[data-xlsx]'],
   ],
   tips: [
+    ['The bell tells you about new requests, and about work that is finished and waits for your check.', 'يخبرك الجرس بالطلبات الجديدة، وبالأعمال المنتهية التي تنتظر فحصك.'],
     ['Jobs are sorted with work in progress first, then by priority and due date.',
       'تُرتب الأعمال بحيث يظهر ما هو قيد التنفيذ أولًا، ثم حسب الأولوية وتاريخ الاستحقاق.'],
     ['When you come from Vehicles & Equipment, only that item\'s jobs show; tap **Show all** to see every job.',
@@ -471,6 +474,7 @@ H('maint-bills', 'ACCOUNTANT', {
       'اضغط **إكسل** لتنزيل القائمة.', '[data-xlsx]'],
   ],
   tips: [
+    ['The bell tells you when a contractor bill is ready to check.', 'يخبرك الجرس عندما تصبح فاتورة مقاول جاهزة للتدقيق.'],
     ['A bill appears once a cost is entered on a contractor job.',
       'تظهر الفاتورة بمجرد إدخال تكلفة على عمل له مقاول.'],
     ['It stays **Needs invoice no.** until it has an invoice number and the work is done.',

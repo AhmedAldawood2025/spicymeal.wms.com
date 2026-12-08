@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -320,6 +321,7 @@ H("requests", "ACCOUNTANT", {
     ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
   ],
   tips: [
+    ["The bell tells you when one of your requests is approved, returned or paid.","يخبرك الجرس عند الموافقة على أحد طلباتك أو إعادته أو دفعه."],
     ["Overdue due dates are shown in red. **Waiting for administrator** means a large payment needs the administrator after the CFO.","تواريخ الاستحقاق المتأخرة تظهر بالأحمر. **بانتظار مدير النظام** تعني أن الدفعة الكبيرة تحتاج اعتماده بعد المدير المالي."]
   ],
 });
@@ -548,7 +550,7 @@ H("due-payments/:id", "ACCOUNTANT", {
   steps: [
     ["For a variable bill, first press **Record the invoice** (or **Change the invoice**).","للفاتورة المتغيرة، اضغط أولًا **تسجيل الفاتورة** (أو **تغيير الفاتورة**).","#inv"],
     ["Press **Record a payment**; a smaller amount is saved as a part payment.","اضغط **تسجيل دفعة**؛ والمبلغ الأقل يُحفظ كدفعة جزئية.","#pay"],
-    ["Before anything is paid, use **Change amount or date**, **Change the due date** or **Remove the invoice**.","قبل أي دفع، استخدم **تغيير المبلغ أو التاريخ** أو **تغيير تاريخ الاستحقاق** أو **إزالة الفاتورة**.","#chg"],
+    ["Before the invoice is recorded, **Change the expected amount or due date** changes what this period expects. Once the invoice is in, the button becomes **Change the due date**: the amount comes from the invoice, so change it with **Change the invoice** or **Remove the invoice**.","قبل تسجيل الفاتورة، يغيّر زر **تغيير المبلغ المتوقع أو تاريخ الاستحقاق** ما هو متوقع لهذه الفترة. وبعد تسجيل الفاتورة يصبح الزر **تغيير تاريخ الاستحقاق**: فالمبلغ يُؤخذ من الفاتورة، ويُغيَّر عبر **تغيير الفاتورة** أو **إزالة الفاتورة**.","#chg"],
     ["Use **Ask to adjust the amount**, **Ask to cancel** or **Ask to reverse**; the CFO decides, and you can **Withdraw** while it waits.","استخدم **طلب تعديل المبلغ** أو **طلب الإلغاء** أو **طلب العكس**؛ ويقرر المدير المالي، ويمكنك **سحب** الطلب ما دام منتظرًا."],
     ["Press **Allocate to cost centers** or **Change the split**, then **Save the split**.","اضغط **التوزيع على مراكز التكلفة** أو **تغيير التوزيع**، ثم **حفظ التوزيع**.","#aledit"],
     ["Under **Documents**, press **Attach a file** for the invoice or payment proof.","في **الوثائق**، اضغط **إرفاق ملف** للفاتورة أو إثبات الدفع.","#fadd"]
@@ -803,6 +805,7 @@ H("maint-bills", "ACCOUNTANT", {
     ["Tap **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة.","[data-xlsx]"]
   ],
   tips: [
+    ["The bell tells you when a contractor bill is ready to check.","يخبرك الجرس عندما تصبح فاتورة مقاول جاهزة للتدقيق."],
     ["A bill appears once a cost is entered on a contractor job.","تظهر الفاتورة بمجرد إدخال تكلفة على عمل له مقاول."],
     ["It stays **Needs invoice no.** until it has an invoice number and the work is done.","تبقى **تحتاج رقم فاتورة** حتى يُدخل رقم الفاتورة ويُنجز العمل."],
     ["Only checked bills can go into a payment request.","لا يدخل طلب الدفع إلا الفواتير المدققة."]

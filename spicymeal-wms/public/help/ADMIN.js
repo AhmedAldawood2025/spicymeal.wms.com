@@ -73,6 +73,7 @@ H("notifications", "*", {
     ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
   ],
   tips: [
+    ["The bell also tells you when something waits for your approval, and when a decision is made on something you sent: payment requests, purchase orders, maintenance jobs, transfers and branch orders. Payment and purchase notifications show only the reference number, never an amount.","يخبرك الجرس أيضًا عندما ينتظر شيء موافقتك، وعندما يُتخذ قرار في شيء أرسلته: طلبات الدفع وأوامر الشراء وأعمال الصيانة والتحويلات وطلبات الفروع. وإشعارات الدفع والشراء تذكر الرقم المرجعي فقط، ولا تذكر أي مبلغ."],
     ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
     ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
     ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
@@ -132,6 +133,7 @@ H("po", "ADMIN", {
     ["Tap an order marked **Waiting for approval** to open it and approve or reject it.","اضغط على طلب عليه **بانتظار الموافقة** لفتحه والموافقة عليه أو رفضه."]
   ],
   tips: [
+    ["The bell tells you when a purchase order waits for your approval.","يخبرك الجرس عندما ينتظر أمر شراء موافقتك."],
     ["Drafts appear only after the manager places them.","المسودات لا تظهر إلا بعد أن يؤكدها المدير."]
   ],
 });
@@ -216,6 +218,7 @@ H("requests", "ADMIN", {
     ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
   ],
   tips: [
+    ["The bell tells you when a payment waits for your second approval.","يخبرك الجرس عندما تنتظر دفعة موافقتك الثانية."],
     ["You set the limit in **Settings** (**Your approval needed above (SAR)**).","تحدّد الحد من **الإعدادات** (**يلزم اعتمادك لما يتجاوز (ريال)**)."]
   ],
 });
