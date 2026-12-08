@@ -465,12 +465,20 @@ function updateDriver(db, user, driverId, { name, phone, active }) {
   if (!d) throw notFound('Driver not found');
   const n = name === undefined ? d.name : String(name).trim();
   if (!n) throw bad('Driver name is required');
-  try {
-    db.prepare('UPDATE drivers SET name=?, phone=?, active=? WHERE id=?').run(n.slice(0, 80), phone === undefined ? d.phone : (String(phone).trim().slice(0, 30) || null), active === undefined ? d.active : (active ? 1 : 0), driverId);
-  } catch (e) { if (/UNIQUE/.test(e.message)) throw conflict('A driver with that name already exists'); throw e; }
-  db.prepare("UPDATE users SET name=? WHERE role='DRIVER' AND driver_id=?").run(n.slice(0, 80), driverId);
-  audit(db, user, 'DRIVER_UPDATED', 'driver', driverId, `Driver ${d.name} updated${n !== d.name ? ` (renamed to ${n})` : ''}`);
-  return { ok: true };
+  const on = active === undefined ? d.active : (active ? 1 : 0);
+  return db.tx(() => {
+    try {
+      db.prepare('UPDATE drivers SET name=?, phone=?, active=? WHERE id=?').run(n.slice(0, 80), phone === undefined ? d.phone : (String(phone).trim().slice(0, 30) || null), on, driverId);
+    } catch (e) { if (/UNIQUE/.test(e.message)) throw conflict('A driver with that name already exists'); throw e; }
+    db.prepare("UPDATE users SET name=? WHERE role='DRIVER' AND driver_id=?").run(n.slice(0, 80), driverId);
+    // Switching a driver off also switches off their login and signs them out; switching on lets them sign in again.
+    if (on !== d.active) {
+      db.prepare("UPDATE users SET active=? WHERE role='DRIVER' AND driver_id=?").run(on, driverId);
+      if (!on) db.prepare("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role='DRIVER' AND driver_id=?)").run(driverId);
+    }
+    audit(db, user, 'DRIVER_UPDATED', 'driver', driverId, `Driver ${d.name} updated${n !== d.name ? ` (renamed to ${n})` : ''}${on !== d.active ? (on ? ' — switched on' : ' — switched off, their login no longer works') : ''}`);
+    return { ok: true };
+  });
 }
 
 function listBranches(db, { withRoutes } = {}) {

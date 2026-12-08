@@ -126,7 +126,7 @@ async function PODetail(main, { id }) {
   if (mgr && po.status === 'PARTIALLY_RECEIVED') acts.push('<button class="btn" data-a="close">Close — rest not coming</button>');
   if (isAdminUser() && po.status === 'PENDING_APPROVAL') acts.push('<button class="btn" data-a="reject">Reject</button><button class="btn primary" data-a="approve">Approve</button>');
   if (po.status !== 'DRAFT') acts.push('<button class="btn" data-a="print">Print / PDF</button>');
-  const note = po.status === 'PENDING_APPROVAL' ? `<div class="note warn">${isAdminUser() ? 'Waiting for your approval' : 'Waiting for the administrator'}: the total is above SAR ${sar(po.approval_limit_h)}.</div>`
+  const note = po.status === 'PENDING_APPROVAL' ? `<div class="note warn">${isAdminUser() ? 'Waiting for your approval' : 'Waiting for the administrator'}: ${po.total_h > po.approval_limit_h ? 'the total' : 'together with other orders placed with this supplier today, the total'} is above SAR ${sar(po.approval_limit_h)}.</div>`
     : po.status === 'REJECTED' ? `<div class="note bad"><b>Rejected</b> by ${esc(po.rejected_by_name || '')} · ${fmtTime(po.rejected_at)} — ${esc(po.reject_reason)}</div>`
       : ['CANCELLED', 'CLOSED'].includes(po.status) && po.close_reason ? `<div class="note">${po.status === 'CLOSED' ? 'Closed with items not delivered' : 'Cancelled'}: ${esc(po.close_reason)}</div>`
         : po.status === 'APPROVED' && mgr ? `<div class="note ok">${po.sent_at ? `Sent to the supplier ${fmtTime(po.sent_at)}.` : 'Approved. Print or share it with the supplier, then mark it as sent.'} When the goods arrive, press Receive delivery.</div>` : '';

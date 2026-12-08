@@ -25,6 +25,9 @@ const AR = {
   'Choose a password different from the current one': 'اختر كلمة مرور مختلفة عن الحالية', 'That password is too easy to guess': 'كلمة المرور هذه سهلة التخمين',
   'This browser blocks saved settings, so the language cannot be switched here.': 'هذا المتصفح يمنع حفظ الإعدادات، لذلك لا يمكن تغيير اللغة هنا.',
   'Too many wrong attempts. Try again in {n} minutes.': 'محاولات خاطئة كثيرة. حاول مرة أخرى بعد {n} دقيقة.', 'Please sign in': 'يرجى تسجيل الدخول',
+  'Too many wrong passwords for this username. Try again in {n} minutes, or ask the administrator to reset your password.': 'كلمات مرور خاطئة كثيرة لاسم المستخدم هذا. حاول مرة أخرى بعد {n} دقيقة، أو اطلب من مدير النظام إعادة تعيين كلمة المرور.',
+  'Do not use your username as your password': 'لا تستخدم اسم المستخدم ككلمة مرور',
+  'This request did not come from the SpicyMeal ERP screens. Open the system from its own address and try again.': 'هذا الطلب لم يأتِ من شاشات نظام سبايسي ميل. افتح النظام من عنوانه الخاص وحاول مرة أخرى.',
   'You do not have access to this': 'ليس لديك صلاحية لهذا', 'Not found': 'غير موجود', 'Invalid data': 'بيانات غير صحيحة',
   'Unexpected server error': 'خطأ غير متوقع في الخادم', 'Invalid JSON': 'بيانات غير صالحة', 'Request too large': 'الطلب كبير جدًا',
   'Content-Type must be application/json': 'نوع المحتوى يجب أن يكون JSON',
@@ -1736,6 +1739,7 @@ const AR = {
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  [/^This supplier has a payment request waiting \((.+)\)\. Change the bank details after it is paid or cancelled\.$/, (m) => `لدى هذا المورد طلب دفع قيد الانتظار (${m[1]}). غيّر البيانات البنكية بعد دفعه أو إلغائه.`],
   [/^At most (\d+) shifts in one day$/, (m) => `${m[1]} فترات كحد أقصى في اليوم`],
   [/^(\S+) is marked as left on (\S+)$/, (m) => `${m[1]} مسجَّل كمغادر في ${m[2]}`],
   [/^(.+) has no day shift in this schedule$/, (m) => `${m[1]} ليس له فترة نهارية في هذا الجدول`],
@@ -1804,6 +1808,7 @@ const AR_RULES = [
   [/^Deliver by (.+)$/, (m) => `التسليم قبل ${m[1]}`],
   [/^Sent to the supplier (.+)\.$/, (m) => `أُرسل إلى المورد ${m[1]}.`],
   [/^the total is above SAR ([\d,.]+)\.$/, (m) => `الإجمالي فوق ${m[1]} ريال.`],
+  [/^together with other orders placed with this supplier today, the total is above SAR ([\d,.]+)\.$/, (m) => `مع الطلبات الأخرى لهذا المورد اليوم، الإجمالي فوق ${m[1]} ريال.`],
   [/^send it to the supplier$/, () => 'أرسله إلى المورد'],
   [/^Ordering for this day closes (.+)$/, (m) => `يُغلق الطلب لهذا اليوم ${m[1]}`],
   [/^Reset password for (.+)\?$/, (m) => `إعادة تعيين كلمة مرور ${m[1]}؟`],

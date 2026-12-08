@@ -880,7 +880,7 @@ async function Picking(main, _p, query) {
     }).join('')}</div>
     ${!p.unassigned.length && !p.drivers.some((d) => d.orders.length) ? '<div class="card empty">No accepted orders for this date yet. Accept orders in Daily Orders first.</div>' : ''}
     <details class="card no-print"><summary class="card-h" style="cursor:pointer"><h3>Default routes & drivers</h3></summary>
-      <div class="card-b"><div class="row"><input class="input" id="new-driver" placeholder="New driver name"><button class="btn" id="add-driver">Add driver</button></div></div>
+      ${isFactoryMgr() ? '' : '<div class="card-b"><div class="row"><input class="input" id="new-driver" placeholder="New driver name"><button class="btn" id="add-driver">Add driver</button></div></div>'}
       <div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th>Default driver</th><th>Stop #</th></tr></thead><tbody>
       ${branches.map((b) => `<tr data-branch="${b.id}"><td><b>${esc(b.branch_name)}</b> <span class="code">${esc(b.branch_code)}</span></td>
         <td><select class="mini-sel rt-driver"><option value="">— None —</option>${active.map((d) => `<option value="${d.id}" ${d.id === b.default_driver_id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></td>

@@ -576,6 +576,13 @@ async function Periods(main) {
 
 // ───────────────────────── change log ─────────────────────────
 const ACTION_LABEL = (a) => a.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+// Full old → new values kept with a change (e.g. a supplier's IBAN), under the one-line summary.
+const changeVal = (v) => (v === null || v === undefined || v === '' ? '—' : Array.isArray(v) ? (v.map(acctLabel).join('; ') || '—') : String(v));
+function changeLines(details) {
+  let d = null; try { d = JSON.parse(details || 'null'); } catch { /* not ours */ }
+  return (d?.changes || []).map((c) => `<div class="muted"><span>${esc(c.label || c.field)}</span>: <span data-noi18n>${esc(changeVal(c.from))} → ${esc(changeVal(c.to))}</span></div>`).join('');
+}
+
 async function AuditLog(main, _p, query) {
   const t = state.me.today;
   const f = { from: query.from || addDays(t, -7), to: query.to || t, action: query.action || '', user_id: query.user_id || '', q: query.q || '' };
@@ -588,7 +595,7 @@ async function AuditLog(main, _p, query) {
     <div class="card"><div class="tbl-wrap"><table class="t">
       <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody>
       ${r.entries.map((a) => `<tr><td class="muted" style="white-space:nowrap">${fmtTime(a.at)}</td><td>${esc(a.user_name || 'System')}<div class="muted">${esc(ROLE_LABEL[a.user_role] || '')}</div></td>
-        <td><span class="badge">${esc(ACTION_LABEL(a.action))}</span></td><td>${esc(a.summary)}${a.entity === 'order' && a.entity_id ? ` <a href="#/orders/${a.entity_id}">open</a>` : a.entity === 'payment_request' ? ` <a href="#/requests/${a.entity_id}">open</a>` : a.entity === 'supplier_receipt' ? ` <a href="#/invoices/${a.entity_id}">open</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No changes in this period.</td></tr>'}
+        <td><span class="badge">${esc(ACTION_LABEL(a.action))}</span></td><td>${esc(a.summary)}${changeLines(a.details)}${a.entity === 'order' && a.entity_id ? ` <a href="#/orders/${a.entity_id}">open</a>` : a.entity === 'payment_request' ? ` <a href="#/requests/${a.entity_id}">open</a>` : a.entity === 'supplier_receipt' ? ` <a href="#/invoices/${a.entity_id}">open</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No changes in this period.</td></tr>'}
       </tbody></table></div>${r.entries.length >= 1000 ? '<div class="card-b muted">Showing the latest 1000 — narrow the filter.</div>' : ''}</div></div>`;
   onFilter(main, 'af', '#/audit');
   wireExport(main, `change-log-${r.from}-to-${r.to}`, () => [{ name: 'Change log', header: ['When', 'User', 'Role', 'Action', 'Details'],

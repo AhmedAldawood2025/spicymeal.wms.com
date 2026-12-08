@@ -1,9 +1,10 @@
 'use strict';
-// Daily backup: a complete copy of the database (SQLite VACUUM INTO, safe while the app runs),
+// Daily backup: a complete copy of the database (SQLite VACUUM INTO, safe while the app runs) without sign-in sessions,
 // one file per Riyadh calendar day, keeping the newest KEEP files. Photos (the uploads folder next to the
 // database) are copied alongside into backups/uploads; a photo never changes, so only new ones are copied.
 const fs = require('node:fs');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 
 const KEEP = 30;
 const riyadhDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
@@ -28,6 +29,9 @@ function backupNow(db, dir, { force = false, uploadsDir = db.uploadsDir } = {}) 
     fs.unlinkSync(file);
   }
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  // A backup never holds anyone's sign-in: the copy's sessions are removed (and their space overwritten).
+  const copy = new DatabaseSync(file);
+  try { copy.exec('PRAGMA secure_delete = ON; DELETE FROM sessions;'); } finally { copy.close(); }
   const old = fs.readdirSync(dir).filter((f) => /^wms-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().reverse().slice(KEEP);
   for (const f of old) fs.unlinkSync(path.join(dir, f));
   return file;

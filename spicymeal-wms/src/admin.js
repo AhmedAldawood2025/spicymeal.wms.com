@@ -76,7 +76,8 @@ function resetUserPassword(db, admin, userId) {
   if (!u.active) throw bad('Switch the user on first');
   const password = tempPassword();
   return db.tx(() => {
-    db.prepare('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?').run(hashPassword(password), u.id);
+    // a reset also unlocks a username locked after too many wrong passwords
+    db.prepare('UPDATE users SET password_hash=?, must_change_password=1, login_failures=0, login_failed_since=NULL, locked_until=NULL WHERE id=?').run(hashPassword(password), u.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
     audit(db, admin, 'USER_PASSWORD_RESET', 'user', u.id, `Temporary password issued for ${u.email}`);
     return { username: u.email, temp_password: password };

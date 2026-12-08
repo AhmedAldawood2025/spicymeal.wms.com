@@ -71,6 +71,12 @@ const decorate = (j, t = today()) => {
   j.bill_state = billState(j);
   return j;
 };
+// Costs and contractor bills are for the supervisor, accounts, CFO and administrator only. Branches, drivers,
+// managers and technicians get the job without them (applied to what leaves getJob / listJobs).
+const BILL_FIELDS = ['cost_h', 'invoice_no', 'matched_at', 'matched_by', 'matched_by_name', 'request_number', 'request_status', 'request_id', 'bill_state'];
+const BILL_ACTIONS = ['MAINT_COST', 'MAINT_BILL_CHECKED', 'MAINT_BILL_UNCHECKED'];
+const seesBills = (u) => [SUP, ACC, CFO, 'ADMIN'].includes(u.role);
+const hideBills = (j, user) => { if (!seesBills(user)) for (const f of BILL_FIELDS) delete j[f]; return j; };
 
 // ───────────────────────── reference data ─────────────────────────
 function assetsFor(db, user) {
@@ -206,7 +212,7 @@ function listJobs(db, user, q = {}) {
        CASE j.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END, COALESCE(j.due_date,'9999'), j.id`
     : 'j.id DESC';
   const t = today();
-  return db.prepare(`${JOB_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT 500`).all(...p).map((j) => decorate(j, t));
+  return db.prepare(`${JOB_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT 500`).all(...p).map((j) => hideBills(decorate(j, t), user));
 }
 
 function loadJob(db, user, jobId) {
@@ -220,7 +226,7 @@ function getJob(db, user, jobId) {
   const j = loadJob(db, user, jobId);
   j.notes = db.prepare(`SELECT n.at, n.note, u.name AS user_name, u.role AS user_role FROM maint_job_notes n LEFT JOIN users u ON u.id=n.user_id WHERE n.job_id=? ORDER BY n.id`).all(j.id);
   j.history = db.prepare(`SELECT a.at, a.summary, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id
-    WHERE a.entity='maint_job' AND a.entity_id=? ORDER BY a.id`).all(j.id);
+    WHERE a.entity='maint_job' AND a.entity_id=?${seesBills(user) ? '' : ` AND a.action NOT IN (${IN(BILL_ACTIONS)})`} ORDER BY a.id`).all(j.id, ...(seesBills(user) ? [] : BILL_ACTIONS));
   if (j.document_id) j.document = db.prepare('SELECT id, doc_type, title, reference_no, expires_on FROM maint_documents WHERE id=?').get(j.document_id);
   const sup = isSup(user);
   const mineTech = user.role === TECH && j.tech_id === user.id;
@@ -237,7 +243,7 @@ function getJob(db, user, jobId) {
     cost: (sup || user.role === ACC) && !['REJECTED', 'CANCELLED'].includes(j.status) && !locked,
     check: user.role === ACC && !!j.contractor_id && j.cost_h != null && ['DONE', 'CLOSED'].includes(j.status) && !j.request_status,
   };
-  return j;
+  return hideBills(j, user);
 }
 
 function transition(db, user, jobId, from, to, fields, action, summary, noteText) {

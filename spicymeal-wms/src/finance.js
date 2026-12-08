@@ -35,9 +35,16 @@ function getCompany(db) {
   return out;
 }
 
+// Change log text for bank details: the summary shows only the last 4 digits of an IBAN, the details keep the full values.
+const ibanEnd = (iban) => (iban ? `ending ${String(iban).slice(-4)}` : 'none');
+const acctText = (list) => (list.length ? list.map((a) => [a.bank, a.iban && `IBAN ${ibanEnd(a.iban)}`].filter(Boolean).join(' ')).join('; ') : 'none');
+const FIELD_LABEL = { company_name: 'name', company_name_ar: 'Arabic name', supplier_name: 'name', cr_number: 'CR number', vat_number: 'VAT number', vat_rate_bp: 'VAT rate',
+  contact_name: 'contact', phone: 'phone', email: 'email', address: 'address', bank_name: 'bank', iban: 'IBAN', payment_terms_days: 'payment terms', active: 'active' };
+
 function setCompany(db, user, body) {
   accOnly(user);
   const up = db.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  const before = getCompany(db);
   db.tx(() => {
     if (body.bank_accounts !== undefined) {
       if (!Array.isArray(body.bank_accounts)) throw bad('Bank accounts must be a list');
@@ -61,7 +68,11 @@ function setCompany(db, user, body) {
       if (k === 'company_name' && !v) throw bad('Company name is required');
       up.run('company.' + k, v);
     }
-    audit(db, user, 'COMPANY_UPDATED', 'company', null, 'Company details updated');
+    const after = getCompany(db);
+    const changes = [...COMPANY_KEYS, 'bank_accounts'].filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null))
+      .map((k) => ({ field: k, label: FIELD_LABEL[k] || 'bank accounts', from: before[k] ?? null, to: after[k] ?? null }));
+    const said = changes.map((c) => (c.field === 'bank_accounts' ? `bank accounts ${acctText(c.from || [])} → ${acctText(c.to || [])}` : c.label));
+    audit(db, user, 'COMPANY_UPDATED', 'company', null, `Company details updated${said.length ? `: ${said.join(', ')}` : ''}`, { changes });
   });
   return getCompany(db);
 }
@@ -86,9 +97,15 @@ function saveSupplier(db, user, supplierId, body) {
   if (body.active !== undefined) vals.active = body.active ? 1 : 0;
   return db.tx(() => {
     let sid = supplierId ? id(supplierId) : null;
+    const before = sid ? db.prepare('SELECT * FROM suppliers WHERE id=?').get(sid) : null;
     if (sid) {
-      if (!db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(sid)) throw notFound('Supplier not found');
+      if (!before) throw notFound('Supplier not found');
       if ('supplier_name' in vals && !vals.supplier_name) throw bad('Supplier name is required');
+      // The CFO approves a request for the bank details shown on it: they cannot change while one is waiting.
+      if (['bank_name', 'iban'].some((k) => k in vals && vals[k] !== before[k])) {
+        const waiting = db.prepare("SELECT GROUP_CONCAT(number, ', ') n FROM payment_requests WHERE supplier_id=? AND status IN ('SUBMITTED','APPROVED')").get(sid).n;
+        if (waiting) throw conflict(`This supplier has a payment request waiting (${waiting}). Change the bank details after it is paid or cancelled.`);
+      }
     } else {
       if (!vals.supplier_name) throw bad('Supplier name is required');
       try { sid = Number(db.prepare('INSERT INTO suppliers (supplier_name) VALUES (?)').run(vals.supplier_name).lastInsertRowid); } catch (e) {
@@ -101,8 +118,11 @@ function saveSupplier(db, user, supplierId, body) {
         if (/UNIQUE/.test(e.message)) throw conflict('A supplier with that name already exists'); throw e;
       }
     }
-    audit(db, user, supplierId ? 'SUPPLIER_UPDATED' : 'SUPPLIER_ADDED', 'supplier', sid, `Supplier ${db.prepare('SELECT supplier_name n FROM suppliers WHERE id=?').get(sid).n} ${supplierId ? 'updated' : 'added'}`);
-    return db.prepare('SELECT * FROM suppliers WHERE id=?').get(sid);
+    const after = db.prepare('SELECT * FROM suppliers WHERE id=?').get(sid);
+    const changes = Object.keys(FIELD_LABEL).filter((k) => k in after && (before ? before[k] : null) !== after[k]).map((k) => ({ field: k, label: FIELD_LABEL[k], from: before ? before[k] : null, to: after[k] }));
+    const said = changes.map((c) => (c.field === 'iban' ? `IBAN ${ibanEnd(c.from)} → ${ibanEnd(c.to)}` : c.field === 'bank_name' ? `bank ${c.from || 'none'} → ${c.to || 'none'}` : c.label));
+    audit(db, user, supplierId ? 'SUPPLIER_UPDATED' : 'SUPPLIER_ADDED', 'supplier', sid, `Supplier ${after.supplier_name} ${supplierId ? 'updated' : 'added'}${supplierId && said.length ? `: ${said.join(', ')}` : ''}`, { changes });
+    return after;
   });
 }
 
@@ -510,8 +530,9 @@ function createPaymentRequest(db, user, { supplier_id, receipt_ids, job_ids, add
     const vat = Math.round((subtotal * rate) / 10000);
     const number = nextRequestNumber(db);
     const due = due_date || (sup.payment_terms_days != null ? addDays(today(), sup.payment_terms_days) : null);
-    const prId = Number(db.prepare(`INSERT INTO payment_requests (number, supplier_id, status, add_vat, vat_rate_bp, subtotal_h, vat_h, total_h, due_date, notes, created_by, created_at)
-      VALUES (?,?,'SUBMITTED',?,?,?,?,?,?,?,?,?)`).run(number, sid, add_vat ? 1 : 0, rate, subtotal, vat, subtotal + vat, due, str(notes, 500), user.id, now()).lastInsertRowid);
+    // The name and bank details are copied onto the request: the CFO approves and pays exactly these.
+    const prId = Number(db.prepare(`INSERT INTO payment_requests (number, supplier_id, status, add_vat, vat_rate_bp, subtotal_h, vat_h, total_h, due_date, notes, created_by, created_at, pay_supplier_name, pay_bank_name, pay_iban)
+      VALUES (?,?,'SUBMITTED',?,?,?,?,?,?,?,?,?,?,?,?)`).run(number, sid, add_vat ? 1 : 0, rate, subtotal, vat, subtotal + vat, due, str(notes, 500), user.id, now(), sup.supplier_name, sup.bank_name ?? null, sup.iban ?? null).lastInsertRowid);
     const ins = db.prepare('INSERT INTO payment_request_receipts (request_id, receipt_id, amount_h) VALUES (?,?,?)');
     for (const rid of ids) ins.run(prId, rid, avail.get(rid).total_h);
     const insJ = db.prepare('INSERT INTO payment_request_jobs (request_id, job_id, amount_h) VALUES (?,?,?)');
@@ -537,6 +558,9 @@ function getPaymentRequest(db, user, prId) {
     LEFT JOIN users ur ON ur.id=pr.rejected_by LEFT JOIN users up ON up.id=pr.paid_by WHERE pr.id=?`).get(id(prId));
   if (!pr) throw notFound('Payment request not found');
   pr.supplier = db.prepare('SELECT * FROM suppliers WHERE id=?').get(pr.supplier_id);
+  // Show (and pay to) the name and bank details saved on the request, not what the supplier card says today.
+  // Requests made before copies were kept have none: they show the supplier card as before.
+  if (pr.pay_supplier_name !== null) pr.supplier = { ...pr.supplier, supplier_name: pr.pay_supplier_name, bank_name: pr.pay_bank_name, iban: pr.pay_iban };
   pr.company = getCompany(db);
   pr.receipts = db.prepare(`SELECT r.id, r.received_date, r.invoice_no, x.amount_h, w.name AS source_name, w.code AS source_code, u.name AS received_by_name
     FROM payment_request_receipts x JOIN supplier_receipts r ON r.id=x.receipt_id JOIN warehouses w ON w.id=r.warehouse_id JOIN users u ON u.id=r.received_by
@@ -575,11 +599,20 @@ const waitingOwner = (pr) => pr.status === 'APPROVED' && !!pr.needs_owner && !pr
 
 function approveRequest(db, user, prId) {
   cfoOnly(user);
-  const pr = db.prepare('SELECT total_h FROM payment_requests WHERE id=?').get(id(prId));
+  const pr = db.prepare('SELECT id, supplier_id, total_h FROM payment_requests WHERE id=?').get(id(prId));
   const limit = ownerLimit(db);
-  const needs = pr && limit !== null && pr.total_h > limit ? 1 : 0;
+  let needs = 0, why = 'above the limit';
+  if (pr && limit !== null) {
+    // Splitting a payment into smaller requests does not avoid the second approval: the limit is checked against
+    // everything requested for this supplier in the last 7 days (waiting, approved or paid), this request included.
+    const others = db.prepare(`SELECT number, total_h FROM payment_requests WHERE supplier_id=? AND id<>? AND status IN ('SUBMITTED','APPROVED','PAID') AND created_at >= ? ORDER BY id`)
+      .all(pr.supplier_id, pr.id, new Date(Date.now() - 7 * 864e5).toISOString());
+    const total = others.reduce((a, o) => a + o.total_h, pr.total_h);
+    needs = total > limit ? 1 : 0;
+    if (needs && pr.total_h <= limit) why = `together with ${others.map((o) => o.number).join(', ')} this week the supplier gets SAR ${(total / 100).toFixed(2)}, above the limit of SAR ${(limit / 100).toFixed(2)}`;
+  }
   return transition(db, user, prId, ['SUBMITTED'], 'APPROVED', { approved_by: user.id, approved_at: now(), needs_owner: needs, owner_approved_by: null, owner_approved_at: null },
-    'PAYMENT_APPROVED', needs ? 'approved by the CFO — above the limit, waiting for the administrator' : 'approved');
+    'PAYMENT_APPROVED', needs ? `approved by the CFO — ${why}, waiting for the administrator` : 'approved');
 }
 
 function ownerApprove(db, user, prId) {
@@ -608,7 +641,9 @@ function markPaid(db, user, prId, { paid_date, payment_ref, paid_from }) {
   if (!from) throw bad('Choose the bank account the payment was made from');
   const cur = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(id(prId));
   if (cur && waitingOwner(cur)) throw conflict('This payment is above the limit and is waiting for the administrator to approve it');
-  return transition(db, user, prId, ['APPROVED'], 'PAID', { paid_by: user.id, paid_at: now(), paid_date: d, payment_ref: ref, paid_from: from }, 'PAYMENT_PAID', `paid on ${d} from ${from} (ref ${ref})`);
+  // Paid to the bank details saved on the request (see createPaymentRequest), named in the history.
+  const to = cur && cur.pay_supplier_name !== null ? ` to ${[cur.pay_bank_name, cur.pay_iban && `IBAN ${ibanEnd(cur.pay_iban)}`].filter(Boolean).join(' ') || 'no bank details on the request'}` : '';
+  return transition(db, user, prId, ['APPROVED'], 'PAID', { paid_by: user.id, paid_at: now(), paid_date: d, payment_ref: ref, paid_from: from }, 'PAYMENT_PAID', `paid on ${d} from ${from}${to} (ref ${ref})`);
 }
 
 const cancelRequest = (db, user, prId) => { accOnly(user); return transition(db, user, prId, ['SUBMITTED'], 'CANCELLED', { cancelled_at: now() }, 'PAYMENT_CANCELLED', 'cancelled by accounts'); };

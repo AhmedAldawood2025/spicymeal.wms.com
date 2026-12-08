@@ -16,5 +16,7 @@ function verifyPassword(pw, stored) {
 }
 
 const newToken = () => crypto.randomBytes(32).toString('hex');
+// The sessions table keeps only this hash of each sign-in token; the browser's cookie keeps the token itself.
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 
-module.exports = { hashPassword, verifyPassword, newToken };
+module.exports = { hashPassword, verifyPassword, newToken, hashToken };

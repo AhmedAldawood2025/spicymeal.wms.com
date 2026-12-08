@@ -51,13 +51,17 @@ npm start
 Settings (environment variables): `PORT` (default 3000), `HOST` (default all
 addresses; `127.0.0.1` behind a reverse proxy), `DB_FILE` (default `data/wms.db`),
 `BACKUP_DIR` (default `data/backups`), `COOKIE_SECURE=1` when served over HTTPS,
-and `TRUST_PROXY=1` behind a reverse proxy so sign-in limits see each visitor's address.
+and `TRUST_PROXY=1` behind a reverse proxy so sign-in limits see each visitor's address (the system then uses the
+last address in the `X-Forwarded-For` header, the one the proxy adds). The proxy must pass on the address people
+type (the `Host` header): Caddy does this by itself; with nginx add `proxy_set_header Host $host;`. Otherwise saving
+anything is refused as a request from another website.
 
 ## Backups
 
 The system saves a complete copy of the database by itself: once when it
 starts and then once a day, as `data/backups/wms-YYYY-MM-DD.db`. The newest 30
-copies are kept.
+copies are kept. Backups do not keep anyone's sign-in, so after a restore
+everyone signs in again.
 
 * **Keep a copy off this computer.** Set `BACKUP_DIR` to a OneDrive, Google
   Drive or USB folder, or copy the `backups` folder there now and then. A backup
@@ -72,9 +76,16 @@ There are no shared passwords. The first time the system starts, every account
 gets its **own temporary password**, written to **`data/new-passwords.txt`**
 (the window also shows where). Give each person their line. When they sign in
 they must choose their own password (at least 8 characters) before they can do
-anything else. Delete the file once everyone has signed in.
+anything else. Easy passwords are refused: common ones such as `12345678`,
+`password1` or `qwerty123`, the word SpicyMeal (with or without numbers), and
+the person's own username. Delete the file once everyone has signed in.
 
-After 10 wrong passwords, that username is blocked for 15 minutes.
+Wrong passwords:
+
+* After 10 wrong passwords from the same address, that username is blocked from that address for 15 minutes.
+* After 20 wrong passwords for a username from any addresses within 15 minutes, the username is blocked everywhere
+  for 15 minutes, even with the right password. Anyone can cause this by guessing, so the administrator can unlock it
+  at once by resetting the person's password (in the app, or with `npm run reset-password` below).
 
 | Role | Username |
 |---|---|
@@ -85,7 +96,7 @@ After 10 wrong passwords, that username is blocked for 15 minutes.
 | CFO (approves and pays supplier payment requests) | `cfo` |
 | Maintenance Supervisor | `maintenance` |
 | Technicians | `tech1`, `tech2` (the supervisor adds more under Technicians) |
-| Drivers | `driver1`, `driver2`, `driver3` (new drivers get a login from Drivers → Add driver) |
+| Drivers | `driver1`, `driver2`, `driver3` (the warehouse manager adds drivers, with a login, from Drivers → Add driver; switching a driver off also switches off their login and signs them out) |
 | Branch (one per branch) | `<branch>`, e.g. `jish`, `awjam`, `dhahiyah`, `citymall` |
 
 **Day to day, the administrator does this in the app** (sign in as `admin`): add and switch off users,
@@ -107,7 +118,8 @@ Both show the temporary password and add it to `data/new-passwords.txt`.
 
 * **Purchase orders** (managers → Purchase Orders): order from a supplier with quantities and prices. Orders above the
   approval limit (SAR 5,000 by default; administrator → Settings) wait for the administrator; smaller ones are approved
-  automatically. Print or share the order, then **Receive delivery** against it when the goods arrive.
+  automatically. The limit counts every order placed with the same supplier the same day that is still on order, so
+  splitting an order does not avoid it. Print or share the order, then **Receive delivery** against it when the goods arrive.
 * **Suggested orders:** what to order and how much, from the last 28 days of usage, current stock, what is already on
   order and each item's reorder level, grouped by the supplier it last came from.
 * **Order / delivery / invoice check:** for a delivery made against a purchase order, accounts see what was ordered, what
@@ -142,7 +154,8 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 
 - **Payables Calendar** — everything owed to suppliers and contractors, grouped by when it falls due (overdue, next 7 days, the week after, later). Due date = delivery date + the supplier's payment terms.
 - **Budgets** — the CFO sets a monthly budget for warehouse purchases, factory purchases and maintenance. The screen shows spent, on order, left, and flags anything over. A budget carries forward until changed.
-- **Second approval** — in Settings the administrator can set an amount above which a payment needs the administrator's approval after the CFO's, before it can be marked as paid. Off by default.
+- **Second approval** — in Settings the administrator can set an amount above which a payment needs the administrator's approval after the CFO's, before it can be marked as paid. Off by default. The amount is compared with everything requested for the same supplier in the last 7 days (waiting, approved or paid), so splitting a payment does not avoid it; the request's history says why.
+- **Bank details on a payment request** — the supplier's name, bank and IBAN are saved on the request when accounts send it. The CFO approves and pays to those. While a request is waiting or approved, the supplier's bank and IBAN cannot be changed; the change log keeps the old and new values.
 - **Statement Check** — paste the lines of a supplier's statement (invoice number, amount); the system compares them with its own records and lists what agrees, what differs and what is missing on either side. Nothing is stored.
 
 ## Dashboard, scorecard, phone app and barcodes
