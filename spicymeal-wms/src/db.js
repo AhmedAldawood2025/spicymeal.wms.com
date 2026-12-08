@@ -878,6 +878,73 @@ CREATE TABLE IF NOT EXISTS staff_open_items (
   closed_by INTEGER REFERENCES users(id),
   closed_at TEXT
 );
+-- Schedules (stage 3 of the staff module, administrator only). A schedule is never deleted: it can only be
+-- put away (ARCHIVED). Every change raises the version and is written to schedule_changes.
+CREATE TABLE IF NOT EXISTS schedules (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('BRANCH','CALLCENTER')),
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','ARCHIVED')),
+  source_file TEXT,
+  source_updated TEXT,
+  extra TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (start_date <= end_date)
+);
+CREATE TABLE IF NOT EXISTS schedule_places (
+  schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+  position INTEGER NOT NULL,
+  branch_id INTEGER REFERENCES branches(id),
+  workplace TEXT,
+  two_shifts INTEGER,
+  support_rank INTEGER,
+  PRIMARY KEY (schedule_id, position),
+  CHECK ((branch_id IS NULL) <> (workplace IS NULL))
+);
+CREATE TABLE IF NOT EXISTS schedule_people (
+  schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+  job TEXT NOT NULL CHECK (job IN ('CASHIER','SUPPORT','AGENT')),
+  staff_id INTEGER NOT NULL REFERENCES staff(id),
+  position INTEGER NOT NULL,
+  hours REAL,
+  label TEXT,
+  hide_off INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (schedule_id, job, staff_id)
+);
+CREATE TABLE IF NOT EXISTS schedule_shifts (
+  id INTEGER PRIMARY KEY,
+  schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+  job TEXT NOT NULL,
+  staff_id INTEGER NOT NULL REFERENCES staff(id),
+  day TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('D','N','DN','SB','SP')),
+  branch_id INTEGER REFERENCES branches(id),
+  workplace TEXT,
+  time_from TEXT,
+  time_to TEXT,
+  note TEXT,
+  UNIQUE (schedule_id, job, staff_id, day, seq)
+);
+CREATE INDEX IF NOT EXISTS schedule_shifts_staff ON schedule_shifts(staff_id, day);
+CREATE TABLE IF NOT EXISTS schedule_changes (
+  id INTEGER PRIMARY KEY,
+  schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+  version INTEGER NOT NULL,
+  changed_at TEXT,
+  changed_by INTEGER REFERENCES users(id),
+  from_file INTEGER NOT NULL DEFAULT 0,
+  when_text TEXT,
+  text TEXT NOT NULL,
+  cells INTEGER,
+  details TEXT
+);
+CREATE INDEX IF NOT EXISTS schedule_changes_s ON schedule_changes(schedule_id, version);
 `;
 
 const DEFAULT_PASSWORD = '1234';

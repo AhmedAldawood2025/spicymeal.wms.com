@@ -407,3 +407,48 @@ svg.trend text { font-size: 11px; fill: #8a7f72; }
 
 /* when the screen was loaded + Refresh */
 .updated { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: -10px 0 10px; color: var(--ink-3); font-size: 12px; }
+
+/* schedules */
+.sc-wrap { max-height: 72vh; overflow: auto; }
+table.sc { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+table.sc th, table.sc td { border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); padding: 4px 5px; vertical-align: top; font-size: 12.5px; }
+table.sc thead th { position: sticky; top: 0; z-index: 3; background: #fffaf0; text-align: center; font-size: 11.5px; color: var(--ink-2); border-bottom: 2px solid var(--gold); white-space: nowrap; }
+table.sc .sc-who { position: sticky; inset-inline-start: 0; z-index: 2; background: #fff; text-align: start; min-width: 150px; max-width: 210px; font-weight: 600; }
+table.sc thead .sc-who { z-index: 4; background: #fffaf0; }
+table.sc .sc-who a { text-decoration: none; color: inherit; }
+.sc-lb { font-weight: 400; font-size: 11px; white-space: normal; }
+.sc-c { min-width: 92px; }
+.sc-c.can, .sc-e.can { cursor: pointer; }
+.sc-c.can:hover, .sc-e.can:hover .sc-k { outline: 2px solid var(--gold); outline-offset: -2px; }
+.sc-today { background: #fff8e1; }
+.sc-k { display: block; border-radius: 6px; padding: 2px 6px; margin: 1px 0; font-size: 12px; line-height: 1.35; white-space: nowrap; background: #eeece9; }
+span.sc-k { display: inline-block; }
+.sc-k b { font-weight: 700; }
+.sc-D { background: #fff1b8; } .sc-N { background: #dbe6ff; } .sc-DN { background: #d9f2dc; } .sc-SB { background: #ececec; } .sc-SP, .sc-S { background: #f0defa; } .sc-off { background: #f4f1ec; color: var(--ink-2); }
+.sc-dot { font-style: normal; color: var(--brand-red-dark); margin-inline-start: 3px; }
+.sc-none { color: #b6aca0; font-size: 12px; }
+.sc-miss { color: var(--brand-red-dark); font-weight: 700; font-size: 11.5px; white-space: nowrap; }
+.sc-miss.soft { color: #8a5a00; font-weight: 600; }
+.sc-dt { display: inline-block; padding: 1px 6px; margin: 1px; border-radius: 6px; background: #f4f1ec; font-size: 12px; }
+.sc-fs { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; margin: 0 0 10px; }
+.sc-fs legend { font-weight: 700; font-size: 13px; padding: 0 6px; color: var(--ink-2); }
+.chk { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 12px; }
+/* schedules: the printed sheet */
+.sc-sheet { background: #fff; color: #111; font-size: 12px; }
+.sp-page { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.sp-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 3px solid #b3102a; padding-bottom: 6px; margin-bottom: 8px; }
+.sp-co { font-weight: 800; font-size: 16px; color: #b3102a; } .sp-s { font-size: 11px; color: #555; } .sp-ti { text-align: end; } .sp-nm { font-weight: 800; font-size: 17px; } .sp-no { font-weight: 500; font-size: 11px; color: #555; }
+table.sp-cal { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 6px; }
+table.sp-cal th, table.sp-cal td { border: 1px solid #999; padding: 3px 4px; vertical-align: top; text-align: center; }
+table.sp-cal thead th { background: #f3efe8; font-size: 11px; }
+table.sp-cal td { height: 46px; }
+table.sp-br tbody th { width: 15%; font-size: 11px; text-align: start; }
+.sp-k { border-radius: 4px; padding: 1px 3px; margin: 1px 0; } .sp-D { background: #fff1b8; } .sp-N { background: #dbe6ff; } .sp-DN { background: #d9f2dc; } .sp-SB { background: #ececec; } .sp-SP, .sp-S { background: #f0defa; }
+.sp-t { font-size: 10.5px; color: #333; } .sp-n { font-size: 10px; color: #555; font-style: italic; } .sp-off { color: #777; } .sp-w { margin: 1px 0; } .sp-f { font-size: 11.5px; margin-top: 4px; font-weight: 600; }
+@media print {
+  .sc-wrap { max-height: none; overflow: visible; }
+  .sp-page { border: 0; border-radius: 0; padding: 0; margin: 0; break-after: page; page-break-after: always; }
+  .sp-page:last-child { break-after: auto; page-break-after: auto; }
+  .sc-sheet, .sp-k, table.sp-cal thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table.sp-cal { break-inside: avoid; }
+}

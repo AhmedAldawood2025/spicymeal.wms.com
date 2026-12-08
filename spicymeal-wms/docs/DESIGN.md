@@ -497,7 +497,17 @@ The workforce-planning work done in a separate application (Python / React / Pos
 - **Import** (`importFacts`): the browser sorts the sheet's files into people / workplaces / rules / added people (by folder, else by content). Per person only the keys present in the file are applied on top of what is stored. `home` moves the person's workplace (shown in the preview). `left` needs a date, otherwise it is reported and skipped. Place names go through the same resolver and remembered choices as stage 1. Re-importing the same files changes nothing.
 - **Access and privacy** as stage 1: administrator only; audit entities start with `staff` and are excluded from the accounts change log; summaries carry numbers, not names.
 
-## 29. Recommendations — NOT built (flagged per brief)
+## 29. Schedules — v18.0 (staff stage 3 of 4)
+
+- **Tables:** `schedules` (kind BRANCH or CALLCENTER, days, version, status ACTIVE/ARCHIVED), `schedule_places` (branches of the plan, one or two shifts, support priority), `schedule_people` (job CASHIER/SUPPORT/AGENT, order, label from the file, hide-days-off flag for printing), `schedule_shifts` (person, day, sequence, kind D/N/DN/SB/SP, place, times, note), `schedule_changes` (version, who, when, text, before/after). No row of a schedule is ever removed except the shift rows of the one day being changed, whose previous state is kept in `schedule_changes`.
+- **Loading (`src/schedules.js`):** preview then confirm, all or nothing. Staff numbers must be in the staff list; branch names are matched like the staff import (unknown names are chosen once and remembered); days must be consecutive; kinds and times must be understood. Two schedules of the same kind cannot be in use for overlapping days. The file is sent as text (`plan_text`) because it is nested deeper than the server's general form check allows.
+- **Exactness:** `exportCells` rebuilds the file's cells from the tables; the automated test and a private run on the owner's real files compare every cell (814 of 814 and 336 of 336 identical).
+- **Changing:** `saveDay` replaces one person's day (at most two shifts), raises the version, writes `schedule_changes` and the audit log (entity `staff_schedule`, staff numbers only, hidden from finance roles). Warnings (left person, day shift at an evening-only branch, a second cashier on the same shift) never block.
+- **To look at** is computed from what is stored each time: cashier gaps (evening always; day where the plan says two shifts), open support nights at places with a support priority, kitchen-worker cashier nights with no support (kitchen = the person's recorded jobs include Kitchen), shifts after a leaving date.
+- **Printing** is a browser print of a sheet rendered in the chosen language, independent of the screen language.
+- **Limits:** one day at a time (no swap or bulk edit); notes and the file's own change-log text stay in the language they were written in; the server messages listing problems in a file are English only apart from the common ones.
+
+## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

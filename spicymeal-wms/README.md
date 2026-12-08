@@ -153,7 +153,7 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 - **Refresh when there is something new** — the waiting screens (home pages, order lists, drivers and picking, branch receiving, payment requests, change requests, maintenance jobs, driver tasks) check every 20 seconds whether anything changed and reload quietly only if it did. They never reload while a pop-up is open, something is typed or picked, the cursor is in a box, a save is in progress, or the person touched the screen in the last 5 seconds. Every screen shows "Updated 10:42" with a Refresh button; on a form with unsaved typing it asks first.
 - **Barcode scanning** — on phones and tablets a scan button sits beside every item box. It reads the barcode saved on an item (Items → Edit → Barcode), an item code, or one of our own batch labels. It uses the browser's built-in reader (Chrome on Android); elsewhere the same window lets you type the code. A handheld USB/Bluetooth scanner works everywhere without any setup.
 
-## Staff (stages 1 and 2 of 4)
+## Staff (stages 1 to 3 of 4)
 
 The list of everyone who works for the company. **Only the administrator can open it**; no other login sees the menu, the screens, the data or the staff entries in the change log. No pay information is stored.
 
@@ -174,6 +174,17 @@ The list of everyone who works for the company. **Only the administrator can ope
 - **Import staffing facts** — reads the staffing facts sheet folder (people, branches, rules, added people) and, optionally, a schedule file for which branches have a day shift. Preview first; only what a file contains is applied; a leaver without a date is not changed.
 
 Not built yet: schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
+
+**Schedules (stage 3).** Staff → Schedules. A schedule is loaded from the owner's own plan file (the cashier and support-services plan, or the call-center plan) **exactly as it is**: nothing is worked out, filled in or corrected, and a file that does not fit is refused whole with the reasons. The file's version number and change log come with it.
+
+- **See it** by person (a grid of days), by branch (day cashier, evening cashier, support), or one person at a time.
+- **Change it** one person's day at a time. Every change raises the version and is written to the change log with what it was before, who changed it and why. "Put back" restores a day as one more change; nothing is erased.
+- **To look at**: shifts with no cashier, nights with no support at the branches that should have it every night, nights a kitchen worker is the cashier with no support, and shifts for people marked as left. It only points.
+- **Print** in English or Arabic: one page per person, one page per branch, or everyone week by week. Times and notes can be left off, and chosen people's days off can be left blank.
+- A schedule is **never deleted**. It can be put away (kept whole, closed to changes) and brought back.
+- Call-center files carry first names only, so the administrator matches each name to a person; the system suggests one only when exactly one person fits.
+
+Not built yet: making next period's schedule (stage 4), leave, pay, attendance, a separate HR login.
 
 ## Recurring payments and cost centers
 

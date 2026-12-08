@@ -2090,3 +2090,117 @@ test('Staff stage 2 — scheduling facts, workplaces, rules, open questions, fac
   assert.ok(!F.listAudit(db, acc, {}).entries.some((e) => /^staff/.test(e.entity)));
   assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST (Cashier|Support|Agent|New)/.test(a.summary)));
 });
+
+test('Staff stage 3 — schedules: loaded exactly as in the file, seen, changed one day at a time with a change log, never deleted', () => {
+  const ST = require('../src/staff'), SF = require('../src/stafffacts'), SC = require('../src/schedules');
+  const { db, acc, user } = setup();
+  const admin = user('admin');
+  const [b0, b1, b2] = db.prepare('SELECT id, branch_name FROM branches ORDER BY id').all();
+  for (const fn of [() => SC.listSchedules(db, acc), () => SC.importSchedule(db, acc, { plan: {} }), () => SC.getSchedule(db, acc, 1), () => SC.saveDay(db, acc, 1, {}), () => SC.setArchived(db, acc, 1, {})]) assert.throws(fn, /Only the administrator/);
+  // TEST DATA — not real people
+  ST.importStaff(db, admin, { file_name: 'TEST.json', confirm: true, places: { callcenter: 0 }, rows: [
+    { staff_no: 'TC-1', name: 'TEST Cashier One', job_title: 'Cashier', location: b0.branch_name }, { staff_no: 'TC-2', name: 'TEST Cashier Two', job_title: 'Cashier', location: b1.branch_name },
+    { staff_no: 'TK-1', name: 'TEST Kitchen One', job_title: 'Kitchen Worker', location: b1.branch_name }, { staff_no: 'TS-1', name: 'TEST Support One', job_title: 'Support Services', location: b0.branch_name },
+    { staff_no: 'TA-1', name: 'Testa Agent One', job_title: 'Call Center Agent', location: 'Call Center' }, { staff_no: 'TA-2', name: 'Testb Agent Two', job_title: 'Call Center Agent', location: 'Call Center' }, { staff_no: 'TA-3', name: 'Testb Agent Three', job_title: 'Call Center Agent', location: 'Call Center' }] });
+  const sid = (no) => db.prepare('SELECT id FROM staff WHERE staff_no=?').get(no).id;
+  SF.saveFacts(db, admin, sid('TC-1'), { roles: ['CASHIER'] }); SF.saveFacts(db, admin, sid('TK-1'), { roles: ['KITCHEN', 'CASHIER'] });
+  const days = ['2030-01-06', '2030-01-07', '2030-01-08', '2030-01-09'], E = '17:00-01:00';
+  const plan = { days, version: 7, updated: 'TEST', branches: [{ name: b0.branch_name, two: true }, { name: b1.branch_name, two: false }], changes: [{ v: 7, when: '01 Jan 2030 10:00', text: 'TEST change seven', cells: 3 }, { v: 6, when: '01 Jan 2030 09:00', text: 'TEST change six', cells: 1 }],
+    jobs: { Cashier: { people: [{ no: 'TC-1', name: 'x', hours: 12, branch: 'TEST label', home: b0.branch_name, free: false }, { no: 'TC-2', name: 'x', hours: 8, branch: b1.branch_name }, { no: 'TK-1', name: 'x', hours: 8, branch: 'TEST relief' }],
+        cells: { 'TC-1': { [days[0]]: [['DN', b0.branch_name, '12:00-00:00', '']], [days[1]]: [['DN', b0.branch_name, '12:00-00:00', '']], [days[2]]: [['D', b0.branch_name, '12:00-17:00', ''], ['N', b0.branch_name, E, 'TEST two shifts']], [days[3]]: [['SB', 'Standby', '', 'TEST standby']] },
+          'TC-2': { [days[0]]: [['N', b1.branch_name, E, '']], [days[1]]: [['N', b1.branch_name, E, '']], [days[2]]: [['SP', b0.branch_name, E, 'TEST as support']] },
+          'TK-1': { [days[2]]: [['N', b1.branch_name, E, "covers TC-2's day off"]], [days[3]]: [['DN', b0.branch_name, '12:00-00:00', '']] } } },
+      'Support Services': { people: [{ no: 'TS-1', name: 'x', hours: 8, branch: 'TEST support' }], needed: [b1.branch_name, b0.branch_name], cells: { 'TS-1': { [days[0]]: [['N', b1.branch_name, E, '']], [days[1]]: [['N', b0.branch_name, E, '']] } } } } };
+  // a file that does not fit is refused whole, with the reasons
+  const J = (o) => JSON.parse(JSON.stringify(o));
+  let bad1 = J(plan); bad1.jobs.Cashier.people[0].no = 'NOPE-1'; delete bad1.jobs.Cashier.cells['TC-1'];
+  assert.ok(SC.importSchedule(db, admin, { plan: bad1 }).errors.some((e) => /NOPE-1 is not in the staff list/.test(e)));
+  assert.throws(() => SC.importSchedule(db, admin, { plan: bad1, confirm: true }), /cannot be loaded yet/);
+  bad1 = J(plan); bad1.jobs.Cashier.cells['TC-2'][days[0]] = [['X', b1.branch_name, E, '']]; assert.ok(SC.importSchedule(db, admin, { plan: bad1 }).errors.some((e) => /shift "X" is not understood/.test(e)));
+  bad1 = J(plan); bad1.jobs.Cashier.cells['TC-2'][days[0]] = [['N', b1.branch_name, '5pm', '']]; assert.ok(SC.importSchedule(db, admin, { plan: bad1 }).errors.some((e) => /time "5pm" is not understood/.test(e)));
+  bad1 = J(plan); bad1.days = [days[0], days[2]]; assert.ok(SC.importSchedule(db, admin, { plan: bad1 }).errors.some((e) => /not one after the other/.test(e)));
+  bad1 = J(plan); bad1.jobs.Cashier.cells['TC-2']['2031-01-01'] = [['N', b1.branch_name, E, '']]; assert.ok(SC.importSchedule(db, admin, { plan: bad1 }).errors.some((e) => /outside the days/.test(e)));
+  bad1 = J(plan); bad1.branches.push({ name: 'TEST Nowhere', two: false }); let pv = SC.importSchedule(db, admin, { plan: bad1 });
+  assert.deepEqual([pv.ready, pv.unknown_places.map((u) => u.name)], [false, ['TEST Nowhere']]);
+  assert.throws(() => SC.importSchedule(db, admin, { plan: { hello: 1 } }), /not a schedule/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM schedules').get().n, 0);
+  // preview, then load: what is stored is what the file says, cell for cell
+  pv = SC.importSchedule(db, admin, { plan, file_name: 'TEST plan.json' });
+  assert.deepEqual([pv.ready, pv.saved, pv.summary.version, pv.summary.days, pv.summary.by_kind], [true, false, 7, 4, { DN: 3, D: 1, N: 6, SB: 1, SP: 1 }]);
+  const one = SC.importSchedule(db, admin, { plan, file_name: 'TEST plan.json', name: 'TEST schedule', confirm: true }).id;
+  const ex = SC.internal.exportCells(db, one);
+  assert.deepEqual(ex.days, days); assert.equal(ex.version, 7);
+  for (const [jn, code] of [['Cashier', 'CASHIER'], ['Support Services', 'SUPPORT']]) assert.deepEqual(ex.cells[code], Object.fromEntries(Object.entries(plan.jobs[jn].cells).map(([no, d]) => [no, Object.fromEntries(Object.entries(d).map(([day, l]) => [day, l.map((g) => [g[0], g[0] === 'SB' ? '' : g[1], g[2], g[3]])]))])));
+  let g = SC.getSchedule(db, admin, one);
+  assert.deepEqual([g.schedule.version, g.schedule.status, g.days.length, g.people.length, g.shifts.length, g.changes], [7, 'ACTIVE', 4, 4, 12, 2]);
+  assert.deepEqual(g.places.map((p) => [p.label, p.two_shifts, p.support_rank]), [[b0.branch_name, true, 2], [b1.branch_name, false, 1]]);
+  assert.deepEqual(g.usual.CASHIER.N, ['17:00', '01:00']);
+  // what deserves a look, straight from what is stored
+  const look = (l) => l.map((x) => `${x.day.slice(8)} ${x.label}${x.shift ? ' ' + x.shift : ''}`).sort();
+  assert.deepEqual(look(g.look.gaps), [`09 ${b1.branch_name} N`]);
+  assert.deepEqual(look(g.look.support_open), [`06 ${b0.branch_name}`, `07 ${b1.branch_name}`, `08 ${b1.branch_name}`, `09 ${b0.branch_name}`, `09 ${b1.branch_name}`].sort());
+  assert.deepEqual(look(g.look.kitchen_nights), [`08 ${b1.branch_name}`, `09 ${b0.branch_name}`].sort());
+  assert.deepEqual([g.look.roles_unknown, g.look.left.length], [1, 0]);
+  // the same days cannot be loaded twice while the first is in use
+  assert.ok(SC.importSchedule(db, admin, { plan }).errors.some((e) => /already loaded/.test(e)));
+  // change one day: version goes up, the log keeps before and after
+  const tc2 = sid('TC-2');
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: sid('TS-1'), day: days[0], shifts: [] }), /not in this schedule/);
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: '2030-02-01', shifts: [] }), /outside the schedule/);
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[3], shifts: [{ kind: 'N' }] }), /Choose the branch/);
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'SUPPORT', staff_id: sid('TS-1'), day: days[3], shifts: [{ kind: 'SB' }] }), /Choose the shift/);
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[3], shifts: [{ kind: 'N', place: `b${b1.id}`, from: '17:00' }] }), /both a start and an end/);
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[3], shifts: [1, 2, 3].map(() => ({ kind: 'N', place: `b${b1.id}` })) }), /At most 2/);
+  let r = SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[3], shifts: [{ kind: 'N', place: `b${b1.id}`, from: '17:00', to: '01:00', note: 'TEST edit' }], reason: 'TEST reason' });
+  assert.deepEqual([r.changed, r.version, r.warnings], [true, 8, []]);
+  assert.equal(SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[3], shifts: [{ kind: 'N', place: `b${b1.id}`, from: '17:00', to: '01:00', note: 'TEST edit' }] }).changed, false);
+  g = SC.getSchedule(db, admin, one); assert.equal(g.look.gaps.length, 0); assert.equal(g.schedule.version, 8);
+  r = SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[1], shifts: [{ kind: 'D', place: `b${b1.id}` }, { kind: 'N', place: `b${b0.id}`, from: '17:00', to: '01:00' }] });
+  assert.equal(r.version, 9); assert.ok(r.warnings.some((w) => /has no day shift/.test(w))); assert.ok(r.warnings.some((w) => /TC-1 is already the cashier/.test(w)));
+  let log = SC.listChanges(db, admin, one).changes;
+  assert.deepEqual(log.map((c) => [c.version, c.from_file]), [[9, false], [8, false], [7, true], [6, true]]);
+  assert.deepEqual([log[1].details.before, log[1].details.after.map((a) => a.kind), log[1].details.reason, log[1].by_name != null, log[2].text, log[2].cells], [[], ['N'], 'TEST reason', true, 'TEST change seven', 3]);
+  // putting a day back is one more change, never an erasure
+  SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[1], shifts: log[0].details.before.map((b) => ({ kind: b.kind, place: b.place, from: b.from, to: b.to, note: b.note })), reason: 'Put back version 9' });
+  assert.equal(SC.listChanges(db, admin, one).changes.length, 5);
+  assert.deepEqual(SC.internal.exportCells(db, one).cells.CASHIER['TC-2'][days[1]], [['N', b1.branch_name, E, '']]);
+  // people on the schedule
+  assert.throws(() => SC.addPerson(db, admin, one, { job: 'AGENT', staff_id: sid('TA-1') }), /Choose the job/);
+  assert.throws(() => SC.addPerson(db, admin, one, { job: 'CASHIER', staff_id: tc2 }), /already in the schedule/);
+  SC.addPerson(db, admin, one, { job: 'SUPPORT', staff_id: tc2 });
+  assert.throws(() => SC.removePerson(db, admin, one, { job: 'CASHIER', staff_id: tc2 }), /has shifts in this schedule/);
+  SC.removePerson(db, admin, one, { job: 'SUPPORT', staff_id: tc2 });
+  ST.markLeft(db, admin, sid('TS-1'), { left_on: D, reason: 'TEST' });
+  assert.throws(() => SC.addPerson(db, admin, one, { job: 'CASHIER', staff_id: sid('TS-1') }), /marked as left/);
+  g = SC.getSchedule(db, admin, one); assert.deepEqual(g.look.left.map((x) => [x.staff_no, x.day]), [['TS-1', days[0]], ['TS-1', days[1]]]);
+  // settings: the branches that need support, and whose days off stay off the printed sheet
+  assert.throws(() => SC.saveSettings(db, admin, one, { support: ['w:Somewhere'] }), /Choose branches only/);
+  SC.saveSettings(db, admin, one, { name: 'TEST schedule renamed', support: [`b${b2.id}`], hide_off: [sid('TC-1')] });
+  g = SC.getSchedule(db, admin, one);
+  assert.deepEqual([g.schedule.name, g.schedule.version, g.look.support_places, g.look.support_open.length, g.people.filter((p) => p.hide_off).map((p) => p.staff_no)], ['TEST schedule renamed', g.schedule.version, 1, 4, ['TC-1']]);
+  assert.equal(SC.listSchedules(db, admin, { staff: tc2 }).schedules.length, 1); assert.equal(SC.listSchedules(db, admin, { staff: sid('TA-1') }).schedules.length, 0);
+  // call center: first names in the file are matched by the administrator, suggested only when one person fits
+  const cc = { agents: ['Testa', 'Testb'], days, plan: { Testa: { [days[0]]: 'D', [days[1]]: 'N' }, Testb: { [days[0]]: 'N', [days[3]]: 'D' } } };
+  pv = SC.importSchedule(db, admin, { plan: cc });
+  assert.deepEqual([pv.ready, pv.agents.map((a) => a.suggested), pv.summary.by_kind], [false, [sid('TA-1'), null], { D: 2, N: 2 }]);
+  assert.throws(() => SC.importSchedule(db, admin, { plan: cc, confirm: true }), /cannot be loaded yet/);
+  assert.ok(SC.importSchedule(db, admin, { plan: cc, agents: { Testa: sid('TA-1'), Testb: sid('TA-1') } }).errors.some((e) => /chosen for two names/.test(e)));
+  const two = SC.importSchedule(db, admin, { plan: cc, agents: { Testa: sid('TA-1'), Testb: sid('TA-3') }, confirm: true }).id;
+  assert.deepEqual(SC.internal.exportCells(db, two).cells.AGENT, { 'TA-1': { [days[0]]: [['D', '', '', '']], [days[1]]: [['N', '', '', '']] }, 'TA-3': { [days[0]]: [['N', '', '', '']], [days[3]]: [['D', '', '', '']] } });
+  assert.throws(() => SC.saveDay(db, admin, two, { job: 'AGENT', staff_id: sid('TA-1'), day: days[2], shifts: [{ kind: 'DN' }] }), /Choose the shift/);
+  assert.equal(SC.saveDay(db, admin, two, { job: 'AGENT', staff_id: sid('TA-1'), day: days[2], shifts: [{ kind: 'D' }] }).version, 2);
+  assert.throws(() => SC.saveSettings(db, admin, two, { support: [] }), /no support services/);
+  // put away: kept whole, closed to changes, and the days are free for another file; nothing is ever deleted
+  SC.setArchived(db, admin, one, { archived: true, reason: 'TEST' });
+  assert.throws(() => SC.saveDay(db, admin, one, { job: 'CASHIER', staff_id: tc2, day: days[0], shifts: [] }), /put away/);
+  assert.equal(SC.getSchedule(db, admin, one).shifts.length, 13);
+  const three = SC.importSchedule(db, admin, { plan, confirm: true }).id;
+  assert.throws(() => SC.setArchived(db, admin, one, { archived: false }), /Another schedule for these days is in use/);
+  SC.setArchived(db, admin, three, { archived: true }); SC.setArchived(db, admin, one, { archived: false });
+  assert.deepEqual(SC.listSchedules(db, admin).schedules.map((s) => [s.id, s.status]).sort(), [[one, 'ACTIVE'], [two, 'ACTIVE'], [three, 'ARCHIVED']]);
+  assert.equal(Object.keys(SC).some((k) => /delete/i.test(k)), false);
+  // private: nothing reaches the accountant's change log, and no names are written to the log at all
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE entity='staff_schedule'").get().n >= 8);
+  assert.ok(!F.listAudit(db, acc, {}).entries.some((e) => /^staff/.test(e.entity)));
+  assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST (Cashier|Support|Kitchen)|Agent (One|Two|Three)/.test(a.summary)));
+});

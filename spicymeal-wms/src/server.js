@@ -15,6 +15,7 @@ const AL = require('./allocation');
 const PR = require('./payreports');
 const ST = require('./staff');
 const SF = require('./stafffacts');
+const SC = require('./schedules');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -308,6 +309,16 @@ route('GET', '/api/pay/calendar', RSEE, ({ db, user, query }) => PR.calendar(db,
 route('GET', '/api/pay/alerts', RSEE, ({ db, user }) => PR.alerts(db, user));
 route('GET', '/api/pay/reminders', RSEE, ({ db, user }) => PR.reminders(db, user));
 route('POST', '/api/pay/reminders/read', RSEE, ({ db, user, body }) => PR.markReminders(db, user, body));
+// Schedules (administrator only; checked again inside schedules.js)
+route('GET', '/api/schedules', [ADM], ({ db, user, query }) => SC.listSchedules(db, user, query));
+route('POST', '/api/schedules/import', [ADM], ({ db, user, body }) => SC.importSchedule(db, user, body), { maxBody: 4 * 1024 * 1024 });
+route('GET', '/api/schedules/:id', [ADM], ({ db, user, params }) => SC.getSchedule(db, user, params.id));
+route('PUT', '/api/schedules/:id', [ADM], ({ db, user, params, body }) => SC.saveSettings(db, user, params.id, body));
+route('GET', '/api/schedules/:id/changes', [ADM], ({ db, user, params }) => SC.listChanges(db, user, params.id));
+route('PUT', '/api/schedules/:id/day', [ADM], ({ db, user, params, body }) => SC.saveDay(db, user, params.id, body));
+route('POST', '/api/schedules/:id/people', [ADM], ({ db, user, params, body }) => SC.addPerson(db, user, params.id, body));
+route('POST', '/api/schedules/:id/people/remove', [ADM], ({ db, user, params, body }) => SC.removePerson(db, user, params.id, body));
+route('POST', '/api/schedules/:id/archive', [ADM], ({ db, user, params, body }) => SC.setArchived(db, user, params.id, body));
 // Staff list (administrator only; the role is checked again inside staff.js)
 route('GET', '/api/staff', [ADM], ({ db, user, query }) => ST.listStaff(db, user, query));
 route('GET', '/api/staff/options', [ADM], ({ db, user }) => ST.staffOptions(db, user));
