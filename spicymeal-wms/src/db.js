@@ -1295,7 +1295,8 @@ const LATE_COLUMNS = {
   // wrong passwords for this username from any address: 20 in 15 minutes lock it until locked_until
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0', 'login_failures INTEGER NOT NULL DEFAULT 0', 'login_failed_since TEXT', 'locked_until TEXT'],
   payment_occurrences: ['alloc_mode TEXT', 'alloc_by INTEGER REFERENCES users(id)', 'alloc_at TEXT', 'invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
-    'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)'],
+    'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)',
+    'alloc_snapshot TEXT', 'alloc_snapshot_at TEXT'],   // the cost-center split kept when the period was first paid (JSON: [{cost_center_id, percent_bp}])
   occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
   stock_counts: ['awaiting_dispatch INTEGER'],   // accepted, not yet dispatched: still on the shelf, so part of the expected figure
   maint_schedules: ['anchor_day INTEGER'],      // day of the month a monthly schedule keeps to (31 → 28 Feb → 31 Mar)

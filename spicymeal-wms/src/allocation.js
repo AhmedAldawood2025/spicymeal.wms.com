@@ -32,22 +32,29 @@ function maps(db) {
     tpl: group(db.prepare('SELECT * FROM recurring_allocations ORDER BY id').all(), 'recurring_payment_id'),
     cc: new Map(db.prepare('SELECT id, code, name, active FROM cost_centers').all().map((c) => [c.id, c])) };
 }
+/** The split kept on a period when it was first paid (see keepPaidSplits in recurring.js), or null. */
+function kept(o) {
+  if (o.alloc_snapshot == null) return null;
+  try { const v = JSON.parse(o.alloc_snapshot); return Array.isArray(v) ? v : null; } catch { return null; }
+}
 /**
  * The allocation of one (decorated) due period.
- *   source  OWN (set on this period) · TEMPLATE (the recurring payment's standing split) · SINGLE (its one cost center) · NONE
+ *   source  OWN (set on this period) · KEPT (as it was when the period was first paid) · TEMPLATE (the recurring payment's standing split)
+ *           · SINGLE (its one cost center) · NONE
  *   rows    what was entered, with the amount each center bears
  *   slices  the same, made to add up to exactly the amount — with a "not allocated" slice (cost_center_id null) when needed.
  *           Reports use slices, so a split expense is never counted twice and totals always reconcile.
+ * A paid period keeps its split: changing the recurring payment's cost center or standing split later moves only periods not paid yet.
  */
 function resolve(o, m) {
-  const own = m.own.get(o.id), tpl = m.tpl.get(o.recurring_payment_id), payable = o.cancelled ? 0 : o.payable_h;
+  const own = m.own.get(o.id), snap = own?.length ? null : kept(o), tpl = snap || m.tpl.get(o.recurring_payment_id), payable = o.cancelled ? 0 : o.payable_h;
   let source = 'NONE', mode = null, rows = [];
   if (own?.length && o.alloc_mode === 'AMOUNT') { source = 'OWN'; mode = 'AMOUNT'; rows = own.map((r) => ({ cost_center_id: r.cost_center_id, percent_bp: null, amount_h: r.amount_h })); }
   else if (own?.length || tpl?.length) {
-    const list = own?.length ? own : tpl; source = own?.length ? 'OWN' : 'TEMPLATE'; mode = 'PERCENT';
+    const list = own?.length ? own : tpl; source = own?.length ? 'OWN' : snap ? 'KEPT' : 'TEMPLATE'; mode = 'PERCENT';
     const parts = distribute(payable, list.map((r) => r.percent_bp));
     rows = list.map((r, i) => ({ cost_center_id: r.cost_center_id, percent_bp: r.percent_bp, amount_h: parts[i] }));
-  } else if (o.cost_center_id) { source = 'SINGLE'; mode = 'PERCENT'; rows = [{ cost_center_id: o.cost_center_id, percent_bp: 10000, amount_h: payable }]; }
+  } else if (!snap && o.cost_center_id) { source = 'SINGLE'; mode = 'PERCENT'; rows = [{ cost_center_id: o.cost_center_id, percent_bp: 10000, amount_h: payable }]; }
   for (const r of rows) { const c = m.cc.get(r.cost_center_id); r.code = c?.code || '?'; r.name = c?.name || ''; r.cc_active = c ? c.active : 0; }
   const allocated = rows.reduce((a, r) => a + r.amount_h, 0), unallocated = payable - allocated;
   // slices always add up to the amount: an over-allocation (the amount went down after a split by amount) is scaled back, and flagged

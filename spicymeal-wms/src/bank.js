@@ -23,8 +23,12 @@ const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400
 // ───────────────────────── reading what a bank writes ─────────────────────────
 const DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9', '٫': '.', '٬': ',' };
 const western = (v) => String(v ?? '').replace(/[٠-٩۰-۹٫٬]/g, (c) => DIGITS[c]).trim();
-/** "1,234.50", "(1,234.50)", "-1234.5", "1.234,50", "SAR 1 234.50 DR" → { h, negative } or { error }. */
-function parseAmount(v) {
+/**
+ * "1,234.50", "(1,234.50)", "-1234.5", "1.234,50", "SAR 1 234.50 DR" → { h, negative } or { error }.
+ * "1.250" or "1,250" — one mark with exactly three digits after it — is 1.25 in one bank's file and 1,250 in another's.
+ * It is read only when `mark` (the file's decimal mark, see decimalMark) says which; otherwise it is { error: 'ambiguous' }.
+ */
+function parseAmount(v, mark = null) {
   let s = western(v);
   if (!s) return { error: 'empty' };
   let negative = false;
@@ -35,8 +39,11 @@ function parseAmount(v) {
   s = s.replace(/^\+/, '');
   if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return { error: 'invalid' };
   const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+  const one = /^\d+([.,])\d{3}$/.exec(s);
+  if (one && mark !== '.' && mark !== ',') return { error: 'ambiguous', text: s };
   let dec = -1;
-  if (lastDot >= 0 && lastComma >= 0) dec = Math.max(lastDot, lastComma);                       // the later one is the decimal mark
+  if (one) dec = one[1] === mark ? s.indexOf(mark) : -1;                                         // the file says which it is
+  else if (lastDot >= 0 && lastComma >= 0) dec = Math.max(lastDot, lastComma);                       // the later one is the decimal mark
   else if (lastDot >= 0) dec = s.indexOf('.') !== lastDot ? -1 : lastDot;                        // 1.234.567 → thousands
   else if (lastComma >= 0) dec = s.indexOf(',') !== lastComma || s.length - lastComma - 1 === 3 ? -1 : lastComma; // 1,234 → thousands; 12,5 → decimal
   const whole = (dec < 0 ? s : s.slice(0, dec)).replace(/[.,]/g, '') || '0';
@@ -47,6 +54,14 @@ function parseAmount(v) {
   if (whole.length > 11) return { error: 'invalid' };
   return { h: Number(whole) * 100 + Number((frac + '00').slice(0, 2)), negative };
 }
+/** The decimal mark of a file: the mark seen before the last 1 or 2 digits of its amounts ("2,875.50", "12,5"). null when none or both are seen. */
+function decimalMark(values) {
+  const seen = new Set();
+  for (const v of values) { const m = /([.,])\d{1,2}$/.exec(western(v).replace(/[^\d.,]/g, '')); if (m) seen.add(m[1]); }
+  return seen.size === 1 ? [...seen][0] : null;
+}
+// "1.250" → it could be 1.25 or 1,250
+const twoReadings = (s) => { const [a, b] = s.split(/[.,]/); return [String(Number(`${a}.${b}`)), Number(a + b).toLocaleString('en-US')]; };
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
   january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
   'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4, 'أبريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7, 'اغسطس': 8, 'أغسطس': 8, 'سبتمبر': 9, 'اكتوبر': 10, 'أكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12 };
@@ -119,7 +134,7 @@ const mustBeOpen = (db, accountId, date) => { if (isClosed(db, accountId, date))
 // ───────────────────────── statement import ─────────────────────────
 // The browser reads the file and sends the mapped cells as text; every row is judged here.
 // Outcomes: IMPORT · DUPLICATE (left out) · DUPLICATE_KEPT (imported because the user said so) · SKIPPED · REJECTED.
-function evaluate(db, account, body) {
+function evaluate(db, account, body, user) {
   const list = S.arr(body.rows, 'rows');
   if (!list.length) throw bad('The file has no rows to import');
   if (list.length > MAX_ROWS) throw bad(`The file has too many rows (at most ${MAX_ROWS})`);
@@ -128,6 +143,9 @@ function evaluate(db, account, body) {
   const negativeIs = opt.negative_is === 'CREDIT' ? 'CREDIT' : 'DEBIT';
   const cell = (r, k) => { const v = r?.[k]; return v === undefined || v === null || typeof v === 'object' ? '' : String(v).trim().slice(0, 600); };
   const order = ['DMY', 'MDY'].includes(opt.date_order) ? opt.date_order : guessOrder(list.map((r) => cell(r, 'date')));
+  // worked out once for the whole file: which mark is the decimal point, so "1.250" is never guessed
+  const mark = decimalMark(list.flatMap((r) => ['debit', 'credit', 'amount', 'balance'].map((k) => cell(r, k))));
+  const amount = (v) => parseAmount(v, mark);
   const t = today(), oldest = addDays(t, -366 * 3);
   const seen = new Map(), rows = [];
   const existing = db.prepare('SELECT code, txn_date FROM bank_lines WHERE fingerprint=? AND void_at IS NULL ORDER BY id LIMIT 1');
@@ -145,27 +163,28 @@ function evaluate(db, account, body) {
     else if (isClosed(db, account.id, row.txn_date)) row.errors.push('This month of the bank statement is closed');
     let amt = null;
     if (mode === 'SEPARATE') {
-      const d = cell(raw, 'debit') ? parseAmount(cell(raw, 'debit')) : { h: 0 }, c = cell(raw, 'credit') ? parseAmount(cell(raw, 'credit')) : { h: 0 };
-      if (d.error || c.error) amt = { error: d.error || c.error };
+      const d = cell(raw, 'debit') ? amount(cell(raw, 'debit')) : { h: 0 }, c = cell(raw, 'credit') ? amount(cell(raw, 'credit')) : { h: 0 };
+      if (d.error || c.error) amt = d.error ? d : c;
       else if (d.h > 0 && c.h > 0) amt = { error: 'both' };
       else if (d.h > 0) amt = { h: d.h, direction: 'DEBIT' };
       else if (c.h > 0) amt = { h: c.h, direction: 'CREDIT' };
       else amt = { error: 'empty' };
     } else {
-      const a = parseAmount(cell(raw, 'amount'));
+      const a = amount(cell(raw, 'amount'));
       if (a.error) amt = a;
       else if (!a.h) amt = { error: 'zero' };
       else if (mode === 'TYPE') { const dir = TYPE_WORDS[cell(raw, 'type').toLowerCase().replace(/[^a-z؀-ۿ]/g, '')]; amt = dir ? { h: a.h, direction: dir } : { error: 'type' }; }
       else amt = { h: a.h, direction: a.negative ? negativeIs : negativeIs === 'DEBIT' ? 'CREDIT' : 'DEBIT' };
     }
-    if (amt.error) row.errors.push({ empty: 'The amount is missing', zero: 'The amount is zero', invalid: 'The amount is not a number', decimals: 'The amount has more than 2 decimals',
+    if (amt.error === 'ambiguous') { const [x, y] = twoReadings(amt.text); row.errors.push(`Row ${row.row_number}: the amount "${amt.text}" could mean ${x} or ${y}, and nothing else in the file shows which. Save the file with two decimals on every amount (like 1,250.00) and upload it again.`); }
+    else if (amt.error) row.errors.push({ empty: 'The amount is missing', zero: 'The amount is zero', invalid: 'The amount is not a number', decimals: 'The amount has more than 2 decimals',
       both: 'The row has both a debit and a credit', type: 'Debit or credit is not understood' }[amt.error]);
     else { row.amount_h = amt.h; row.direction = amt.direction; }
     if (!row.description) row.errors.push('The description is missing');
     else if (row.description.length > 500) row.errors.push('The description is too long');
     if ((row.reference || '').length > 120) row.errors.push('The reference is too long');
     if ((row.beneficiary || '').length > 200) row.errors.push('The beneficiary is too long');
-    const bal = cell(raw, 'balance') ? parseAmount(cell(raw, 'balance')) : null;
+    const bal = cell(raw, 'balance') ? amount(cell(raw, 'balance')) : null;
     row.balance_h = bal && !bal.error ? (bal.negative ? -bal.h : bal.h) : null;
     if (row.decision === 'skip') row.outcome = 'SKIPPED';
     else if (row.errors.length) row.outcome = 'REJECTED';
@@ -175,12 +194,15 @@ function evaluate(db, account, body) {
       if (ex) row.duplicate = { kind: 'EXISTING', code: ex.code };
       else if (seen.has(row.fingerprint)) row.duplicate = { kind: 'IN_FILE', row_number: seen.get(row.fingerprint) };
       else seen.set(row.fingerprint, row.row_number);
-      // a possible duplicate is left out unless the user explicitly keeps it
-      row.outcome = !row.duplicate ? 'IMPORT' : row.decision === 'keep' ? 'DUPLICATE_KEPT' : 'DUPLICATE';
+      // a possible duplicate is left out unless the user explicitly keeps it. Keeping one that is already in this account
+      // is the same as typing a duplicate line by hand: only the CFO may, and only with a reason (asked for when importing).
+      if (row.duplicate?.kind === 'EXISTING' && row.decision === 'keep' && user.role !== CFO) row.cfo_only = true;
+      row.outcome = !row.duplicate ? 'IMPORT' : row.decision === 'keep' && !row.cfo_only ? 'DUPLICATE_KEPT' : 'DUPLICATE';
     }
     rows.push(row);
   });
-  const summary = { total: rows.length, imported: 0, duplicate: 0, duplicate_kept: 0, rejected: 0, skipped: 0, debit_count: 0, debit_h: 0, credit_count: 0, credit_h: 0, date_from: null, date_to: null, date_order: order };
+  const summary = { total: rows.length, imported: 0, duplicate: 0, duplicate_kept: 0, rejected: 0, skipped: 0, debit_count: 0, debit_h: 0, credit_count: 0, credit_h: 0, date_from: null, date_to: null, date_order: order,
+    kept_existing: rows.filter((r) => r.outcome === 'DUPLICATE_KEPT' && r.duplicate.kind === 'EXISTING').length, cfo_only: rows.filter((r) => r.cfo_only).length };
   for (const r of rows) {
     summary[{ IMPORT: 'imported', DUPLICATE: 'duplicate', DUPLICATE_KEPT: 'duplicate_kept', SKIPPED: 'skipped', REJECTED: 'rejected' }[r.outcome]]++;
     if (r.outcome === 'IMPORT' || r.outcome === 'DUPLICATE_KEPT') {
@@ -220,9 +242,15 @@ function importStatement(db, user, body) {
   return db.tx(() => {
     const account = getAccount(db, body.account_id);
     if (!account.active) throw conflict('This bank account is switched off');
-    const { rows, summary } = evaluate(db, account, body);
+    const { rows, summary } = evaluate(db, account, body, user);
     const view = rows.map(({ fingerprint: _f, ...r }) => r);
     if (body.confirm !== true) return { saved: false, account: { id: account.id, name: account.name }, rows: view, summary };
+    const rowList = (list) => `row${list.length > 1 ? 's' : ''} ${list.map((r) => r.row_number).join(', ')}`;
+    const refused = rows.filter((r) => r.cfo_only);
+    if (refused.length) throw new AppError(403, `Only the CFO can import a line that is already in this account (${rowList(refused)}). Untick “Import anyway” there, or ask the CFO to import this file.`);
+    const again = rows.filter((r) => r.outcome === 'DUPLICATE_KEPT' && r.duplicate.kind === 'EXISTING');
+    const dupReason = again.length ? text(body.override_reason, 'Reason', 300) : null;
+    if (again.length && (!dupReason || dupReason.length < 5)) throw bad(`${rowList(again).replace(/^r/, 'R')} ${again.length > 1 ? 'are' : 'is'} already in this account. Give the reason ${again.length > 1 ? 'they are' : 'it is'} imported again — for example, the bank really made the same payment twice.`);
     if (!summary.imported && !summary.duplicate_kept) throw bad('There is nothing to import in this file');
     const fileName = text(body.file_name, 'File name', 200) || 'statement';
     const impId = lastId(db.prepare(`INSERT INTO bank_imports (account_id, file_name, sheet_name, total_rows, imported_count, duplicate_count, rejected_count, skipped_count, date_from, date_to, debit_h, credit_h, imported_by, imported_at)
@@ -231,12 +259,14 @@ function importStatement(db, user, body) {
     const insRow = db.prepare('INSERT INTO bank_import_rows (import_id, row_number, outcome, txn_date, description, amount_h, direction, message, line_id) VALUES (?,?,?,?,?,?,?,?,?)');
     for (const r of rows) {
       let lineId = null;
+      const keptAgain = r.outcome === 'DUPLICATE_KEPT' && r.duplicate.kind === 'EXISTING';
       if (r.outcome === 'IMPORT' || r.outcome === 'DUPLICATE_KEPT')
-        lineId = insertLine(db, user, { ...r, account_id: account.id, source: 'IMPORT', import_id: impId, import_row: r.row_number, kept_duplicate: r.outcome === 'DUPLICATE_KEPT' }).id;
-      const msg = r.errors.length ? r.errors.join('; ') : r.duplicate ? (r.duplicate.kind === 'EXISTING' ? `Same as ${r.duplicate.code}` : `Same as row ${r.duplicate.row_number}`) : null;
-      insRow.run(impId, r.row_number, r.outcome, r.txn_date, r.description ? r.description.slice(0, 500) : null, r.amount_h, r.direction, msg, lineId);
+        lineId = insertLine(db, user, { ...r, account_id: account.id, source: 'IMPORT', import_id: impId, import_row: r.row_number, kept_duplicate: r.outcome === 'DUPLICATE_KEPT', dup_reason: keptAgain ? dupReason : null }).id;
+      const msg = r.errors.length ? r.errors.join('; ') : r.duplicate ? (r.duplicate.kind === 'EXISTING' ? `Same as ${r.duplicate.code}${keptAgain ? ` — imported again: ${dupReason}` : ''}` : `Same as row ${r.duplicate.row_number}`) : null;
+      insRow.run(impId, r.row_number, r.outcome, r.txn_date, r.description ? r.description.slice(0, 500) : null, r.amount_h, r.direction, msg ? msg.slice(0, 500) : null, lineId);
     }
     audit(db, user, 'BANK_STATEMENT_IMPORTED', 'bank_import', impId, `Bank statement ${fileName} imported into ${account.name}: ${summary.imported + summary.duplicate_kept} line(s), ${summary.duplicate} duplicate(s) left out, ${summary.rejected} rejected, ${summary.skipped} skipped`);
+    if (again.length) audit(db, user, 'DUPLICATE_OVERRIDDEN', 'bank_import', impId, `Bank statement ${fileName}: ${again.length} line(s) already in ${account.name} imported again (${rowList(again)}): ${dupReason}`);
     return { saved: true, import_id: impId, summary };
   });
 }

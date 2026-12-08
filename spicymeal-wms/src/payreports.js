@@ -43,12 +43,16 @@ function facts(db, f = {}) {
     o.alloc = AL.resolve(o, m); byId.set(o.id, o);
     for (const x of o.alloc.slices) if (ccOk(x)) E.push({ o, cc: x.cost_center_id || 0, cc_code: x.code, cc_name: x.name, expense_h: x.expense_h, expected_h: x.expected_h, paid_h: x.paid_h, outstanding_h: x.outstanding_h, share: x.share });
   }
-  const P = [];
+  // Each payment is shared out as the difference between the period's running total paid before and after it, each split
+  // the same way as on the period page — so the payments of a period add up, per cost center, to exactly what that page shows.
+  const P = [], before = new Map();
   for (const p of db.prepare('SELECT id, occurrence_id, paid_date, amount_h, method, reference FROM occurrence_payments WHERE reversed_at IS NULL ORDER BY paid_date, id').all()) {
     const o = byId.get(p.occurrence_id);
     if (!o) continue;
-    const w = o.alloc.slices.map((x) => x.expense_h), parts = AL.distribute(p.amount_h, w.some((v) => v > 0) ? w : w.map(() => 1));
-    o.alloc.slices.forEach((x, i) => { if (ccOk(x) && parts[i]) P.push({ p, o, cc: x.cost_center_id || 0, cc_code: x.code, cc_name: x.name, amount_h: parts[i] }); });
+    const w = o.alloc.slices.map((x) => x.expense_h), even = w.some((v) => v > 0) ? w : w.map(() => 1);
+    const was = before.get(o.id) || 0, a = AL.distribute(was, even), b = AL.distribute(was + p.amount_h, even);
+    before.set(o.id, was + p.amount_h);
+    o.alloc.slices.forEach((x, i) => { const part = b[i] - a[i]; if (ccOk(x) && part) P.push({ p, o, cc: x.cost_center_id || 0, cc_code: x.code, cc_name: x.name, amount_h: part }); });
   }
   return { t, E, P, occs: [...byId.values()], whole: f.cost_center_id == null };
 }
@@ -253,6 +257,8 @@ function alerts(db, user) {
   const byRp = new Map();
   for (const o of F.occs) { if (!byRp.has(o.recurring_payment_id)) byRp.set(o.recurring_payment_id, []); byRp.get(o.recurring_payment_id).push(o); }
   for (const list of byRp.values()) list.forEach((o, i) => {
+    // a split by amount that no longer adds up to the amount (the amount changed after the split was entered)
+    if (o.alloc.problem) out.push(base(o, 'SPLIT_MISMATCH', 'FACT', { compare_h: o.alloc.allocated_h, diff_h: o.alloc.allocated_h - o.payable_h }));
     if (o.estimated && o.due_date <= t) out.push(base(o, 'MISSING_INVOICE', 'FACT', { compare_h: o.expected_amount_h, days: daysBetween(o.due_date, t) }));
     if (!o.estimated && o.overdue && o.outstanding_h > 0) out.push(base(o, 'NOT_SETTLED', 'FACT', { compare_h: o.paid_h, diff_h: o.outstanding_h, days: o.days_overdue }));
     if (o.estimated || o.due_date < since) return;
@@ -279,7 +285,7 @@ function alerts(db, user) {
     if (r.expense_h - avg >= CC_MIN_H && (r.expense_h - avg) * 100 >= avg * CC_PCT)
       out.push({ kind: 'COST_CENTER_HIGH', certainty: 'POSSIBLE', cost_center_id: r.cost_center_id, cost_centers: r.label, date: `${m0}-01`, month: m0, amount_h: r.expense_h, compare_h: avg, diff_h: r.expense_h - avg, pct: Math.round(((r.expense_h - avg) * 100) / avg), periods: h.length });
   }
-  const rank = { NOT_SETTLED: 0, MISSING_INVOICE: 1, REPEATED_INVOICE: 2, DIFFERS_FROM_FIXED: 3, ABOVE_AVERAGE: 4, COST_CENTER_HIGH: 5 };
+  const rank = { NOT_SETTLED: 0, MISSING_INVOICE: 1, REPEATED_INVOICE: 2, SPLIT_MISMATCH: 3, DIFFERS_FROM_FIXED: 4, ABOVE_AVERAGE: 5, COST_CENTER_HIGH: 6 };
   out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.date < b.date ? 1 : -1));
   return { today: t, alerts: out.slice(0, 500), facts: out.filter((a) => a.certainty === 'FACT').length, possible: out.filter((a) => a.certainty === 'POSSIBLE').length,
     rules: { jump_pct: JUMP_PCT, jump_min_h: JUMP_MIN_H, cc_pct: CC_PCT, cc_min_h: CC_MIN_H, recent_days: RECENT_DAYS } };

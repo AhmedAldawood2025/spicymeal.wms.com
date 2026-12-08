@@ -196,7 +196,7 @@ async function PayCalendar(main, _p, query) {
 }
 
 // ───────────────────────── alerts ─────────────────────────
-const PR_ALERT = { NOT_SETTLED: 'Overdue and not paid', MISSING_INVOICE: 'Invoice not recorded', REPEATED_INVOICE: 'Invoice number used more than once', DIFFERS_FROM_FIXED: 'Invoice differs from the fixed amount', ABOVE_AVERAGE: 'Higher than usual', COST_CENTER_HIGH: 'Cost center higher than usual' };
+const PR_ALERT = { NOT_SETTLED: 'Overdue and not paid', MISSING_INVOICE: 'Invoice not recorded', REPEATED_INVOICE: 'Invoice number used more than once', DIFFERS_FROM_FIXED: 'Invoice differs from the fixed amount', SPLIT_MISMATCH: 'Split does not match the amount', ABOVE_AVERAGE: 'Higher than usual', COST_CENTER_HIGH: 'Cost center higher than usual' };
 function prAlertWhy(a) {
   const n = (v) => `<b data-noi18n>${v}</b>`, money = (h) => n(`SAR ${sar(h)}`);
   switch (a.kind) {
@@ -204,6 +204,7 @@ function prAlertWhy(a) {
     case 'MISSING_INVOICE': return `<span>The due date has passed and this period still has no invoice.</span> <span>The usual amount is</span> ${money(a.compare_h)}.`;
     case 'REPEATED_INVOICE': return `<span>Invoice number</span> ${n(esc(a.invoice_no))} <span>is also on</span> ${n(esc(a.others))}.${a.accepted ? ` <span>The CFO accepted it:</span> <span data-noi18n>${esc(a.accepted)}</span>` : ''}`;
     case 'DIFFERS_FROM_FIXED': return `<span>The invoice is</span> ${money(a.amount_h)}<span>; the fixed amount is</span> ${money(a.compare_h)}.`;
+    case 'SPLIT_MISMATCH': return `<span>The cost-center split adds up to</span> ${money(a.compare_h)}<span>, but the amount is</span> ${money(a.amount_h)}. <span>Change the split on the due payment so it adds up.</span>`;
     case 'ABOVE_AVERAGE': return `${money(a.amount_h)} <span>against an average of</span> ${money(a.compare_h)} <span>over the last</span> ${n(a.periods)} <span>invoiced period(s)</span> — ${n(`+${a.pct}%`)}.`;
     default: return `${money(a.amount_h)} <span>so far this month against an average of</span> ${money(a.compare_h)} <span>in the months before</span> — ${n(`+${a.pct}%`)}.`;
   }

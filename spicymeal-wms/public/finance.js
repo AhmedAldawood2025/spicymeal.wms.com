@@ -673,13 +673,14 @@ async function Payables(main) {
     return `<div class="card" id="pb-${k}"><div class="card-h"><h2>${PAY_BUCKET[k]}</h2><span class="${k === 'OVERDUE' ? 'neg' : 'muted'}"><b>SAR ${sar(p.buckets[k].amount_h)}</b></span></div>
       <div class="tbl-wrap"><table class="t"><thead><tr><th>Due</th><th>Supplier</th><th>What</th><th>Reference</th><th>Stage</th><th class="num">Amount SAR</th></tr></thead><tbody>
       ${rows.map((r) => `<tr class="click" data-href="#/${r.href}"><td class="${k === 'OVERDUE' ? 'neg' : ''}">${r.due_date ? fmtDate(r.due_date) : '—'}</td><td><b>${esc(r.supplier_name)}</b></td><td>${PAY_KIND[r.kind]}${r.title ? `<div class="muted">${esc(r.title)}</div>` : ''}</td>
-        <td data-noi18n>${esc(r.ref)}</td><td>${payStage(r.stage)}</td><td class="num">${r.amount_h == null ? '<span class="muted">Not priced</span>' : `<b>${sar(r.amount_h)}</b>`}</td></tr>`).join('')}
+        <td data-noi18n>${esc(r.ref)}</td><td>${payStage(r.stage)}</td><td class="num">${r.amount_h == null ? `<span class="muted">${r.kind === 'RECURRING' ? 'Amount not known yet' : 'Not priced'}</span>` : `<b>${sar(r.amount_h)}</b>`}</td></tr>`).join('')}
       </tbody></table></div></div>`; };
   main.innerHTML = head('Payables Calendar', `Everything owed to suppliers and contractors, by due date · today ${fmtDate(p.today)}`, exportBtns()) + `<div class="stack">
     <div class="tiles">${tile('OVERDUE', true)}${tile('THIS_WEEK')}${tile('NEXT_WEEK')}${tile('LATER')}${tile('NO_DATE')}
       <div class="card tile money-t"><div class="v">${sar(p.total_h)}</div><div class="l">Total owed (SAR)</div></div></div>
     ${p.no_terms ? `<div class="note warn no-print"><b><span data-noi18n>${p.no_terms}</span> supplier(s) have no payment terms</b>, so their invoices have no due date. <a href="#/settings">Add the number of days</a></div>` : ''}
     ${p.unpriced ? `<div class="note warn no-print"><b><span data-noi18n>${p.unpriced}</span> delivery(ies) have no prices yet</b> and are not counted in the totals.</div>` : ''}
+    ${p.amount_unknown ? `<div class="note warn no-print"><b><span data-noi18n>${p.amount_unknown}</span> recurring bill(s) have no amount yet</b> — the invoice is not recorded and there is no estimate — so they are not counted in the totals.</div>` : ''}
     ${p.rows.length ? Object.keys(PAY_BUCKET).map(section).join('') : '<div class="card"><div class="empty">Nothing is owed right now.</div></div>'}
     ${p.by_supplier.length ? `<div class="card"><div class="card-h"><h2>By supplier</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Supplier</th><th class="num">Open items</th><th>Next due</th><th class="num">Overdue SAR</th><th class="num">Total SAR</th></tr></thead><tbody>
       ${p.by_supplier.map((s) => `<tr><td><b>${esc(s.supplier_name)}</b></td><td class="num">${s.count}</td><td>${s.next_due ? fmtDate(s.next_due) : '—'}</td><td class="num ${s.overdue_h ? 'neg' : ''}">${s.overdue_h ? sar(s.overdue_h) : '—'}</td><td class="num"><b>${sar(s.amount_h)}</b></td></tr>`).join('')}
@@ -688,7 +689,7 @@ async function Payables(main) {
   clickRows(main);
   $$('[data-jump]', main).forEach((a) => { a.onclick = (e) => { e.preventDefault(); $('#pb-' + a.dataset.jump, main)?.scrollIntoView({ behavior: 'smooth' }); }; });
   wireExport(main, `payables-${p.today}`, () => [{ name: 'Payables', header: ['Due', 'When', 'Supplier', 'What', 'Reference', 'Stage', 'Amount SAR'],
-    rows: p.rows.map((r) => [r.due_date || '', PAY_BUCKET[r.bucket], r.supplier_name, PAY_KIND[r.kind] + (r.title ? ` — ${r.title}` : ''), r.ref, PAY_STAGE[r.stage]?.[0] || r.stage, sarNum(r.amount_h)]), footer: [['Total', '', '', '', '', '', sarNum(p.total_h)]] }]);
+    rows: p.rows.map((r) => [r.due_date || '', PAY_BUCKET[r.bucket], r.supplier_name, PAY_KIND[r.kind] + (r.title ? ` — ${r.title}` : ''), r.ref, PAY_STAGE[r.stage]?.[0] || r.stage, r.amount_h == null && r.kind === 'RECURRING' ? 'Amount not known yet' : sarNum(r.amount_h)]), footer: [['Total', '', '', '', '', '', sarNum(p.total_h)]] }]);
 }
 
 // ───────────────────────── budgets ─────────────────────────

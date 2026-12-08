@@ -199,7 +199,9 @@ function periodKey(d, date) {
   if (u === 'month' && n === 12) return y;
   return date;
 }
-const monthlyCommitment = (d) => { const [u, n] = step(d); return Math.round(u === 'month' ? d.expected_amount_h / n : (d.expected_amount_h * 30.4375) / n); };
+// What one payment costs per month, before rounding; totals add these up and round once (rounding each one loses halalas).
+const monthlyExact = (d) => { const [u, n] = step(d); return u === 'month' ? d.expected_amount_h / n : (d.expected_amount_h * 30.4375) / n; };
+const monthlyCommitment = (d) => Math.round(monthlyExact(d));
 
 // ───────────────────────── settings ─────────────────────────
 const horizonDays = (db) => { const n = Number(meta(db, 'recurring.horizon_days')); return Number.isInteger(n) && n >= 35 && n <= 400 ? n : 60; };
@@ -253,22 +255,47 @@ function generateFor(db, d) {
   for (const date of scheduleBetween(d, d.generate_from, addDays(today(), horizonDays(db)))) if (insertOccurrence(db, d, date, 'SCHEDULE')) n++;
   return n;
 }
+// Runs when the server starts and every hour. It is also the upgrade step for periods paid before their split was kept.
 function generateAll(db) {
   let n = 0;
   for (const d of db.prepare('SELECT * FROM recurring_payments WHERE active=1').all()) n += generateFor(db, d);
+  keepPaidSplits(db);
   return n;
 }
-// Future periods nobody has touched: no payment, no bill amount, not edited, not cancelled.
-const UNTOUCHED = `o.origin='SCHEDULE' AND o.user_modified=0 AND o.cancelled=0 AND o.actual_amount_h IS NULL AND NOT EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)
+// Periods nobody has touched: no payment, no bill amount, not edited, not cancelled, no split of its own.
+// (A reminder someone has read does not count: it is only a note that they saw it.)
+const UNTOUCHED = `o.origin='SCHEDULE' AND o.user_modified=0 AND o.cancelled=0 AND o.actual_amount_h IS NULL AND o.alloc_mode IS NULL AND NOT EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)
   AND NOT EXISTS (SELECT 1 FROM finance_files f WHERE f.occurrence_id=o.id) AND NOT EXISTS (SELECT 1 FROM change_requests q WHERE q.occurrence_id=o.id) AND NOT EXISTS (SELECT 1 FROM occurrence_adjustments a WHERE a.occurrence_id=o.id)`;
-function refreshFuture(db, d) {
-  const t = today();
-  const keep = new Set(d.active ? scheduleBetween(d, d.generate_from > t ? d.generate_from : t, addDays(t, horizonDays(db))) : []);
-  for (const o of db.prepare(`SELECT o.id, o.scheduled_date FROM payment_occurrences o WHERE o.recurring_payment_id=? AND o.scheduled_date>=? AND ${UNTOUCHED}`).all(d.id, t)) {
-    if (keep.has(o.scheduled_date)) db.prepare('UPDATE payment_occurrences SET expected_amount_h=?, period_key=? WHERE id=?').run(d.expected_amount_h, periodKey(d, o.scheduled_date), o.id);
-    else db.prepare('DELETE FROM payment_occurrences WHERE id=?').run(o.id);
+const dropOccurrence = (db, occId) => {
+  db.prepare('DELETE FROM reminder_reads WHERE occurrence_id=?').run(occId);
+  db.prepare('DELETE FROM payment_occurrences WHERE id=?').run(occId);
+};
+// Brings the untouched periods from `from` onward in line with the definition: those that still fit take its amount,
+// those that no longer fit are removed, and the missing ones are created. Touched periods are never changed here.
+function refreshFuture(db, d, from = today()) {
+  const t = today(), start = d.generate_from > from ? d.generate_from : from;
+  const keep = new Set(d.active ? scheduleBetween(d, start, addDays(t, horizonDays(db))) : []);
+  for (const o of db.prepare(`SELECT o.id, o.scheduled_date, o.expected_amount_h FROM payment_occurrences o WHERE o.recurring_payment_id=? AND o.scheduled_date>=? AND ${UNTOUCHED}`).all(d.id, from)) {
+    // a new amount applies from today on; a past period keeps the amount it had
+    if (keep.has(o.scheduled_date)) db.prepare('UPDATE payment_occurrences SET expected_amount_h=?, period_key=? WHERE id=?').run(o.scheduled_date >= t ? d.expected_amount_h : o.expected_amount_h, periodKey(d, o.scheduled_date), o.id);
+    else dropOccurrence(db, o.id);
   }
   return generateFor(db, d);
+}
+// A due period that has been paid keeps the cost-center split it had when it was first paid, so a later change to the
+// recurring payment (its cost center or standing split) does not move spending that is already paid. Periods with a split
+// of their own keep that instead. occId = null does every paid period that has none yet: periods paid before this was kept
+// get the split as it is when this first runs — the only split on record; nothing older is known and nothing is invented.
+function keepPaidSplits(db, occId = null) {
+  const list = db.prepare(`SELECT o.id, o.recurring_payment_id, rp.cost_center_id FROM payment_occurrences o JOIN recurring_payments rp ON rp.id=o.recurring_payment_id
+    WHERE (?1 IS NULL OR o.id=?1) AND o.alloc_mode IS NULL AND o.alloc_snapshot IS NULL AND EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id AND p.reversed_at IS NULL)`).all(occId);
+  const tpl = db.prepare('SELECT cost_center_id, percent_bp FROM recurring_allocations WHERE recurring_payment_id=? ORDER BY id');
+  const put = db.prepare('UPDATE payment_occurrences SET alloc_snapshot=?, alloc_snapshot_at=? WHERE id=?');
+  for (const o of list) {
+    const rows = tpl.all(o.recurring_payment_id).map((r) => ({ cost_center_id: r.cost_center_id, percent_bp: r.percent_bp }));
+    put.run(JSON.stringify(rows.length ? rows : o.cost_center_id ? [{ cost_center_id: o.cost_center_id, percent_bp: 10000 }] : []), now(), o.id);
+  }
+  return list.length;
 }
 const hasHistory = (db, rid) => !!db.prepare(`SELECT 1 FROM payment_occurrences o WHERE o.recurring_payment_id=? AND (o.actual_amount_h IS NOT NULL OR EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id)) LIMIT 1`).get(rid);
 
@@ -289,7 +316,8 @@ function decorate(o, t = today()) {
   o.has_invoice = o.invoice_at != null;
   o.estimated = o.payment_type === 'VARIABLE' && o.actual_amount_h == null;
   o.outstanding_h = o.cancelled ? 0 : Math.max(0, o.payable_h - o.paid_h);
-  o.status = o.cancelled ? 'CANCELLED' : o.paid_h > 0 && o.paid_h >= o.payable_h ? 'PAID' : o.paid_h > 0 ? 'PARTIALLY_PAID'
+  // nothing left to pay (an approved credit note brought a real bill to 0) is settled, not overdue; an estimate is never settled
+  o.status = o.cancelled ? 'CANCELLED' : (o.paid_h > 0 || !o.estimated) && o.paid_h >= o.payable_h ? 'PAID' : o.paid_h > 0 ? 'PARTIALLY_PAID'
     : o.due_date < t ? 'OVERDUE' : o.has_invoice ? 'INVOICE_RECEIVED' : o.due_date <= addDays(t, DUE_SOON_DAYS) ? 'DUE' : 'UPCOMING';
   o.overdue = !o.cancelled && o.status !== 'PAID' && o.due_date < t;
   o.days_overdue = o.overdue ? daysBetween(o.due_date, t) : 0;
@@ -334,8 +362,9 @@ function getOccurrence(db, user, occId) {
   return o;
 }
 // Open recurring payments for the payables calendar: everything overdue, and what falls due in the next 30 days.
+// A variable bill still waiting for its invoice is included even when there is no estimate (its amount is not known yet).
 function openForPayables(db, t = today()) {
-  return db.prepare(`${OCC_SELECT} WHERE o.cancelled=0 AND o.due_date<=? ORDER BY o.due_date, o.id`).all(addDays(t, 30)).map((o) => decorate(o, t)).filter((o) => o.status !== 'PAID' && o.outstanding_h > 0);
+  return db.prepare(`${OCC_SELECT} WHERE o.cancelled=0 AND o.due_date<=? ORDER BY o.due_date, o.id`).all(addDays(t, 30)).map((o) => decorate(o, t)).filter((o) => o.status !== 'PAID' && (o.outstanding_h > 0 || o.estimated));
 }
 
 // ───────────────────────── recurring payments register ─────────────────────────
@@ -418,7 +447,7 @@ function listRecurring(db, user, { status = 'active', category_id, search } = {}
   const active = db.prepare('SELECT * FROM recurring_payments WHERE active=1').all();
   return { today: t, rows, can_edit: [ACC, CFO].includes(user.role),
     summary: { active: active.length, inactive: db.prepare('SELECT COUNT(*) n FROM recurring_payments WHERE active=0').get().n,
-      monthly_h: active.reduce((a, d) => a + monthlyCommitment(d), 0), annual_h: active.reduce((a, d) => a + monthlyCommitment(d) * 12, 0),
+      monthly_h: Math.round(active.reduce((a, d) => a + monthlyExact(d), 0)), annual_h: Math.round(active.reduce((a, d) => a + monthlyExact(d), 0) * 12),
       variable: active.filter((d) => d.payment_type === 'VARIABLE').length, cost_centers: db.prepare('SELECT COUNT(*) n FROM cost_centers WHERE active=1').get().n } };
 }
 function recurringOptions(db, user) {
@@ -466,12 +495,29 @@ function updateRecurring(db, user, rid, body) {
     if (!cur) throw notFound('Recurring payment not found');
     const f = readDefinition(db, body, cur);
     const changed = DEF_FIELDS.filter((k) => (f[k] ?? null) !== (cur[k] ?? null));
-    if (changed.some((k) => SCHEDULE_FIELDS.includes(k)) && hasHistory(db, cur.id)) throw conflict('Payments are already recorded against this schedule, so its start date and frequency cannot change. Switch it off and add a new recurring payment instead.');
     if (!changed.length) return { id: cur.id, changed: 0 };
+    const t = today();
     let generate_from = cur.generate_from;
-    if (changed.includes('start_date')) { const t = today(); generate_from = f.start_date >= t || cur.generate_from === cur.start_date ? f.start_date : t; }
+    // past periods only where they were asked for: from the new start when history was entered, else from when it was set up
+    if (changed.includes('start_date')) generate_from = f.start_date >= t || cur.generate_from === cur.start_date || f.start_date > cur.generate_from ? f.start_date : cur.generate_from;
+    const d = { ...cur, ...f, generate_from };
+    // New dates re-plan every untouched period of an active payment, past ones included, so no period is ever there twice.
+    const newDates = changed.some((k) => SCHEDULE_FIELDS.includes(k));
+    const from = cur.active && (newDates || changed.includes('end_date')) && cur.start_date < t ? cur.start_date : t;
+    if (newDates) {
+      // a period that already has a payment, an invoice or another change is never removed, so it must still fit the new dates
+      const touched = db.prepare(`SELECT o.code, o.scheduled_date, o.cancelled, o.user_modified, o.actual_amount_h IS NOT NULL AS invoice, o.alloc_mode IS NOT NULL AS split,
+          EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id) AS paid, EXISTS (SELECT 1 FROM occurrence_adjustments a WHERE a.occurrence_id=o.id) AS adjusted
+        FROM payment_occurrences o WHERE o.recurring_payment_id=? AND o.origin='SCHEDULE' AND o.scheduled_date>=? AND NOT (${UNTOUCHED}) ORDER BY o.scheduled_date`).all(cur.id, from);
+      const fits = touched.length ? new Set(scheduleBetween({ ...d, end_date: null }, from, touched.at(-1).scheduled_date)) : new Set();
+      const out = touched.filter((o) => !fits.has(o.scheduled_date));
+      if (out.length) {
+        const why = (o) => (o.paid ? 'a payment is recorded' : o.invoice ? 'its invoice is recorded' : o.adjusted ? 'its amount was adjusted' : o.cancelled ? 'it was cancelled' : o.split ? 'it has its own cost-center split' : o.user_modified ? 'it was changed by hand' : 'a document or a request is attached to it');
+        throw conflict(`The start date and frequency cannot change this way. These due periods would no longer fit the new dates: ${out.slice(0, 5).map((o) => `${o.code} (${o.scheduled_date}: ${why(o)})`).join('; ')}${out.length > 5 ? ` and ${out.length - 5} more` : ''}. Keep the old dates, or switch this payment off and add a new recurring payment.`);
+      }
+    }
     db.prepare(`UPDATE recurring_payments SET ${DEF_FIELDS.map((k) => `${k}=?`).join(', ')}, generate_from=?, updated_at=? WHERE id=?`).run(...DEF_FIELDS.map((k) => f[k]), generate_from, now(), cur.id);
-    refreshFuture(db, { ...cur, ...f, generate_from });
+    refreshFuture(db, d, from);
     const show = (k, v) => (k === 'expected_amount_h' ? `SAR ${sar(v)}` : v ?? '—');
     audit(db, user, 'RECURRING_CHANGED', 'recurring_payment', cur.id, `Recurring payment ${cur.code}: ${changed.map((k) => `${k.replace(/_h$|_id$/, '').replace(/_/g, ' ')} ${show(k, cur[k])} → ${show(k, f[k])}`).join('; ')}`,
       { before: Object.fromEntries(changed.map((k) => [k, cur[k]])), after: Object.fromEntries(changed.map((k) => [k, f[k]])) });
@@ -512,6 +558,7 @@ function addOccurrence(db, user, rid, body) {
     const t = today();
     if (due < addDays(t, -366 * 3) || due > addDays(t, 366 * 2)) throw bad('The due date is out of range');
     const amount = money(body.expected_amount, 'amount') ?? d.expected_amount_h;
+    if (d.payment_type === 'FIXED' && amount <= 0) throw bad('Enter the amount of this fixed payment');
     const oid = insertOccurrence(db, d, due, 'MANUAL', amount, text(body.notes, 'Notes', 500), 1);
     if (!oid) throw conflict('This recurring payment already has a due payment on that date');
     const o = getOcc(db, oid);
@@ -530,11 +577,18 @@ function updateOccurrence(db, user, occId, body) {
     const t = today();
     if (next.due_date !== o.due_date && (next.due_date < addDays(t, -366 * 3) || next.due_date > addDays(t, 366 * 2))) throw bad('The due date is out of range');
     if (o.has_invoice && next.expected_amount_h !== o.expected_amount_h) throw conflict('An invoice is recorded for this period — change the invoice instead');
+    // a fixed amount of 0 would make the period disappear from what is owed: that is a cancellation, which the CFO decides
+    if (o.payment_type === 'FIXED' && next.expected_amount_h !== o.expected_amount_h && next.expected_amount_h <= 0)
+      throw bad(user.role === CFO ? 'A fixed payment cannot be 0. If nothing is owed for this period, cancel it instead.' : 'A fixed payment cannot be 0. If nothing is owed for this period, ask the CFO to cancel it instead.');
     const payable = (o.actual_amount_h ?? next.expected_amount_h) + o.adjust_h;
     if (payable < 0) throw conflict('The amount cannot be lower than the adjustments already approved');
     if (o.paid_h > payable) throw conflict(`SAR ${sar(o.paid_h)} is already paid against this period, so the amount cannot be lower than that`);
     const changed = Object.keys(next).filter((k) => (next[k] ?? null) !== (o[k] ?? null));
     if (!changed.length) return { id: o.id, changed: 0 };
+    // once money is paid against a period, accounts cannot move its amount or due date; the CFO can, or adjusts the amount on request
+    if (o.paid_h > 0 && user.role !== CFO && (changed.includes('expected_amount_h') || changed.includes('due_date')))
+      throw new AppError(403, changed.includes('expected_amount_h') ? `SAR ${sar(o.paid_h)} is already paid against this period, so only the CFO can change its amount. Ask the CFO for an adjustment instead.`
+        : `SAR ${sar(o.paid_h)} is already paid against this period, so only the CFO can change its due date.`);
     db.prepare('UPDATE payment_occurrences SET due_date=?, expected_amount_h=?, notes=?, user_modified=1 WHERE id=?').run(next.due_date, next.expected_amount_h, next.notes, o.id);
     const show = (k, v) => (v == null ? '—' : k.endsWith('_h') ? `SAR ${sar(v)}` : v);
     audit(db, user, 'DUE_PAYMENT_CHANGED', 'payment_occurrence', o.id, `${o.code} (${o.name}): ${changed.map((k) => `${{ due_date: 'due date', expected_amount_h: 'expected amount', notes: 'notes' }[k]} ${show(k, o[k])} → ${show(k, next[k])}`).join('; ')}`);
@@ -588,6 +642,7 @@ function payInto(db, user, o, body, amountH = null) {
     const pid = lastId(db.prepare('INSERT INTO occurrence_payments (occurrence_id, paid_date, amount_h, method, reference, reference_norm, note, dup_reason, dup_by, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
       .run(o.id, paid, amount, method, reference, refNorm, text(body.note, 'Note', 300), override, override ? user.id : null, user.id, now()));
     if (override) audit(db, user, 'DUPLICATE_OVERRIDDEN', 'payment_occurrence', o.id, `${o.code}: duplicate payment warning overridden: ${override}`);
+    keepPaidSplits(db, o.id);   // the first payment fixes which cost centers this period is charged to
     const left = o.outstanding_h - amount;
     audit(db, user, 'DUE_PAYMENT_PAID', 'payment_occurrence', o.id, `${o.code} (${o.name}): SAR ${sar(amount)} paid on ${paid}${left ? `, SAR ${sar(left)} still to pay` : ' — paid in full'}`);
     return { id: pid, outstanding_h: left, status: left ? 'PARTIALLY_PAID' : 'PAID' };
@@ -603,6 +658,8 @@ function doReverse(db, user, p, reason) {
     db.prepare('UPDATE bank_matches SET undone_at=?, undone_by=?, undo_reason=? WHERE id=?').run(now(), user.id, `Payment reversed: ${reason}`.slice(0, 300), m.id);
   }
   db.prepare('UPDATE occurrence_payments SET reversed_at=?, reversed_by=?, reverse_reason=? WHERE id=?').run(now(), user.id, reason, p.id);
+  // nothing paid any more: the period follows the recurring payment's cost centers again until it is paid
+  db.prepare('UPDATE payment_occurrences SET alloc_snapshot=NULL, alloc_snapshot_at=NULL WHERE id=? AND NOT EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=? AND p.reversed_at IS NULL)').run(p.occurrence_id, p.occurrence_id);
   const o = getOcc(db, p.occurrence_id);
   audit(db, user, 'DUE_PAYMENT_REVERSED', 'payment_occurrence', o.id, `${o.code} (${o.name}): payment of SAR ${sar(p.amount_h)} on ${p.paid_date} reversed: ${reason}`);
 }
@@ -638,6 +695,9 @@ function saveInvoice(db, user, occId, body) {
     if (!amount) throw bad('Enter the invoice amount');
     if (amount + o.adjust_h < 0) throw conflict('The invoice amount cannot be lower than the adjustments already approved');
     if (amount + o.adjust_h < o.paid_h) throw conflict(`SAR ${sar(o.paid_h)} is already paid against this period, so the amount cannot be lower than that`);
+    // once money is paid against a period, what is payable changes only by the CFO (directly, or by approving an adjustment)
+    if (o.paid_h > 0 && amount !== o.base_h && user.role !== CFO)
+      throw new AppError(403, `SAR ${sar(o.paid_h)} is already paid against this period, so only the CFO can change its invoice amount. Ask the CFO for an adjustment instead.`);
     const number = text(body.invoice_no, 'Invoice number', 60), numNorm = norm(number);
     const date = body.invoice_date ? reqDate(body.invoice_date, 'invoice date') : null;
     if (date && date > today()) throw bad('The invoice date cannot be in the future');
@@ -751,6 +811,7 @@ function decideChange(db, user, reqId, body) {
     if (approve) { // checked again now: things may have changed since it was asked
       if (q.type === 'ADJUSTMENT') {
         if (o.cancelled) throw conflict('This due payment is cancelled');
+        if (o.estimated) throw conflict('Record the invoice first — this period has no invoice any more, so its amount is only an estimate and cannot be adjusted');
         if (o.payable_h + q.amount_h < 0 || o.payable_h + q.amount_h < o.paid_h) throw conflict('The adjusted amount cannot be lower than what is already paid');
         applyAdjustment(db, user, o, q.amount_h, q.reason, q.requested_by);
       } else if (q.type === 'PAYMENT_REVERSAL') doReverse(db, user, getPayment(db, q.payment_id), q.reason);
@@ -830,5 +891,5 @@ module.exports = {
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
   saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,
-  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT, monthlyCommitment, weekStart, reminderSettings, REMINDER_KEYS, RP_SELECT },
+  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT, monthlyCommitment, weekStart, reminderSettings, REMINDER_KEYS, RP_SELECT, keepPaidSplits },
 };

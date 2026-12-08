@@ -6,7 +6,8 @@ const RC_FREQ = { WEEKLY: 'Weekly', BIWEEKLY: 'Every 2 weeks', MONTHLY: 'Monthly
 const RC_METHOD = { BANK_TRANSFER: 'Bank transfer', SADAD: 'SADAD', DIRECT_DEBIT: 'Direct debit', CHEQUE: 'Cheque', CARD: 'Card', CASH: 'Cash', OTHER: 'Other' };
 const RC_STATUS = { UPCOMING: ['Upcoming', 'b-DRAFT'], DUE: ['Due', 'b-ACCEPTED'], PARTIALLY_PAID: ['Partly paid', 'b-SUBMITTED'], INVOICE_RECEIVED: ['Invoice received', 'b-SUBMITTED'], PAID: ['Paid', 'b-RECEIVED'], OVERDUE: ['Overdue', 'b-REJECTED'], CANCELLED: ['Cancelled', 'b-DRAFT'] };
 const RC_UNIT = { day: 'day(s)', week: 'week(s)', month: 'month(s)' };
-const rcBadge = (o) => `<span class="badge ${RC_STATUS[o.status][1]}">${RC_STATUS[o.status][0]}</span>${o.overdue && o.status === 'PARTIALLY_PAID' ? ' <span class="badge b-REJECTED">Overdue</span>' : ''}`;
+// settled with nothing paid (a credit note brought the bill to 0): say so, instead of "Paid"
+const rcBadge = (o) => `<span class="badge ${RC_STATUS[o.status][1]}">${o.status === 'PAID' && !o.paid_h ? 'Nothing to pay' : RC_STATUS[o.status][0]}</span>${o.overdue && o.status === 'PARTIALLY_PAID' ? ' <span class="badge b-REJECTED">Overdue</span>' : ''}`;
 const catName = (en, ar) => (en ? `<span data-noi18n>${esc(LANG === 'ar' && ar ? ar : en)}</span>` : '');
 const catText = (en, ar) => (LANG === 'ar' && ar ? ar : en) || '';
 const rcFreq = (d) => (d.frequency === 'CUSTOM' ? `<span>Every</span> <span data-noi18n>${d.interval_count}</span> <span>${RC_UNIT[d.interval_unit]}</span>` : `<span>${RC_FREQ[d.frequency]}</span>`);
@@ -163,7 +164,7 @@ async function RecurringDetail(main, { id }) {
 }
 
 // ───────────────────────── cost center split ─────────────────────────
-const ALLOC_SOURCE = { OWN: 'Set for this period', TEMPLATE: 'Follows the standing split of the recurring payment', SINGLE: 'The cost center of the recurring payment', NONE: 'Not allocated to a cost center yet' };
+const ALLOC_SOURCE = { OWN: 'Set for this period', KEPT: 'Kept as it was when the first payment was recorded — later changes to the recurring payment do not move it', TEMPLATE: 'Follows the standing split of the recurring payment', SINGLE: 'The cost center of the recurring payment', NONE: 'Not allocated to a cost center yet' };
 const pct = (bp) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 function allocCard(a, canEdit, cancelled) {
   return `<div class="card" id="alloc"><div class="card-h"><h2>Cost centers</h2><div class="row no-print">${canEdit && !cancelled ? `<button class="btn" id="aledit">${a.rows.length ? 'Change the split' : 'Allocate to cost centers'}</button>${a.source === 'OWN' ? '<button class="btn" id="alreset">Follow the recurring payment again</button>' : ''}` : ''}</div></div>
