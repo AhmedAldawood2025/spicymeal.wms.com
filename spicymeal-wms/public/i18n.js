@@ -784,7 +784,7 @@ const AR = {
   'Have a problem': 'بها مشكلة',
   'Has a problem': 'به مشكلة',
   'Left out': 'مستبعد',
-  'Updated': 'محدَّث',
+  'Updated': 'محدَّث', 'Refresh this screen?': 'تحديث هذه الشاشة؟', 'What you typed here and have not saved will be lost.': 'سيُفقد ما كتبته هنا ولم تحفظه.',
   'Some rows have a problem.': 'بعض الصفوف بها مشكلة.',
   'Correct them here and check again, tick “Skip” to leave them out, or fix the file and upload it again. Rows with a problem are never imported.': 'صحّحها هنا وافحص مرة أخرى، أو ضع علامة «تجاوز» لاستبعادها، أو أصلح الملف وارفعه من جديد. الصفوف التي بها مشكلة لا تُستورد أبدًا.',
   'cost center(s) already here are not in this file. They stay exactly as they are.': 'مركز تكلفة موجود هنا وغير موجود في هذا الملف. تبقى كما هي تمامًا.',

@@ -23,11 +23,16 @@ const srcTag = (code, name) => `<span class="src src-${esc(code || '')}">${esc(s
 const ROLE_LABEL = { BRANCH: 'Branch', WAREHOUSE_MANAGER: 'Warehouse Manager', ACCOUNTANT: 'Accountant', DRIVER: 'Driver', CFO: 'CFO', MAINT_SUPERVISOR: 'Maintenance Supervisor', TECHNICIAN: 'Technician', ADMIN: 'Administrator' };
 
 async function api(method, path, body) {
-  const res = await fetch(path, {
-    method, credentials: 'same-origin',
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const sending = method !== 'GET';
+  if (sending) live.sending += 1;
+  let res;
+  try {
+    res = await fetch(path, {
+      method, credentials: 'same-origin',
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } finally { if (sending) live.sending -= 1; }
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
   if (res.status === 401 && path !== '/api/login') { state.me = null; renderLogin(); throw new Error('Please sign in'); }
@@ -138,7 +143,8 @@ function parseHash() {
   return { path, query: Object.fromEntries(new URLSearchParams(q || '')) };
 }
 
-async function router() {
+async function router(quiet) {
+  quiet = quiet === true;
   if (!state.me) return;
   if (state.me.must_change_password) return renderFirstPassword();
   const { path, query } = parseHash();
@@ -150,15 +156,86 @@ async function router() {
     if (m) { page = fn; const keys = [...pat.matchAll(/:(\w+)/g)].map((k) => k[1]); keys.forEach((k, i) => { params[k] = m[i + 1]; }); break; }
   }
   if (!page) { location.hash = '#/home'; return; }
+  const seq = ++live.seq;
+  const v = await changeMark();
+  if (seq !== live.seq) return;
+  if (quiet) { // refresh in place: the new screen is built hidden and swapped in, so nothing flickers or jumps
+    const old = $('#main');
+    if (!old || !canAutoRefresh()) return;
+    const main = old.cloneNode(false);
+    main.hidden = true; old.id = 'main-old'; old.before(main);
+    let ok = true;
+    try { await page(main, params, query); } catch { ok = false; }
+    if (!ok || seq !== live.seq || !old.isConnected || !canAutoRefresh()) { main.remove(); if (old.isConnected) old.id = 'main'; return; }
+    const y = window.scrollY;
+    old.remove(); main.hidden = false; live.shown = v; stampUpdated(main);
+    window.scrollTo(0, y);
+    return;
+  }
+  $('#main-old')?.remove();
   state.dirty = false;
   renderShell(path);
   const old = $('#main');
   const main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
   old.replaceWith(main);
   main.innerHTML = '<div class="muted">Loading…</div>';
-  try { await page(main, params, query); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+  live.shown = v;
+  try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
 }
+
+/* Refresh when there is something new. Every 20 seconds an open screen asks the server one small
+   question — "has anything changed?" — and reloads itself only when the answer is yes AND nobody
+   can be in the middle of work: only the waiting screens below, no pop-up open, nothing typed or
+   picked, no cursor in a box, nothing being saved, the page in view and untouched for 5 seconds.
+   Every screen also shows when it was loaded, with a Refresh button. */
+const LIVE_SCREENS = new Set(['home', 'orders', 'picking', 'receiving', 'requests', 'jobs', 'tasks', 'change-requests']);
+const live = { seq: 0, shown: null, sending: 0, touched: Date.now() };
+async function changeMark() {
+  try { const r = await fetch('/api/changes', { credentials: 'same-origin' }); if (r.status === 401) return 'signed-out'; return r.ok ? (await r.json()).v : null; } catch { return null; }
+}
+function formTouched(root) {
+  for (const el of root.querySelectorAll('input, select, textarea')) {
+    if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) return true; } else if (el.tagName === 'SELECT') {
+      const anyDefault = [...el.options].some((o) => o.defaultSelected);
+      if ([...el.options].some((o, i) => o.selected !== (anyDefault ? o.defaultSelected : i === 0))) return true;
+    } else if (el.type === 'file' ? el.files.length : el.value !== el.defaultValue) return true;
+  }
+  return false;
+}
+function canAutoRefresh() {
+  const main = $('#main-old') || $('#main');
+  if (!state.me || state.me.must_change_password || !main || document.hidden) return false;
+  if (!LIVE_SCREENS.has(parseHash().path) || state.dirty || live.sending) return false;
+  if ($('.modal-bg') || $('.scan-back')) return false;
+  const a = document.activeElement;
+  if (a && (/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) || a.isContentEditable)) return false;
+  if (Date.now() - live.touched < 5000) return false;
+  return !formTouched(main);
+}
+async function liveCheck() {
+  if (!state.me || document.hidden || !LIVE_SCREENS.has(parseHash().path)) return;
+  const v = await changeMark();
+  if (v === 'signed-out') { if (state.me) { state.me = null; renderLogin(); } return; }
+  if (v && live.shown && v !== live.shown && canAutoRefresh()) router(true);
+}
+function stampUpdated(main) {
+  const h = main.querySelector('.page-head');
+  if (!h || main.querySelector('.updated')) return;
+  const el = document.createElement('div');
+  el.className = 'updated no-print';
+  const time = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' });
+  el.innerHTML = `<span>Updated</span> <span data-noi18n>${time}</span>${main.querySelector('#refresh') ? '' : ' <button class="btn sm" type="button">Refresh</button>'}`;
+  h.after(el);
+  const b = el.querySelector('button');
+  if (b) b.onclick = async () => {
+    if ((state.dirty || formTouched(main)) && !(await modal({ title: 'Refresh this screen?', body: 'What you typed here and have not saved will be lost.', ok: 'Refresh' }))) return;
+    router();
+  };
+}
+for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) window.addEventListener(ev, () => { live.touched = Date.now(); }, { passive: true, capture: true });
+setInterval(liveCheck, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
 
 function renderShell(path) {
   const me = state.me;
@@ -262,7 +339,7 @@ function renderFirstPassword() {
   };
 }
 
-window.addEventListener('hashchange', router);
+window.addEventListener('hashchange', () => router());
 window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 (async function boot() {
   try { state.me = await GET('/api/me'); } catch { return renderLogin(); }

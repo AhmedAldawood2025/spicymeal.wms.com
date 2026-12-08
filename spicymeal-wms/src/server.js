@@ -409,8 +409,10 @@ function createServer({ dbFile }) {
   db.uploadsDir = dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
   const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); }
     try { RC.generateAll(db); } catch (e) { console.error('Recurring payments check failed:', e.message); } };
+  let changes = 0; const boot = Date.now().toString(36);
+  route('GET', '/api/changes', [], () => ({ v: `${boot}-${changes}` }));
   tick();
-  const timer = setInterval(tick, 3600e3);
+  const timer = setInterval(() => { tick(); changes += 1; }, 3600e3);
   timer.unref();
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -450,6 +452,7 @@ function createServer({ dbFile }) {
       const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
       const query = Object.fromEntries(url.searchParams);
       const out = r.handler({ db, user, body, query, params, token, req, res, failedLogins });
+      if (req.method !== 'GET' && r.pattern !== '/api/login' && r.pattern !== '/api/logout') changes += 1; // open screens re-check only when this moves
       if (out && out.file) { // a stored photo or document; documents open on their own, sandboxed
         res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600',
           'Content-Disposition': out.name ? `inline; filename*=UTF-8''${encodeURIComponent(out.name)}` : 'inline', ...(out.name ? { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'self'" } : {}) });

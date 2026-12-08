@@ -404,3 +404,6 @@ svg.trend text { font-size: 11px; fill: #8a7f72; }
 .cal-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #c7d2fe; vertical-align: middle; }
 .cal-key.late { background: #fca5a5; } .cal-key.est { background: #fcd34d; } .cal-key.paid { background: #86efac; }
 .t tr.total td { border-top: 2px solid var(--line); background: #faf6ef; }
+
+/* when the screen was loaded + Refresh */
+.updated { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: -10px 0 10px; color: var(--ink-3); font-size: 12px; }
