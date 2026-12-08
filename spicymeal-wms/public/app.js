@@ -96,6 +96,20 @@ const ICON = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   car: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M5 12h14"/>',
   grid: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21c0-3-2-5.2-5-5.8"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -136,6 +150,11 @@ const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetai
   po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, recipes: Recipes, 'yield-check': YieldCheck, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = FIN_ROUTES;
+// Messages, requests, the calendar and my notifications — for everyone who signs in.
+const COMMS_ROUTES = { inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications };
+for (const r of Object.keys(ROUTES)) ROUTES[r] = { ...COMMS_ROUTES, ...ROUTES[r], ...(r === 'ADMIN' ? { teams: AdminTeams, whatsapp: AdminWhatsApp } : {}) };
+for (const r of Object.keys(NAV)) NAV[r].splice(1, 0, ['#/inbox', 'Messages', 'chat'], ['#/calendar', 'Calendar', 'cal']);
+NAV.ADMIN.splice(NAV.ADMIN.findIndex((n) => n[0] === '#/settings'), 0, ['#/teams', 'Teams', 'users'], ['#/whatsapp', 'WhatsApp', 'phone']);
 const isFin = () => ['ACCOUNTANT', 'CFO'].includes(state.me?.role);
 
 function parseHash() {
@@ -254,7 +273,7 @@ function renderShell(path) {
         <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
-          <div class="links"><a href="#/account">Password</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
+          <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
       </aside>
       <div>
         <header class="topbar"><img src="/logo.png" alt="SpicyMeal"><b>SpicyMeal</b>
@@ -263,10 +282,12 @@ function renderShell(path) {
       </div>
       <nav class="tabbar" id="tabbar"></nav>
     </div>`;
-    const out = async () => { await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; location.hash = ''; renderLogin(); };
+    const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; location.hash = ''; renderLogin(); };
     $('#logout').onclick = out; $('#logout2').onclick = out;
+    commsShell();
   }
-  const links = nav.map(([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}</a>`).join('');
+  const links = nav.map(([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`).join('');
+  if (cm.last) applyCounts(cm.last);
   $('#nav').innerHTML = links;
   $('#tabbar').innerHTML = links;
   if (me.role === 'WAREHOUSE_MANAGER') {

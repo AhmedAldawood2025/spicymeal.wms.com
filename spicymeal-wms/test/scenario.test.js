@@ -2232,6 +2232,7 @@ test('Messages and requests — to a person, a role or a team; passed on; done; 
   IB.forward(db, wh, r1, { to: [{ team: proc }], note: 'TEST procurement please order more' });
   t = IB.getThread(db, acc, r1);
   assert.deepEqual([t.thread.assignee_id, t.members.length, t.posts.map((p) => p.kind)], [null, 4, ['TEXT', 'FORWARD']]);
+  assert.equal(t.thread.to_label, 'TEST Procurement');
   assert.equal(IB.listThreads(db, acc, { box: 'todo' }).threads.length, 1);
   assert.equal(N.counts(db, cfo).unread_threads, 1); // the CFO sees it moved
   IB.take(db, fac, r1);
@@ -2307,6 +2308,9 @@ test('Calendar — private, shared with people, for everyone; repeats; answers; 
   // monthly on the 31st only in months that have one
   const m31 = CA.createEvent(db, acc, { title: 'TEST month end', all_day: true, starts_at: '2030-01-31', repeat: 'MONTHLY' }).id;
   assert.deepEqual(CA.listRange(db, acc, { from: '2030-01-01', to: '2030-04-30' }).items.filter((i) => i.id === m31).map((i) => i.start.slice(0, 10)), ['2030-01-31', '2030-03-31']);
+  const y = CA.createEvent(db, acc, { title: 'TEST licence renewal', all_day: true, starts_at: '2028-02-29', repeat: 'YEARLY' }).id;
+  assert.deepEqual(CA.listRange(db, acc, { from: '2032-01-01', to: '2032-04-30' }).items.filter((i) => i.id === y).map((i) => i.start.slice(0, 10)), ['2032-02-29']);
+  assert.equal(CA.listRange(db, acc, { from: '2029-01-01', to: '2029-04-30' }).items.filter((i) => i.id === y).length, 0);
   // requests with a due date appear for the people they concern
   IB.createThread(db, cfo, { kind: 'REQUEST', subject: 'TEST due thing', body: 'x', to: [{ user: wh.id }], due_date: '2030-05-20' });
   assert.ok(CA.listRange(db, wh, may).items.some((i) => i.request_id && i.title === 'TEST due thing'));

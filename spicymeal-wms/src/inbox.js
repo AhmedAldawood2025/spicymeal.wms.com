@@ -177,7 +177,8 @@ function forward(db, user, tid, b) {
     const target = r.ids.filter((x) => x !== user.id);
     if (!target.length) throw bad('Choose someone other than yourself');
     let assignee = t.assignee_id;
-    if (isReq) { assignee = r.single ? target[0] : null; db.prepare('UPDATE msg_threads SET assignee_id=? WHERE id=?').run(assignee, t.id); }
+    // a request passed on is now with the new person or group
+    if (isReq) { assignee = r.single ? target[0] : null; db.prepare('UPDATE msg_threads SET assignee_id=?, to_label=? WHERE id=?').run(assignee, clip(r.label, 300), t.id); }
     addPost(db, t, user.id, 'FORWARD', note || '', { to: r.label, assignee: assignee ? nameOf(db, assignee) : null });
     N.notify(db, target, { kind: isReq ? 'REQUEST' : 'MESSAGE', title: isReq ? `${user.name} passed a request to you: ${t.subject}` : `${user.name} added you: ${t.subject}`, body: note ? clip(note, 300) : null, link: `#/inbox/${t.id}`, thread_id: t.id }, user);
     const rest = others(db, t, user.id).filter((x) => !target.includes(x));

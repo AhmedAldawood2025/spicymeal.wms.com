@@ -11,7 +11,7 @@ const { clip, riyadh } = N.internal;
 const IB = require('./inbox');
 
 const DT_RE = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
-const VIS = ['PRIVATE', 'PEOPLE', 'EVERYONE'], REPEAT = ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'], RESP = ['YES', 'NO', 'MAYBE'];
+const VIS = ['PRIVATE', 'PEOPLE', 'EVERYONE'], REPEAT = ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], RESP = ['YES', 'NO', 'MAYBE'];
 const COLORS = ['red', 'gold', 'green', 'blue', 'purple', 'teal', 'gray'];
 const REMIND = [0, 5, 10, 15, 30, 60, 120, 1440];
 const ms = (s) => Date.parse(s + ':00Z');
@@ -48,7 +48,10 @@ function occurrences(e, fromS, toS) {
     let d;
     if (e.repeat === 'DAILY') d = new Date(base.getTime() + i * 864e5);
     else if (e.repeat === 'WEEKLY') d = new Date(base.getTime() + i * 7 * 864e5);
-    else { // monthly on the same day; a month without that day is skipped (31st → only months with 31 days)
+    else if (e.repeat === 'YEARLY') { // 29 February → only in leap years
+      d = new Date(base); d.setUTCFullYear(base.getUTCFullYear() + i);
+      if (d.getUTCDate() !== base.getUTCDate()) continue;
+    } else { // monthly on the same day; a month without that day is skipped (31st → only months with 31 days)
       d = new Date(base); d.setUTCMonth(base.getUTCMonth() + i);
       if (d.getUTCDate() !== base.getUTCDate()) continue;
     }
@@ -121,7 +124,7 @@ function clean(db, user, b) {
   const repeat = REPEAT.includes(b.repeat) ? b.repeat : 'NONE';
   const until = repeat === 'NONE' || !b.repeat_until ? null : String(b.repeat_until);
   if (until && (!isDate(until) || until < starts.slice(0, 10))) throw bad('Repeat until: choose a day after the start');
-  if (until && Date.parse(until) - Date.parse(starts.slice(0, 10)) > 2 * 366 * 864e5) throw bad('Repeat until: at most two years ahead');
+  if (until && repeat !== 'YEARLY' && Date.parse(until) - Date.parse(starts.slice(0, 10)) > 2 * 366 * 864e5) throw bad('Repeat until: at most two years ahead');
   const remind = b.remind_minutes === '' || b.remind_minutes == null ? null : Number(b.remind_minutes);
   if (remind != null && !REMIND.includes(remind)) throw bad('Invalid reminder');
   const color = COLORS.includes(b.color) ? b.color : null;

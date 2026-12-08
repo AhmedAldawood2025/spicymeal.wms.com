@@ -1054,7 +1054,7 @@ CREATE TABLE IF NOT EXISTS cal_events (
   notes TEXT,
   visibility TEXT NOT NULL CHECK (visibility IN ('PRIVATE','PEOPLE','EVERYONE')),
   share_label TEXT,
-  repeat TEXT NOT NULL DEFAULT 'NONE' CHECK (repeat IN ('NONE','DAILY','WEEKLY','MONTHLY')),
+  repeat TEXT NOT NULL DEFAULT 'NONE' CHECK (repeat IN ('NONE','DAILY','WEEKLY','MONTHLY','YEARLY')),
   repeat_until TEXT,
   remind_minutes INTEGER,
   color TEXT,
@@ -1383,6 +1383,21 @@ function seedExpenseCategories(db) {
   });
 }
 
+// The calendar's first version had no yearly repeat: rebuild the table with the wider check, copying every row.
+function widenCalendarRepeat(db) {
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name='cal_events'").get()?.sql || '';
+  if (!sql || sql.includes("'YEARLY'")) return;
+  const create = SCHEMA.slice(SCHEMA.indexOf('CREATE TABLE IF NOT EXISTS cal_events ('), SCHEMA.indexOf('CREATE INDEX IF NOT EXISTS cal_events_start')).replace('CREATE TABLE IF NOT EXISTS cal_events (', 'CREATE TABLE cal_events_v2 (');
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    transaction(db)(() => {
+      db.exec(create);
+      db.exec('INSERT INTO cal_events_v2 SELECT * FROM cal_events; DROP TABLE cal_events; ALTER TABLE cal_events_v2 RENAME TO cal_events; CREATE INDEX IF NOT EXISTS cal_events_start ON cal_events(starts_at);');
+    });
+  } finally { db.exec('PRAGMA foreign_keys = ON'); }
+  if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Database upgrade failed foreign key check');
+}
+
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -1396,6 +1411,7 @@ function openDb(file) {
   if (existing && ensureLateColumns(db)) migrated = true;
   db.exec(SCHEMA);
   ensureLateColumns(db);
+  widenCalendarRepeat(db);
   const seeded = seedMasterData(db);
   seedFactory(db);
   seedExpenseCategories(db);
