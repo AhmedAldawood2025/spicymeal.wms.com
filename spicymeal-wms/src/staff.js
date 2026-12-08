@@ -82,7 +82,7 @@ function getStaff(db, user, sid) {
   if (!r) throw notFound('Person not found');
   const history = db.prepare(`SELECT a.at, a.action, a.summary, a.details, u.name AS by_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id WHERE a.entity='staff' AND a.entity_id=? ORDER BY a.id DESC LIMIT 200`).all(r.id)
     .map((h) => ({ ...h, details: h.details ? JSON.parse(h.details) : null }));
-  return { ...view(r), history };
+  return { ...view(r), history, facts: require('./stafffacts').internal.factsOf(db, r.id) };
 }
 const shown = (db, f, v) => (f === 'branch_id' ? (v ? db.prepare('SELECT branch_name FROM branches WHERE id=?').get(v)?.branch_name ?? null : null) : v ?? null);
 function diff(db, cur, next) {
@@ -222,4 +222,26 @@ function listImports(db, user) {
   return { imports: db.prepare('SELECT i.*, u.name AS by_name FROM staff_imports i JOIN users u ON u.id=i.imported_by ORDER BY i.id DESC LIMIT 200').all() };
 }
 
-module.exports = { listStaff, staffOptions, getStaff, createStaff, updateStaff, markLeft, returnStaff, importStaff, listImports };
+// Shared with the staffing facts (stage 2): turns a place name from a file into a branch or another workplace.
+function placeResolver(db, choices) {
+  const br = branches(db), byKey = new Map(br.map((b) => [key(b.branch_name), b])), byId = new Map(br.map((b) => [b.id, b]));
+  const saved = placeMap(db), picked = choices && typeof choices === 'object' && !Array.isArray(choices) ? choices : {}, unknown = new Map();
+  const resolve = (name) => {
+    const k = key(name);
+    if (!k) return null;
+    if (byKey.has(k)) return { branch_id: byKey.get(k).id, workplace: null };
+    const c = Object.prototype.hasOwnProperty.call(picked, k) ? picked[k] : Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : undefined;
+    if (c === 0 || c === '0') return { branch_id: null, workplace: String(name).trim().replace(/\s+/g, ' ').slice(0, 80) };
+    if (c != null && c !== '' && byId.has(Number(c))) return { branch_id: Number(c), workplace: null };
+    unknown.set(k, { key: k, name: String(name).slice(0, 80), rows: (unknown.get(k)?.rows || 0) + 1 });
+    return null;
+  };
+  const remember = () => {
+    const map = placeMap(db);
+    for (const [k, v] of Object.entries(picked)) if (/^[\p{L}\p{N}]{1,80}$/u.test(k) && (Number(v) === 0 || byId.has(Number(v)))) map[k] = Number(v);
+    db.prepare("INSERT INTO app_meta (key, value) VALUES ('staff.place_map', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(map));
+  };
+  return { resolve, remember, unknown: () => [...unknown.values()], branches: br, byId };
+}
+
+module.exports = { internal: { admOnly, text, lastId, branches, placeResolver, key, NO_RE, SELECT, view }, listStaff, staffOptions, getStaff, createStaff, updateStaff, markLeft, returnStaff, importStaff, listImports };

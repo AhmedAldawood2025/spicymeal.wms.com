@@ -153,7 +153,7 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 - **Refresh when there is something new** — the waiting screens (home pages, order lists, drivers and picking, branch receiving, payment requests, change requests, maintenance jobs, driver tasks) check every 20 seconds whether anything changed and reload quietly only if it did. They never reload while a pop-up is open, something is typed or picked, the cursor is in a box, a save is in progress, or the person touched the screen in the last 5 seconds. Every screen shows "Updated 10:42" with a Refresh button; on a form with unsaved typing it asks first.
 - **Barcode scanning** — on phones and tablets a scan button sits beside every item box. It reads the barcode saved on an item (Items → Edit → Barcode), an item code, or one of our own batch labels. It uses the browser's built-in reader (Chrome on Android); elsewhere the same window lets you type the code. A handheld USB/Bluetooth scanner works everywhere without any setup.
 
-## Staff (stage 1 of 4)
+## Staff (stages 1 and 2 of 4)
 
 The list of everyone who works for the company. **Only the administrator can open it**; no other login sees the menu, the screens, the data or the staff entries in the change log. No pay information is stored.
 
@@ -164,7 +164,16 @@ The list of everyone who works for the company. **Only the administrator can ope
 - **Nothing is invented** — whatever the file or the administrator does not give stays empty.
 - **Real staff files are never put in the repository.** They are imported through the screen into the database, which is not in git. The automated tests use made-up people marked TEST.
 
-Not built yet: staffing facts and rules (stage 2), schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
+**Staffing facts and rules (stage 2)**
+
+- **Scheduling facts for each person** (on the person's page): on the schedule or not, jobs they can do, shifts allowed, daily hours, day off (a weekday or rotating), days they cannot work, whether they cover others, preferred branches in order, branches they can cover, a note, and a "confirmed" tick. Anything not filled in stays "not recorded".
+- **Workplaces** — for each branch and other workplace: day-and-evening or evening only, its own shift times, opening hours per day, people needed per job and shift, busy rank per day, and support-services priority.
+- **Rules** — days off per week, days nobody takes off, rest between shifts, most days in a row, day shift before a day off, fair sharing of the day shift, two shifts in one day, kitchen workers as cashier, usual shift times, cover order, Ramadan and other rules.
+- **Waiting for the owner** — a list of open questions; each is closed by recording the decision, and can be reopened.
+- **Facts check** — how many people have facts, and what does not fit together (a day off on a day the rules block, a day shift at an evening-only branch, support staff with no branch list, missing facts, branches without hours). It only points; it never changes anything.
+- **Import staffing facts** — reads the staffing facts sheet folder (people, branches, rules, added people) and, optionally, a schedule file for which branches have a day shift. Preview first; only what a file contains is applied; a leaver without a date is not changed.
+
+Not built yet: schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
 
 ## Recurring payments and cost centers
 

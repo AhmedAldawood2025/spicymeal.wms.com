@@ -490,7 +490,14 @@ The workforce-planning work done in a separate application (Python / React / Pos
 - **Import** (`evaluate` → preview → confirm): matched by staff number (case-insensitive). Outcomes CREATED / UPDATED / UNCHANGED / REJECTED. Workplace names are matched to branches by name ignoring case, spaces and punctuation; the rest are chosen by the administrator and remembered in `app_meta` `staff.place_map`, so no branch name is written in code. People not in the file are untouched.
 - **Privacy:** real staff files are imported at run time and live only in the database (`data/`, not in git). Tests and docs use made-up people.
 
-## 28. Recommendations — NOT built (flagged per brief)
+## 28. Staffing facts and rules — v17.0 (staff stage 2 of 4)
+
+- **Tables:** `staff_facts` (one row per person; every fact nullable), `staff_places` (ordered PREF and unordered COVER lists; a branch or a named workplace), `place_facts` (per branch or named workplace: shift pattern, own shift times, opening hours / needs / busy ranks as JSON, support priority), `staff_open_items`. Global rules live in `app_meta` `staff.rules`.
+- **Nothing is derived.** `src/stafffacts.js` stores what is entered or imported. `factsCheck` compares facts with rules and lists mismatches as pointers (kinds MISSING, OFF_ON_BLOCKED_DAY, OFF_ALSO_CANNOT, DAY_AT_EVENING_BRANCH, SUPPORT_NO_BRANCHES, RELIEF_NO_BRANCHES, PLACE_MISSING, SAME_RANK) and never writes.
+- **Import** (`importFacts`): the browser sorts the sheet's files into people / workplaces / rules / added people (by folder, else by content). Per person only the keys present in the file are applied on top of what is stored. `home` moves the person's workplace (shown in the preview). `left` needs a date, otherwise it is reported and skipped. Place names go through the same resolver and remembered choices as stage 1. Re-importing the same files changes nothing.
+- **Access and privacy** as stage 1: administrator only; audit entities start with `staff` and are excluded from the accounts change log; summaries carry numbers, not names.
+
+## 29. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

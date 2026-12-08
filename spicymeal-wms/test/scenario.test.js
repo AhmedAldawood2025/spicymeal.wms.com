@@ -2006,3 +2006,87 @@ test('Staff stage 1 — list for the administrator only, import that never remov
   assert.ok(!log.entries.some((e) => /^staff/.test(e.entity))); assert.ok(!log.actions.some((a) => /^STAFF/.test(a)));
   assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST Person|TEST By Hand/.test(a.summary))); // numbers only, no names
 });
+
+test('Staff stage 2 — scheduling facts, workplaces, rules, open questions, facts check and the facts import', () => {
+  const ST = require('../src/staff'), SF = require('../src/stafffacts');
+  const { db, acc, user } = setup();
+  const admin = user('admin');
+  const br = db.prepare('SELECT id, branch_name FROM branches ORDER BY id').all(), [b0, b1, b2] = br;
+  for (const fn of [() => SF.factsCheck(db, acc), () => SF.getRules(db, acc), () => SF.listPlaces(db, acc), () => SF.importFacts(db, acc, { people: [] }), () => SF.saveRules(db, acc, {})]) assert.throws(fn, /Only the administrator/);
+  // TEST DATA — not real people
+  ST.importStaff(db, admin, { file_name: 'TEST.json', confirm: true, places: { callcenter: 0 }, rows: [
+    { staff_no: 'TC-1', name: 'TEST Cashier One', job_title: 'Cashier', location: b0.branch_name }, { staff_no: 'TC-2', name: 'TEST Cashier Two', job_title: 'Cashier', location: b1.branch_name },
+    { staff_no: 'TS-1', name: 'TEST Support One', job_title: 'Support Services', location: b0.branch_name }, { staff_no: 'TA-1', name: 'TEST Agent One', job_title: 'Call Center Agent', location: 'Call Center' }] });
+  const sid = (no) => db.prepare('SELECT id FROM staff WHERE staff_no=?').get(no).id;
+  // nothing recorded is nothing guessed
+  let f = SF.getFacts(db, admin, sid('TC-1')).facts;
+  assert.equal(f.recorded, false); assert.deepEqual([f.scheduling, f.day_off, f.daily_hours, f.roles, f.pref], [null, null, null, [], []]);
+  // by hand
+  assert.throws(() => SF.saveFacts(db, admin, sid('TC-1'), { roles: ['PILOT'] }), /Invalid jobs/);
+  assert.throws(() => SF.saveFacts(db, admin, sid('TC-1'), { day_off: 'Someday' }), /Invalid day off/);
+  assert.throws(() => SF.saveFacts(db, admin, sid('TC-1'), { daily_hours: '30' }), /between 1 and 24/);
+  assert.throws(() => SF.saveFacts(db, admin, sid('TC-1'), { pref: ['b999999'] }), /Invalid branch/);
+  assert.throws(() => SF.saveFacts(db, admin, sid('TC-1'), { pref: [1, 2, 3, 4, 5, 6].map(() => `b${b0.id}`) }), /at most 5/);
+  SF.saveFacts(db, admin, sid('TC-1'), { scheduling: 'SCHEDULED', roles: ['CASHIER'], shifts: ['EVENING', 'DAY'], daily_hours: '8', day_off: 'Fri', relief: 'YES', pref: [`b${b1.id}`, `b${b0.id}`, `b${b1.id}`], cover: [`b${b2.id}`, 'w:Call Center'], checked: true });
+  f = ST.getStaff(db, admin, sid('TC-1')).facts;
+  assert.deepEqual(f.shifts, ['DAY', 'EVENING']); assert.deepEqual(f.pref.map((p) => p.label), [b1.branch_name, b0.branch_name]); assert.deepEqual(f.cover.map((p) => p.label), [b2.branch_name, 'Call Center']);
+  assert.equal(f.checked, 1); assert.ok(f.checked_at);
+  assert.equal(SF.saveFacts(db, admin, sid('TC-1'), { scheduling: 'SCHEDULED', roles: ['CASHIER'], shifts: ['DAY', 'EVENING'], daily_hours: 8, day_off: 'Fri', relief: 'YES', pref: [`b${b1.id}`, `b${b0.id}`], cover: [`b${b2.id}`, 'w:Call Center'], checked: true }).changed, false);
+  assert.ok(ST.getStaff(db, admin, sid('TC-1')).history[0].details.changes.some((c) => c.field === 'Preferred branches'));
+  // workplaces
+  assert.throws(() => SF.savePlace(db, admin, `b${b0.id}`, { day_start: '12:00' }), /both a start and an end/);
+  assert.throws(() => SF.savePlace(db, admin, `b${b0.id}`, { hours: { Sun: { open: '12:00' } } }), /both an opening and a closing/);
+  assert.throws(() => SF.savePlace(db, admin, `b${b0.id}`, { needs: { cashier_day: 99 } }), /0 to 40/);
+  SF.savePlace(db, admin, `b${b1.id}`, { shift_pattern: 'EVENING', ss_rank: 1, hours: { Sun: { open: '12:00', close: '01:00' }, Mon: { closed: true } }, needs: { cashier_eve: 1, cashier_day: 0 }, busy: { Thu: 1 } });
+  SF.savePlace(db, admin, 'w:Call Center', { needs: { agent_day: 2 } });
+  const pl = SF.listPlaces(db, admin).places;
+  assert.deepEqual(pl.find((p) => p.label === b1.branch_name).needs, { cashier_day: 0, cashier_eve: 1 }); assert.equal(pl.find((p) => p.label === 'Call Center').branch, false);
+  // rules and open questions
+  SF.saveRules(db, admin, { off_per_week: 1, no_off_days: ['Fri', 'Thu'], day_before_off: 'NO', kw_cashier: 'NEED_SS', day_start: '12:00', day_end: '17:00', cover_order: 'TEST order' });
+  assert.deepEqual(SF.getRules(db, admin).rules.no_off_days, ['Thu', 'Fri']);
+  assert.throws(() => SF.saveRules(db, admin, { off_per_week: 9 }), /0 to 7/);
+  const q = SF.addItem(db, admin, { text: 'TEST question?' });
+  assert.throws(() => SF.closeItem(db, admin, q.id, {}), /Decision is required/);
+  SF.closeItem(db, admin, q.id, { answer: 'TEST decided' }); assert.throws(() => SF.closeItem(db, admin, q.id, { answer: 'x' }), /already answered/);
+  SF.closeItem(db, admin, q.id, { reopen: true }); assert.equal(SF.getRules(db, admin).items[0].status, 'OPEN');
+  // facts check only points
+  SF.saveFacts(db, admin, sid('TC-2'), { scheduling: 'SCHEDULED', roles: ['CASHIER'], shifts: ['FULL'], daily_hours: 9 });
+  SF.saveFacts(db, admin, sid('TS-1'), { scheduling: 'SCHEDULED', roles: ['SUPPORT'], shifts: ['EVENING'], daily_hours: 8, day_off: 'Wed' });
+  let ck = SF.factsCheck(db, admin);
+  const kinds = (no) => ck.items.filter((i) => i.staff_no === no).map((i) => i.kind).sort();
+  assert.deepEqual(kinds('TC-1'), ['OFF_ON_BLOCKED_DAY']); assert.deepEqual(kinds('TC-2'), ['DAY_AT_EVENING_BRANCH', 'MISSING']); assert.deepEqual(kinds('TS-1'), ['SUPPORT_NO_BRANCHES']); assert.deepEqual(kinds('TA-1'), []);
+  assert.deepEqual([ck.summary.active, ck.summary.recorded, ck.summary.scheduled, ck.summary.open_questions], [4, 3, 3, 1]);
+  assert.equal(SF.getFacts(db, admin, sid('TC-1')).facts.day_off, 'Fri'); // unchanged by the check
+  // import from the facts sheet: preview first, only what the file says, nothing else touched
+  const body = { file_name: 'TEST facts', people: [
+    { staff_no: 'tc-1', data: { dayoff: 'Mon', seeded: true } },                                   // only the day off changes
+    { staff_no: 'TA-1', data: { status: 'active', roles: ['Call center agent'], shifts: ['day', 'evening'], dayoff: 'rotating', home: 'Call Center', hours: 'other' } },
+    { staff_no: 'TS-1', data: { status: 'left', status_date: D, status_note: 'TEST resigned' } },
+    { staff_no: 'TC-2', data: { status: 'left' } },                                                // no date → not changed
+    { staff_no: 'NEW-1', data: { status: 'active', roles: ['Cashier'], home: 'Somewhere Else', pref: ['Somewhere Else', b0.branch_name] } },
+    { staff_no: 'GHOST', data: { dayoff: 'Sun' } }, { staff_no: 'TA-1', data: {} }, { staff_no: 'TC-1x', data: {} }],
+    extras: [{ no: 'NEW-1', n: 'TEST New Person', j: 'Cashier', l: b2.branch_name, note: 'TEST added' }],
+    places: [{ name: b0.branch_name.replace(/ /g, '_'), data: { ss_rank: '2', busy_Thu: '1', need_cashier_eve: 1, open_Sun: '12:00', close_Sun: '01:00' } }, { name: 'Call_Center', data: { need_agent_day: 2, busy_Mon: '7' } }],
+    patterns: [{ name: b0.branch_name, two: true }, { name: b2.branch_name, two: false }], rules: { off_per_week: 1, kw_cashier: 'need_ss', min_rest: 8, other: 'TEST other' }, open_items: ['TEST question?', 'TEST second question'] };
+  const pv = SF.importFacts(db, admin, body);
+  assert.equal(pv.saved, false); assert.deepEqual(pv.unknown_places.map((u) => u.name), ['Somewhere Else']);
+  assert.throws(() => SF.importFacts(db, admin, { ...body, confirm: true }), /Choose where each workplace belongs/);
+  assert.equal(SF.getFacts(db, admin, sid('TC-1')).facts.day_off, 'Fri');
+  const done = SF.importFacts(db, admin, { ...body, choices: { somewhereelse: b1.id }, confirm: true });
+  assert.deepEqual([done.summary.added, done.summary.people_rejected, done.summary.questions], [1, 3, 1]);
+  f = SF.getFacts(db, admin, sid('TC-1')).facts;
+  assert.equal(f.day_off, 'Mon'); assert.deepEqual(f.roles, ['CASHIER']); assert.equal(f.pref.length, 2); assert.equal(f.checked, 1); // the rest is untouched
+  f = SF.getFacts(db, admin, sid('TA-1')).facts; assert.deepEqual([f.scheduling, f.day_off, f.daily_hours], ['SCHEDULED', 'ROTATING', null]);
+  assert.equal(db.prepare('SELECT status, left_on FROM staff WHERE id=?').get(sid('TS-1')).left_on, D);
+  assert.equal(db.prepare('SELECT status FROM staff WHERE id=?').get(sid('TC-2')).status, 'ACTIVE');
+  const nw = ST.getStaff(db, admin, sid('NEW-1')); assert.equal(nw.branch_id, b1.id); assert.deepEqual(nw.facts.pref.map((p) => p.branch_id), [b1.id, b0.id]); assert.equal(nw.note, 'TEST added');
+  const p0 = SF.getPlace(db, admin, `b${b0.id}`); assert.deepEqual([p0.shift_pattern, p0.ss_rank, p0.busy.Thu, p0.needs.cashier_eve, p0.hours.Sun.close], ['TWO', 2, 1, 1, '01:00']);
+  assert.equal(SF.getPlace(db, admin, `b${b1.id}`).shift_pattern, 'EVENING'); // not in the files → as it was
+  const rl = SF.getRules(db, admin); assert.deepEqual([rl.rules.min_rest_hours, rl.rules.cover_order, rl.rules.day_start, rl.items.length], [8, 'TEST order', '12:00', 2]);
+  const again = SF.importFacts(db, admin, { ...body, choices: {} });
+  assert.deepEqual([again.summary.people_changed, again.summary.added, again.summary.places_changed, again.summary.rules_changed, again.summary.questions, again.unknown_places.length], [0, 0, 0, 0, 0, 0]);
+  assert.throws(() => SF.importFacts(db, admin, { ...body, confirm: true }), /Nothing would change/);
+  // private: nothing of this reaches the accountant's change log
+  assert.ok(!F.listAudit(db, acc, {}).entries.some((e) => /^staff/.test(e.entity)));
+  assert.ok(!db.prepare("SELECT summary FROM audit_log WHERE entity LIKE 'staff%'").all().some((a) => /TEST (Cashier|Support|Agent|New)/.test(a.summary)));
+});

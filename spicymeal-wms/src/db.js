@@ -826,6 +826,58 @@ CREATE TABLE IF NOT EXISTS staff (
   CHECK (branch_id IS NULL OR workplace IS NULL)
 );
 CREATE INDEX IF NOT EXISTS staff_status ON staff(status);
+-- Staffing facts (stage 2): what the schedule needs to know about each person and each workplace.
+CREATE TABLE IF NOT EXISTS staff_facts (
+  staff_id INTEGER PRIMARY KEY REFERENCES staff(id),
+  scheduling TEXT CHECK (scheduling IN ('SCHEDULED','OFFICE','LEAVE')),
+  status_note TEXT,
+  roles TEXT NOT NULL DEFAULT '[]',
+  shifts TEXT NOT NULL DEFAULT '[]',
+  daily_hours REAL,
+  day_off TEXT,
+  cannot_days TEXT NOT NULL DEFAULT '[]',
+  relief TEXT CHECK (relief IN ('NO','YES','ONLY')),
+  note TEXT,
+  checked INTEGER NOT NULL DEFAULT 0,
+  checked_at TEXT,
+  checked_by INTEGER REFERENCES users(id),
+  updated_at TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS staff_places (
+  staff_id INTEGER NOT NULL REFERENCES staff(id),
+  kind TEXT NOT NULL CHECK (kind IN ('PREF','COVER')),
+  position INTEGER NOT NULL,
+  branch_id INTEGER REFERENCES branches(id),
+  workplace TEXT,
+  PRIMARY KEY (staff_id, kind, position),
+  CHECK ((branch_id IS NULL) <> (workplace IS NULL))
+);
+CREATE TABLE IF NOT EXISTS place_facts (
+  id INTEGER PRIMARY KEY,
+  branch_id INTEGER UNIQUE REFERENCES branches(id),
+  workplace TEXT UNIQUE COLLATE NOCASE,
+  shift_pattern TEXT CHECK (shift_pattern IN ('TWO','EVENING')),
+  day_start TEXT, day_end TEXT, eve_start TEXT, eve_end TEXT,
+  hours TEXT NOT NULL DEFAULT '{}',
+  needs TEXT NOT NULL DEFAULT '{}',
+  busy TEXT NOT NULL DEFAULT '{}',
+  ss_rank INTEGER,
+  note TEXT,
+  updated_at TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id),
+  CHECK ((branch_id IS NULL) <> (workplace IS NULL))
+);
+CREATE TABLE IF NOT EXISTS staff_open_items (
+  id INTEGER PRIMARY KEY,
+  text TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','DONE')),
+  answer TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  closed_by INTEGER REFERENCES users(id),
+  closed_at TEXT
+);
 `;
 
 const DEFAULT_PASSWORD = '1234';
