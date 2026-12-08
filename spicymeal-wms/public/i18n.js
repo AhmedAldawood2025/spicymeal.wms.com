@@ -2033,10 +2033,38 @@ const AR = {
   'incl. {n} from earlier days': 'منها {n} من أيام سابقة',
   'Used = opening count + received + transfers in − transfers out − waste − returned to the warehouse or factory − closing count.': 'المستهلك = الجرد الافتتاحي + المستلم + التحويلات الواردة − التحويلات الصادرة − الهالك − المُعاد إلى المستودع أو المصنع − الجرد الختامي.',
   'To produce = orders from earlier days not yet accepted + the larger of (orders for this day) and (the usual quantity for this weekday less what is already accepted), less what is in stock. Stock already has accepted orders taken out.': 'للإنتاج = طلبات الأيام السابقة غير المقبولة بعد + الأكبر بين (طلبات هذا اليوم) و(الكمية المعتادة لهذا اليوم من الأسبوع ناقص ما قُبل)، ناقص المخزون. المخزون مخصوم منه الطلبات المقبولة.',
+  // money audit fixes
+  'For a line that is already in this account you will be asked for the reason.': 'للسطر الموجود من قبل في هذا الحساب سيُطلب منك ذكر السبب.',
+  'A line that is already in this account can be imported again only by the CFO, with a reason.': 'السطر الموجود من قبل في هذا الحساب لا يستورده مرة أخرى إلا المدير المالي، مع ذكر السبب.',
+  'Only the CFO can import this line again.': 'المدير المالي فقط يمكنه استيراد هذا السطر مرة أخرى.',
+  'Import lines that are already here?': 'استيراد أسطر موجودة من قبل؟',
+  'line(s) in this file are already in this account. Importing them again records the same bank movement twice.': 'سطر في هذا الملف موجود من قبل في هذا الحساب. استيرادها مرة أخرى يسجّل نفس الحركة البنكية مرتين.',
+  'Do this only when the bank really made the same payment twice. The reason is kept with the lines.': 'افعل هذا فقط إذا كان البنك قد نفّذ نفس الدفعة مرتين فعلًا. يُحفظ السبب مع الأسطر.',
+  'Amount not known yet': 'المبلغ غير معروف بعد',
+  'recurring bill(s) have no amount yet': 'فاتورة متكررة بلا مبلغ بعد',
+  '— the invoice is not recorded and there is no estimate — so they are not counted in the totals.': '— لم تُسجَّل الفاتورة ولا يوجد تقدير — لذلك لا تدخل في المجاميع.',
+  'Split does not match the amount': 'التوزيع لا يطابق المبلغ',
+  'The cost-center split adds up to': 'مجموع التوزيع على مراكز التكلفة',
+  ', but the amount is': '، لكن المبلغ',
+  'Change the split on the due payment so it adds up.': 'عدّل التوزيع في الدفعة المستحقة ليطابق المبلغ.',
+  'Nothing to pay': 'لا شيء للدفع',
+  'Kept as it was when the first payment was recorded — later changes to the recurring payment do not move it': 'محفوظ كما كان عند تسجيل أول دفعة — التغييرات اللاحقة على الدفعة المتكررة لا تغيّره',
+  'The cost center of the recurring payment': 'مركز تكلفة الدفعة المتكررة',
+  'Not allocated to a cost center yet': 'لم يُوزَّع على مركز تكلفة بعد',
+  'Enter the amount of this fixed payment': 'أدخل مبلغ هذه الدفعة الثابتة',
+  'A fixed payment cannot be 0. If nothing is owed for this period, cancel it instead.': 'لا يمكن أن تكون الدفعة الثابتة 0. إذا لم يكن هناك مستحق لهذه الفترة فألغِها بدلًا من ذلك.',
+  'A fixed payment cannot be 0. If nothing is owed for this period, ask the CFO to cancel it instead.': 'لا يمكن أن تكون الدفعة الثابتة 0. إذا لم يكن هناك مستحق لهذه الفترة فاطلب من المدير المالي إلغاءها.',
+  'Record the invoice first — this period has no invoice any more, so its amount is only an estimate and cannot be adjusted': 'سجّل الفاتورة أولًا — لم تعد لهذه الفترة فاتورة، فمبلغها تقديري فقط ولا يمكن تعديله',
 };
 
 // Patterns with a variable part (item names etc.)
 const AR_RULES = [
+  // money audit fixes (server messages with a variable part)
+  [/^Only the CFO can import a line that is already in this account \(rows? ([\d, ]+)\)\. Untick “Import anyway” there, or ask the CFO to import this file\.$/, (m) => `المدير المالي فقط يمكنه استيراد سطر موجود من قبل في هذا الحساب (السطر ${m[1]}). أزل علامة «استيراد على أي حال» هناك، أو اطلب من المدير المالي استيراد هذا الملف.`],
+  [/^Rows? ([\d, ]+) (?:is|are) already in this account\. Give the reason (?:it is|they are) imported again — for example, the bank really made the same payment twice\.$/, (m) => `السطر ${m[1]} موجود من قبل في هذا الحساب. اذكر سبب استيراده مرة أخرى — مثلًا: نفّذ البنك نفس الدفعة مرتين فعلًا.`],
+  [/^Row (\d+): the amount "(.+)" could mean (.+) or (.+), and nothing else in the file shows which\. Save the file with two decimals on every amount \(like 1,250\.00\) and upload it again\.$/, (m) => `السطر ${m[1]}: المبلغ "${m[2]}" قد يعني ${m[3]} أو ${m[4]}، ولا شيء آخر في الملف يحدد أيهما. احفظ الملف بخانتين عشريتين لكل مبلغ (مثل 1,250.00) ثم ارفعه مرة أخرى.`],
+  [/^SAR (.+) is already paid against this period, so only the CFO can change its (amount|due date|invoice amount)\.( Ask the CFO for an adjustment instead\.)?$/, (m) => `دُفع ${m[1]} ريال على هذه الفترة، لذلك المدير المالي فقط يمكنه تغيير ${{ amount: 'مبلغها', 'due date': 'تاريخ استحقاقها', 'invoice amount': 'مبلغ فاتورتها' }[m[2]]}.${m[3] ? ' اطلب من المدير المالي تسوية بدلًا من ذلك.' : ''}`],
+  [/^The start date and frequency cannot change this way\. These due periods would no longer fit the new dates: (.+?)\. Keep the old dates, or switch this payment off and add a new recurring payment\.$/, (m) => `لا يمكن تغيير تاريخ البداية والتكرار بهذه الطريقة. هذه الفترات لن تتوافق مع التواريخ الجديدة: ${m[1].replace(/a payment is recorded/g, 'سُجّلت دفعة').replace(/its invoice is recorded/g, 'سُجّلت فاتورتها').replace(/its amount was adjusted/g, 'عُدّل مبلغها').replace(/it was cancelled/g, 'أُلغيت').replace(/it has its own cost-center split/g, 'لها توزيع خاص على مراكز التكلفة').replace(/it was changed by hand/g, 'عُدّلت يدويًا').replace(/a document or a request is attached to it/g, 'مرفق بها مستند أو طلب').replace(/ and (\d+) more$/, ' و$1 أخرى')}. أبقِ التواريخ القديمة، أو أوقف هذه الدفعة وأضف دفعة متكررة جديدة.`],
   [/^Invoice (.+) is already on receipt #(\d+) from this supplier$/, (m) => `الفاتورة ${m[1]} مسجَّلة من قبل في الاستلام رقم ${m[2]} من هذا المورد`],
   // maintenance jobs held by their bill
   [/^(Accounts have checked this job's bill|This job's bill is in payment request (\S+)|This job's bill has been paid \(payment request (\S+)\)), so the job cannot be (sent back|cancelled)(\. Ask accounts to remove the check first)?$/, (m) => `${m[2] ? `فاتورة هذا العمل ضمن طلب الدفع ${m[2]}` : m[3] ? `فاتورة هذا العمل مدفوعة (طلب الدفع ${m[3]})` : 'راجعت الحسابات فاتورة هذا العمل'}، لذلك لا يمكن ${m[4] === 'sent back' ? 'إعادته' : 'إلغاؤه'}${m[5] ? '. اطلب من الحسابات إزالة المراجعة أولًا' : ''}`],
