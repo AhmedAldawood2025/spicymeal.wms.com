@@ -9,6 +9,7 @@ const { backupNow } = require('./backup');
 const S = require('./services');
 const F = require('./finance');
 const PY = require('./payables');
+const RC = require('./recurring');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -255,6 +256,31 @@ route('GET', '/api/finance/payables', FIN, ({ db, user }) => PY.payables(db, use
 route('GET', '/api/finance/budgets', FIN, ({ db, user, query }) => PY.budgetReport(db, user, query));
 route('PUT', '/api/finance/budgets', [CFO], ({ db, user, body }) => PY.setBudgets(db, user, body));
 route('POST', '/api/finance/statement-check', FIN, ({ db, user, body }) => PY.statementCheck(db, user, body));
+
+// Recurring payments: cost centers, expense categories, the register and its due periods (role checks are inside recurring.js)
+const RSEE = [ACC, CFO, ADM];
+route('GET', '/api/expense-categories', RSEE, ({ db, user }) => RC.listCategories(db, user));
+route('POST', '/api/expense-categories', [ADM], ({ db, user, body }) => RC.saveCategory(db, user, null, body));
+route('PUT', '/api/expense-categories/:id', [ADM], ({ db, user, params, body }) => RC.saveCategory(db, user, params.id, body));
+route('GET', '/api/cost-centers', RSEE, ({ db, user, query }) => RC.listCostCenters(db, user, query));
+route('PUT', '/api/cost-centers/:id', [ADM], ({ db, user, params, body }) => RC.saveCostCenter(db, user, params.id, body));
+route('POST', '/api/cost-centers/import', [ADM], ({ db, user, body }) => RC.importCostCenters(db, user, body), { maxBody: 2.5e6 });
+route('GET', '/api/cost-centers/imports', RSEE, ({ db, user }) => RC.listImports(db, user));
+route('GET', '/api/cost-centers/imports/:id', RSEE, ({ db, user, params }) => RC.getImport(db, user, params.id));
+route('GET', '/api/recurring', RSEE, ({ db, user, query }) => RC.listRecurring(db, user, query));
+route('GET', '/api/recurring/options', RSEE, ({ db, user }) => RC.recurringOptions(db, user));
+route('PUT', '/api/recurring/settings', [ADM], ({ db, user, body }) => RC.setHorizon(db, user, body));
+route('POST', '/api/recurring', FIN, ({ db, user, body }) => RC.createRecurring(db, user, body));
+route('GET', '/api/recurring/:id', RSEE, ({ db, user, params }) => RC.getRecurring(db, user, params.id));
+route('PUT', '/api/recurring/:id', FIN, ({ db, user, params, body }) => RC.updateRecurring(db, user, params.id, body));
+route('POST', '/api/recurring/:id/active', FIN, ({ db, user, params, body }) => RC.setRecurringActive(db, user, params.id, body));
+route('POST', '/api/recurring/:id/due-payments', FIN, ({ db, user, params, body }) => RC.addOccurrence(db, user, params.id, body));
+route('GET', '/api/due-payments', RSEE, ({ db, user, query }) => RC.listOccurrences(db, user, query));
+route('GET', '/api/due-payments/:id', RSEE, ({ db, user, params }) => RC.getOccurrence(db, user, params.id));
+route('PUT', '/api/due-payments/:id', FIN, ({ db, user, params, body }) => RC.updateOccurrence(db, user, params.id, body));
+route('POST', '/api/due-payments/:id/cancel', FIN, ({ db, user, params, body }) => RC.cancelOccurrence(db, user, params.id, body));
+route('POST', '/api/due-payments/:id/payments', FIN, ({ db, user, params, body }) => RC.recordPayment(db, user, params.id, body));
+route('POST', '/api/due-payment-entries/:id/reverse', [CFO], ({ db, user, params, body }) => RC.reversePayment(db, user, params.id, body));
 route('POST', '/api/finance/requests/:id/paid', [CFO], ({ db, user, params, body }) => F.markPaid(db, user, params.id, body));
 // Maintenance — role checks are repeated inside maintenance.js (location scoping, supervisor-only actions)
 const ANY = [BR, MGR, DRV, SUP, TEC, ACC, CFO];
@@ -339,7 +365,8 @@ function createServer({ dbFile }) {
   const failedLogins = new Map(); // per server: see /api/login
   // photos live in an uploads folder next to the database (a temporary folder for an in-memory test database)
   db.uploadsDir = dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
-  const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); } };
+  const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); }
+    try { RC.generateAll(db); } catch (e) { console.error('Recurring payments check failed:', e.message); } };
   tick();
   const timer = setInterval(tick, 3600e3);
   timer.unref();

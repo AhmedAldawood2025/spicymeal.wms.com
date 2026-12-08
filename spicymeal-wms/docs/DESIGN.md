@@ -434,7 +434,20 @@ checks the work).
 - Phone app: `manifest.webmanifest` + `sw.js`. The service worker is network-first for the screens and never touches `/api/`, so no business data is stored on a device and nothing works offline by design.
 - Barcodes: optional unique `items.barcode`. `/api/scan` resolves a supplier barcode, an item code, or a batch label `ITEMCODE-BATCH`. The camera scanner (`public/scan.js`) uses the browser `BarcodeDetector`; without it the dialog accepts a typed code. CSP gained `media-src`, `worker-src`, `manifest-src`.
 
-## 23. Recommendations — NOT built (flagged per brief)
+## 23. Recurring payments and cost centers — v12.0 (stage 1 of 4)
+
+The features of the separate "Repay" application are being rebuilt inside the WMS as a finance module, reusing its users, roles, suppliers, audit log, backups and Arabic layer. Stage 1 is the foundation.
+
+- Tables: `expense_categories` (two levels, seeded once), `cost_centers` + `cost_center_imports` + `cost_center_import_rows`, `recurring_payments`, `payment_occurrences`, `occurrence_payments`. Money is integer halalas.
+- Roles: ACCOUNTANT and CFO manage the register, due periods and payments; only the CFO reverses a payment; ADMIN imports cost centers, manages categories and the planning horizon, and reads everything. All checks are on the server (`src/recurring.js`).
+- Cost centers exist only through import. The file is read in the browser (`public/xlsxread.js`: zip + inflate via `DecompressionStream`, shared strings, a `0000` number format is honoured so codes keep leading zeros; CSV with delimiter detection). The server validates every row (`evaluateImport`) and saves only on `confirm: true`: created / updated / unchanged / skipped / rejected. Codes are unique case-insensitively and immutable; a column missing from the file leaves the stored value alone; rows missing from a later file are untouched.
+- Schedule: every date is computed from the start date (31 Jan → 28 Feb → 31 Mar, no drift). `generateAll` runs at start and hourly and is idempotent (`UNIQUE(recurring_payment_id, scheduled_date)`), creating periods up to `recurring.horizon_days` (default 60). Past periods are created only when asked for (`backfill`).
+- Definition vs. period: editing a definition updates only future periods nobody has touched (no payment, no bill amount, not edited, not cancelled). Once a payment or bill amount exists, the start date and frequency are frozen. Switching off removes untouched future periods and keeps the rest.
+- Amounts: payable = the period's bill amount if entered, else the expected amount; a variable period without a bill amount is an estimate and cannot be paid. Status is derived, never stored: Upcoming, Due (within 7 days), Partly paid, Paid (paid ≥ payable), Overdue, Cancelled. Payments cannot exceed what is outstanding or be dated in the future; they are reversed, never deleted (trigger).
+- `payables()` adds open periods that are overdue or due within 30 days as kind `RECURRING`.
+- Later stages: 2 — invoices, attachments, approvals, adjustments, duplicate protection; 3 — bank statement import, matching and reconciliation; 4 — allocation across several cost centers, reports, reminders, calendar file.
+
+## 24. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

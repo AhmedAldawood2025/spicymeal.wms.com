@@ -146,4 +146,13 @@ const DRIVERS = [
   { name: 'Driver 3', branches: ['Nasserah', 'Majediyah', 'Taroot', 'CityMall', 'Malath'] },
 ];
 
-module.exports = { ITEMS_VERSION, ITEMS, FACTORY_RAW_ITEMS, BRANCHES, DRIVERS };
+// Expense categories for recurring payments (two levels). Seeded once; the administrator can add and rename.
+const EXPENSE_CATEGORIES = [
+  ['Raw Materials', 'المواد الخام', [['Chicken', 'دجاج'], ['Meat', 'لحوم'], ['Spices', 'بهارات'], ['Cooking oil', 'زيت الطبخ'], ['Packaging', 'مواد التعبئة والتغليف'], ['Other raw materials', 'مواد خام أخرى']]],
+  ['HR', 'الموارد البشرية', [['Salaries', 'الرواتب'], ['Overtime', 'العمل الإضافي'], ['Accommodation', 'السكن'], ['Employee benefits', 'مزايا الموظفين'], ['Recruitment', 'التوظيف'], ['Other HR expenses', 'مصروفات موارد بشرية أخرى']]],
+  ['Utilities', 'المرافق والخدمات', [['Electricity', 'الكهرباء'], ['Water', 'المياه'], ['Internet', 'الإنترنت'], ['Telephone', 'الهاتف'], ['Gas', 'الغاز'], ['Other utilities', 'مرافق أخرى']]],
+  ['Government', 'الجهات الحكومية', [['GOSI', 'التأمينات الاجتماعية'], ['Qiwa', 'قوى'], ['Muqeem', 'مقيم'], ['Balady', 'بلدي'], ['Commercial licenses', 'الرخص التجارية'], ['Government fees', 'الرسوم الحكومية'], ['Other government payments', 'مدفوعات حكومية أخرى']]],
+  ['Administrative', 'المصروفات الإدارية', [['Rent', 'الإيجار'], ['Software subscriptions', 'اشتراكات البرامج'], ['Office supplies', 'اللوازم المكتبية'], ['Professional services', 'الخدمات المهنية'], ['Insurance', 'التأمين'], ['Other administrative expenses', 'مصروفات إدارية أخرى']]],
+];
+
+module.exports = { ITEMS_VERSION, ITEMS, FACTORY_RAW_ITEMS, BRANCHES, DRIVERS, EXPENSE_CATEGORIES };

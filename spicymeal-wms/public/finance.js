@@ -646,8 +646,8 @@ async function Settings(main) {
 
 // ───────────────────────── payables calendar ─────────────────────────
 const PAY_BUCKET = { OVERDUE: 'Overdue', THIS_WEEK: 'Due in the next 7 days', NEXT_WEEK: 'Due the week after', LATER: 'Later', NO_DATE: 'No due date' };
-const PAY_STAGE = { WAITING_CFO: ['Waiting for CFO', 'b-SUBMITTED'], WAITING_OWNER: ['Waiting for administrator', 'b-SUBMITTED'], TO_PAY: ['Approved — to pay', 'b-ACCEPTED'], CHECKED: ['Checked', 'b-ACCEPTED'], TO_CHECK: ['To check', 'b-SUBMITTED'], NEEDS_DETAILS: ['Needs details', 'b-DRAFT'] };
-const PAY_KIND = { REQUEST: 'Payment request', INVOICE: 'Supplier invoice', MAINTENANCE: 'Maintenance bill' };
+const PAY_STAGE = { WAITING_CFO: ['Waiting for CFO', 'b-SUBMITTED'], WAITING_OWNER: ['Waiting for administrator', 'b-SUBMITTED'], TO_PAY: ['Approved — to pay', 'b-ACCEPTED'], CHECKED: ['Checked', 'b-ACCEPTED'], TO_CHECK: ['To check', 'b-SUBMITTED'], NEEDS_DETAILS: ['Needs details', 'b-DRAFT'], ESTIMATE: ['Estimate', 'b-DRAFT'], PART_PAID: ['Partly paid', 'b-SUBMITTED'] };
+const PAY_KIND = { REQUEST: 'Payment request', INVOICE: 'Supplier invoice', MAINTENANCE: 'Maintenance bill', RECURRING: 'Recurring payment' };
 const payStage = (s) => `<span class="badge ${PAY_STAGE[s]?.[1] || ''}">${PAY_STAGE[s]?.[0] || esc(s)}</span>`;
 async function Payables(main) {
   const p = await GET('/api/finance/payables');
@@ -655,7 +655,7 @@ async function Payables(main) {
   const section = (k) => { const rows = p.rows.filter((r) => r.bucket === k); if (!rows.length) return '';
     return `<div class="card" id="pb-${k}"><div class="card-h"><h2>${PAY_BUCKET[k]}</h2><span class="${k === 'OVERDUE' ? 'neg' : 'muted'}"><b>SAR ${sar(p.buckets[k].amount_h)}</b></span></div>
       <div class="tbl-wrap"><table class="t"><thead><tr><th>Due</th><th>Supplier</th><th>What</th><th>Reference</th><th>Stage</th><th class="num">Amount SAR</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr class="click" data-href="#/${r.href}"><td class="${k === 'OVERDUE' ? 'neg' : ''}">${r.due_date ? fmtDate(r.due_date) : '—'}</td><td><b>${esc(r.supplier_name)}</b></td><td>${PAY_KIND[r.kind]}</td>
+      ${rows.map((r) => `<tr class="click" data-href="#/${r.href}"><td class="${k === 'OVERDUE' ? 'neg' : ''}">${r.due_date ? fmtDate(r.due_date) : '—'}</td><td><b>${esc(r.supplier_name)}</b></td><td>${PAY_KIND[r.kind]}${r.title ? `<div class="muted">${esc(r.title)}</div>` : ''}</td>
         <td data-noi18n>${esc(r.ref)}</td><td>${payStage(r.stage)}</td><td class="num">${r.amount_h == null ? '<span class="muted">Not priced</span>' : `<b>${sar(r.amount_h)}</b>`}</td></tr>`).join('')}
       </tbody></table></div></div>`; };
   main.innerHTML = head('Payables Calendar', `Everything owed to suppliers and contractors, by due date · today ${fmtDate(p.today)}`, exportBtns()) + `<div class="stack">
@@ -667,11 +667,11 @@ async function Payables(main) {
     ${p.by_supplier.length ? `<div class="card"><div class="card-h"><h2>By supplier</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Supplier</th><th class="num">Open items</th><th>Next due</th><th class="num">Overdue SAR</th><th class="num">Total SAR</th></tr></thead><tbody>
       ${p.by_supplier.map((s) => `<tr><td><b>${esc(s.supplier_name)}</b></td><td class="num">${s.count}</td><td>${s.next_due ? fmtDate(s.next_due) : '—'}</td><td class="num ${s.overdue_h ? 'neg' : ''}">${s.overdue_h ? sar(s.overdue_h) : '—'}</td><td class="num"><b>${sar(s.amount_h)}</b></td></tr>`).join('')}
       </tbody></table></div></div>` : ''}
-    <div class="muted">Invoices not yet in a payment request are shown with ${p.vat_rate_bp / 100}% VAT added as an estimate. Due date = delivery date + the supplier’s payment terms.</div></div>`;
+    <div class="muted">Invoices not yet in a payment request are shown with ${p.vat_rate_bp / 100}% VAT added as an estimate. Due date = delivery date + the supplier’s payment terms.${p.recurring_h ? ' <span>Recurring payments are shown when they are overdue or fall due in the next 30 days.</span>' : ''}</div></div>`;
   clickRows(main);
   $$('[data-jump]', main).forEach((a) => { a.onclick = (e) => { e.preventDefault(); $('#pb-' + a.dataset.jump, main)?.scrollIntoView({ behavior: 'smooth' }); }; });
   wireExport(main, `payables-${p.today}`, () => [{ name: 'Payables', header: ['Due', 'When', 'Supplier', 'What', 'Reference', 'Stage', 'Amount SAR'],
-    rows: p.rows.map((r) => [r.due_date || '', PAY_BUCKET[r.bucket], r.supplier_name, PAY_KIND[r.kind], r.ref, PAY_STAGE[r.stage]?.[0] || r.stage, sarNum(r.amount_h)]), footer: [['Total', '', '', '', '', '', sarNum(p.total_h)]] }]);
+    rows: p.rows.map((r) => [r.due_date || '', PAY_BUCKET[r.bucket], r.supplier_name, PAY_KIND[r.kind] + (r.title ? ` — ${r.title}` : ''), r.ref, PAY_STAGE[r.stage]?.[0] || r.stage, sarNum(r.amount_h)]), footer: [['Total', '', '', '', '', '', sarNum(p.total_h)]] }]);
 }
 
 // ───────────────────────── budgets ─────────────────────────

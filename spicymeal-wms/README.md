@@ -152,6 +152,18 @@ Stock is still kept in units; kg is recorded alongside for the yield figures.
 - **Phone app** — on the secure (https) address the system can be installed on a phone's home screen (Password screen → "Phone app"). It still needs the internet: only the screens are kept on the phone, never the data.
 - **Barcode scanning** — on phones and tablets a scan button sits beside every item box. It reads the barcode saved on an item (Items → Edit → Barcode), an item code, or one of our own batch labels. It uses the browser's built-in reader (Chrome on Android); elsewhere the same window lets you type the code. A handheld USB/Bluetooth scanner works everywhere without any setup.
 
+## Recurring payments and cost centers
+
+Rent, salaries, electricity, government fees and every other payment that repeats. Accounts and the CFO work here; the administrator imports cost centers, manages categories and can read everything.
+
+- **Cost Centers** — imported only from your own Excel (.xlsx) or CSV file (administrator → Cost Centers → Import from Excel): choose the sheet, confirm which column is which, check every row, then import. Codes are kept exactly as written, zeros at the start included. Importing again updates and never duplicates; nothing is ever deleted; every import is kept in the import history. Until a file is imported the screen says setup is pending — no cost centers are invented.
+- **Expense Categories** — five default categories with their subcategories (English and Arabic). The administrator can add, rename and switch off.
+- **Recurring Payments** — the register: name, category, who is paid (a supplier on file or a typed name), fixed or variable, how often (weekly, every 2 weeks, monthly, every 3 or 6 months, yearly, or custom), amount, first and last date, cost center, payment method. Switching one off keeps all its history.
+- **Due Payments** — every due period is its own record, created automatically 60 days ahead (the administrator can change this in Settings). For a variable payment the amount is only an estimate until that period's bill is entered. Payments are recorded against a period — in part or in full, never more than is owed — and a period is "Paid" only when the money recorded equals the amount. A wrong entry is reversed by the CFO with a reason; it is never deleted.
+- **Payables Calendar** — recurring payments that are overdue or fall due in the next 30 days appear there with everything else that is owed.
+
+Not built yet (next stages): invoices and attachments, approvals, bank statement import and matching, splitting one expense across several cost centers, reports and reminders.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -192,11 +204,12 @@ src/branchstock.js branch counts, waste, transfers, usage report, photos
 src/factory.js     recipes, yield check, production plan, batch labels
 src/payables.js    payables calendar, budgets, second approval limit, supplier statement check
 src/dashboard.js   owner dashboard, branch scorecard, barcode lookup
+src/recurring.js   recurring payments: cost centers (file import), expense categories, register, due periods, payments
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
 src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet
-public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, xlsx.js = Excel export)
+public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, xlsx.js = Excel export, xlsxread.js = Excel/CSV import)
 scripts/          demo data, users, password reset, backup now
 test/             automated scenario and permission tests
 docs/DESIGN.md    design document

@@ -1459,3 +1459,129 @@ test('audit fixes: malformed request bodies, production is factory-only, photos 
     }
   } finally { server.close(); }
 });
+
+test('Recurring payments — cost centers, schedule, due periods, part payments, payables calendar', () => {
+  const RC = require('../src/recurring'), PY = require('../src/payables');
+  const { db, acc, cfo, user } = setup();
+  const admin = user('admin');
+
+  // categories are seeded once and stay editable by the administrator only
+  const cats = RC.listCategories(db, acc).categories;
+  assert.equal(cats.length, 5);
+  assert.equal(cats.reduce((a, c) => a + c.subs.length, 0), 31);
+  assert.equal(cats.find((c) => c.name_en === 'Utilities').name_ar, 'المرافق والخدمات');
+  assert.throws(() => RC.saveCategory(db, acc, null, { name_en: 'Marketing' }), /administrator/);
+  const mk = RC.saveCategory(db, admin, null, { name_en: 'Marketing', name_ar: 'التسويق' });
+  assert.throws(() => RC.saveCategory(db, admin, null, { name_en: 'marketing' }), /already exists/);
+  RC.saveCategory(db, admin, null, { parent_id: mk.id, name_en: 'Social media' });
+
+  // no cost centers until a file is imported; codes are kept exactly, leading zeros included
+  assert.equal(RC.listCostCenters(db, acc).summary.setup_pending, true);
+  const file = { file_name: 'cc.xlsx', sheet_name: 'Sheet1', rows: [
+    { row_number: 2, code: '0010', name: 'Factory', department: 'Production', branch: 'Qatif' },
+    { row_number: 3, code: '0020', name: 'Jish branch', status: 'Active' },
+    { row_number: 4, code: '0020', name: 'Jish again' },
+    { row_number: 5, code: '', name: 'No code' },
+    { row_number: 6, code: 'HQ-01', name: 'Head office', status: 'maybe' },
+    { row_number: 7, code: 'WH', name: 'Warehouse', status: 'Inactive' }] };
+  assert.throws(() => RC.importCostCenters(db, acc, file), /administrator/);
+  const prev = RC.importCostCenters(db, admin, file);
+  assert.equal(prev.saved, false);
+  assert.deepEqual(prev.summary, { total: 6, created: 2, updated: 0, unchanged: 0, skipped: 0, rejected: 4 });
+  assert.match(prev.rows[1].errors[0], /more than once/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM cost_centers').get().n, 0, 'a preview saves nothing');
+  file.rows[2].skip = true; file.rows[3].skip = true; file.rows[4].status = '';
+  const done = RC.importCostCenters(db, admin, { ...file, confirm: true });
+  assert.deepEqual(done.summary, { total: 6, created: 4, updated: 0, unchanged: 0, skipped: 2, rejected: 0 });
+  const ccs = RC.listCostCenters(db, acc).cost_centers;
+  assert.deepEqual(ccs.map((c) => c.code), ['0010', '0020', 'HQ-01', 'WH']);
+  assert.equal(ccs[3].active, 0);
+  // importing again updates, never duplicates and never deletes what is missing from the new file
+  const again = RC.importCostCenters(db, admin, { file_name: 'cc2.csv', confirm: true, rows: [{ code: '0010', name: 'Factory', department: 'Production', branch: 'Qatif' }, { code: '0020', name: 'Jish Branch (new name)' }, { code: 'NEW', name: 'New one' }] });
+  assert.deepEqual(again.summary, { total: 3, created: 1, updated: 1, unchanged: 1, skipped: 0, rejected: 0 });
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM cost_centers').get().n, 5);
+  assert.equal(RC.getImport(db, acc, again.import_id).rows.find((r) => r.outcome === 'UPDATED').message, 'name: "Jish branch" → "Jish Branch (new name)"');
+  assert.equal(RC.listImports(db, acc).length, 2);
+  const cc = (code) => db.prepare('SELECT id FROM cost_centers WHERE code=?').get(code).id;
+  assert.throws(() => RC.saveCostCenter(db, admin, cc('0010'), { code: '10', name: 'x' }), /cannot be changed/);
+
+  // schedule arithmetic: the 31st does not drift
+  const d31 = { frequency: 'MONTHLY', start_date: '2026-01-31', end_date: null };
+  assert.deepEqual(RC.scheduleBetween(d31, '2026-01-01', '2026-05-31'), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+  assert.deepEqual(RC.scheduleBetween({ frequency: 'QUARTERLY', start_date: '2025-11-15', end_date: '2026-06-01' }, '2026-01-01', '2027-01-01'), ['2026-02-15', '2026-05-15']);
+  assert.deepEqual(RC.scheduleBetween({ frequency: 'CUSTOM', interval_count: 10, interval_unit: 'day', start_date: '2026-01-01' }, '2026-01-15', '2026-02-05'), ['2026-01-21', '2026-01-31']);
+  assert.equal(RC.periodKey({ frequency: 'QUARTERLY' }, '2026-05-15'), '2026-Q2');
+
+  // a fixed monthly payment creates its own due periods up to the horizon (60 days)
+  const cat = (n) => cats.find((c) => c.name_en === n), sub = (c, n) => cat(c).subs.find((s) => s.name_en === n).id;
+  const base = { payment_method: 'BANK_TRANSFER', frequency: 'MONTHLY', start_date: D };
+  assert.throws(() => RC.createRecurring(db, cfo, { ...base, name: 'Rent', category_id: cat('Administrative').id, payment_type: 'FIXED', expected_amount: '15000' }), /who is paid/);
+  assert.throws(() => RC.createRecurring(db, cfo, { ...base, name: 'Rent', category_id: cat('Administrative').id, payment_type: 'FIXED', beneficiary: 'Landlord', cost_center_id: cc('WH'), expected_amount: '15000' }), /switched off/);
+  assert.throws(() => RC.createRecurring(db, admin, { ...base, name: 'Rent' }), /Accounts access/);
+  const rent = RC.createRecurring(db, acc, { ...base, name: 'Rent – Jish', category_id: cat('Administrative').id, subcategory_id: sub('Administrative', 'Rent'), payment_type: 'FIXED', beneficiary: 'Landlord Co', cost_center_id: cc('0020'), expected_amount: '15000' });
+  assert.equal(rent.code, 'RP-0001');
+  assert.ok(rent.occurrences_created >= 2 && rent.occurrences_created <= 3);
+  assert.equal(RC.generateAll(db), 0, 'running the generator again creates nothing');
+  let r = RC.getRecurring(db, acc, rent.id);
+  const first = r.occurrences.at(-1);
+  assert.equal(first.due_date, D); assert.equal(first.status, 'DUE'); assert.equal(first.payable_h, 1500000);
+
+  // part payment, then the rest; never more than is owed
+  assert.throws(() => RC.recordPayment(db, acc, first.id, { amount: '16000', paid_date: D }), /still to pay/);
+  assert.throws(() => RC.recordPayment(db, acc, first.id, { amount: '100', paid_date: S.addDays(D, 1) }), /future/);
+  assert.equal(RC.recordPayment(db, acc, first.id, { amount: '5000', paid_date: D, reference: 'TRF-1' }).status, 'PARTIALLY_PAID');
+  assert.equal(RC.getOccurrence(db, acc, first.id).outstanding_h, 1000000);
+  assert.throws(() => RC.cancelOccurrence(db, acc, first.id, { reason: 'x' }), /Reverse the payment/);
+  const p2 = RC.recordPayment(db, cfo, first.id, { amount: '10000', paid_date: D });
+  assert.equal(p2.status, 'PAID');
+  assert.throws(() => RC.recordPayment(db, acc, first.id, { amount: '1', paid_date: D }), /paid in full/);
+  assert.throws(() => RC.reversePayment(db, acc, p2.id, { reason: 'typo' }), /Only the CFO/);
+  RC.reversePayment(db, cfo, p2.id, { reason: 'Entered twice' });
+  assert.equal(RC.getOccurrence(db, acc, first.id).status, 'PARTIALLY_PAID');
+  assert.throws(() => db.prepare('DELETE FROM occurrence_payments').run(), /never deleted/);
+  // with a payment on record the schedule is frozen, the amount is not
+  assert.throws(() => RC.updateRecurring(db, acc, rent.id, { ...base, start_date: S.addDays(D, 1), name: 'Rent – Jish', category_id: cat('Administrative').id, payment_type: 'FIXED', beneficiary: 'Landlord Co', expected_amount: '15000' }), /cannot change/);
+  RC.updateRecurring(db, acc, rent.id, { ...base, name: 'Rent – Jish', category_id: cat('Administrative').id, subcategory_id: sub('Administrative', 'Rent'), payment_type: 'FIXED', beneficiary: 'Landlord Co', cost_center_id: cc('0020'), expected_amount: '16000' });
+  r = RC.getRecurring(db, acc, rent.id);
+  assert.equal(r.occurrences.at(-1).expected_amount_h, 1500000, 'the period with a payment keeps its amount');
+  assert.equal(r.occurrences[0].expected_amount_h, 1600000, 'untouched future periods follow the new amount');
+
+  // a variable payment: three months, three different bills; the expected amount is only an estimate
+  const start = RC.addMonths(D, -2);
+  const elec = RC.createRecurring(db, acc, { payment_method: 'SADAD', frequency: 'MONTHLY', start_date: start, backfill: true, name: 'Electricity – Factory', category_id: cat('Utilities').id, subcategory_id: sub('Utilities', 'Electricity'), payment_type: 'VARIABLE', beneficiary: 'SEC', cost_center_id: cc('0010'), expected_amount: '8000' });
+  const eo = RC.getRecurring(db, acc, elec.id).occurrences.filter((o) => o.due_date <= D).reverse();
+  assert.equal(eo.length, 3);
+  assert.equal(eo[0].status, 'OVERDUE'); assert.equal(eo[0].estimated, true);
+  assert.throws(() => RC.recordPayment(db, acc, eo[0].id, { amount: '8000', paid_date: D }), /bill amount first/);
+  ['7800', '8350', '9100'].forEach((a, i) => RC.updateOccurrence(db, acc, eo[i].id, { actual_amount: a }));
+  RC.recordPayment(db, acc, eo[0].id, { amount: '7800', paid_date: D });
+  assert.deepEqual(RC.getRecurring(db, acc, elec.id).occurrences.filter((o) => o.due_date <= D).reverse().map((o) => [o.payable_h, o.status]), [[780000, 'PAID'], [835000, 'OVERDUE'], [910000, eo[2].due_date < D ? 'OVERDUE' : 'DUE']]);
+  assert.throws(() => RC.updateOccurrence(db, acc, eo[0].id, { actual_amount: '7000' }), /already paid/);
+
+  // the payables calendar shows them with everything else that is owed
+  const pay = PY.payables(db, acc);
+  const rec = pay.rows.filter((x) => x.kind === 'RECURRING');
+  assert.ok(rec.some((x) => x.bucket === 'OVERDUE' && x.amount_h === 835000 && x.supplier_name === 'SEC'));
+  assert.ok(rec.some((x) => x.stage === 'PART_PAID' && x.amount_h === 1000000));
+  assert.equal(pay.recurring_h, rec.reduce((a, x) => a + x.amount_h, 0));
+  const lst = RC.listOccurrences(db, cfo, {});
+  assert.equal(lst.totals.overdue_h, 835000 + (eo[2].due_date < D ? 910000 : 0));
+  assert.equal(RC.listOccurrences(db, cfo, { view: 'PAID' }).rows.length, 1);
+
+  // switching off keeps the history and removes only untouched future periods
+  const before = RC.getRecurring(db, acc, elec.id).occurrences.length;
+  assert.throws(() => RC.setRecurringActive(db, acc, elec.id, { active: false }), /Reason is required/);
+  RC.setRecurringActive(db, acc, elec.id, { active: false, reason: 'Meter closed' });
+  const off = RC.getRecurring(db, acc, elec.id);
+  assert.equal(off.active, 0);
+  assert.equal(off.occurrences.length, 3); assert.ok(before > 3);
+  assert.equal(off.occurrences.filter((o) => o.paid_h > 0).length, 1);
+  RC.setRecurringActive(db, acc, elec.id, { active: true });
+  assert.ok(RC.getRecurring(db, acc, elec.id).occurrences.length > 3);
+  // by hand: one extra due payment, then cancelled with a reason
+  const extra = RC.addOccurrence(db, acc, rent.id, { due_date: S.addDays(D, 10), expected_amount: '500', notes: 'Maintenance fee' });
+  assert.throws(() => RC.addOccurrence(db, acc, rent.id, { due_date: S.addDays(D, 10) }), /already has/);
+  RC.cancelOccurrence(db, acc, extra.id, { reason: 'Waived' });
+  assert.equal(RC.getOccurrence(db, acc, extra.id).status, 'CANCELLED');
+  assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action LIKE 'DUE_PAYMENT%' OR action LIKE 'RECURRING%' OR action LIKE 'COST_CENTER%'").get().n >= 12);
+});

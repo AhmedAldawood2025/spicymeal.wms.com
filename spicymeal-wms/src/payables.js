@@ -56,6 +56,11 @@ function payables(db, user) {
       due_date: j.payment_terms_days != null && j.done_date ? addDays(j.done_date, j.payment_terms_days) : null,
       amount_h: withVat(j.cost_h, bp), estimated: true, stage: j.matched_at ? 'CHECKED' : !j.invoice_no ? 'NEEDS_DETAILS' : 'TO_CHECK' });
   }
+  // recurring payments (rent, salaries, bills…): everything overdue and what falls due in the next 30 days
+  for (const o of require('./recurring').openForPayables(db, t)) {
+    rows.push({ kind: 'RECURRING', ref: o.code, href: `due-payments/${o.id}`, supplier_id: o.supplier_id, supplier_name: o.payee, title: o.name, due_date: o.due_date, amount_h: o.outstanding_h,
+      estimated: o.estimated, stage: o.estimated ? 'ESTIMATE' : o.paid_h > 0 ? 'PART_PAID' : 'TO_PAY' });
+  }
   const week = addDays(t, 6), next = addDays(t, 13);
   for (const r of rows) r.bucket = !r.due_date ? 'NO_DATE' : r.due_date < t ? 'OVERDUE' : r.due_date <= week ? 'THIS_WEEK' : r.due_date <= next ? 'NEXT_WEEK' : 'LATER';
   rows.sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.supplier_name.localeCompare(b.supplier_name));
@@ -66,12 +71,13 @@ function payables(db, user) {
   for (const r of rows) {
     buckets[r.bucket].count++; buckets[r.bucket].amount_h += r.amount_h || 0; total += r.amount_h || 0;
     if (r.amount_h == null) unpriced++;
-    const g = sup.get(r.supplier_id) || { supplier_id: r.supplier_id, supplier_name: r.supplier_name, count: 0, amount_h: 0, overdue_h: 0, next_due: null };
+    const key = r.supplier_id ?? `x:${r.supplier_name}`;
+    const g = sup.get(key) || { supplier_id: r.supplier_id, supplier_name: r.supplier_name, count: 0, amount_h: 0, overdue_h: 0, next_due: null };
     g.count++; g.amount_h += r.amount_h || 0; if (r.bucket === 'OVERDUE') g.overdue_h += r.amount_h || 0;
     if (r.due_date && (!g.next_due || r.due_date < g.next_due)) g.next_due = r.due_date;
-    sup.set(r.supplier_id, g);
+    sup.set(key, g);
   }
-  return { today: t, vat_rate_bp: bp, rows, buckets, total_h: total, unpriced, by_supplier: [...sup.values()].sort((a, b) => b.amount_h - a.amount_h),
+  return { today: t, vat_rate_bp: bp, rows, buckets, total_h: total, unpriced, recurring_h: rows.filter((r) => r.kind === 'RECURRING').reduce((a, r) => a + r.amount_h, 0), by_supplier: [...sup.values()].sort((a, b) => b.amount_h - a.amount_h),
     no_terms: db.prepare('SELECT COUNT(*) n FROM suppliers WHERE active=1 AND payment_terms_days IS NULL').get().n };
 }
 

@@ -468,6 +468,123 @@ CREATE TABLE IF NOT EXISTS budgets (
   set_at TEXT NOT NULL,
   UNIQUE (month, area)
 );
+-- Recurring payments (v12): cost centers come only from an imported file; a recurring payment is the
+-- definition, each due period is its own row, and every payment made against a period is kept.
+CREATE TABLE IF NOT EXISTS expense_categories (
+  id INTEGER PRIMARY KEY,
+  parent_id INTEGER REFERENCES expense_categories(id),
+  name_en TEXT NOT NULL COLLATE NOCASE,
+  name_ar TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_expcat ON expense_categories(COALESCE(parent_id, 0), name_en);
+CREATE TABLE IF NOT EXISTS cost_center_imports (
+  id INTEGER PRIMARY KEY,
+  file_name TEXT NOT NULL,
+  sheet_name TEXT,
+  total_rows INTEGER NOT NULL,
+  created_count INTEGER NOT NULL,
+  updated_count INTEGER NOT NULL,
+  unchanged_count INTEGER NOT NULL,
+  skipped_count INTEGER NOT NULL,
+  rejected_count INTEGER NOT NULL,
+  imported_by INTEGER NOT NULL REFERENCES users(id),
+  imported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cost_centers (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(code) BETWEEN 1 AND 50),   -- exactly as in the file, leading zeros kept
+  name TEXT NOT NULL,
+  department TEXT,
+  branch TEXT,
+  description TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_import_id INTEGER REFERENCES cost_center_imports(id),
+  updated_import_id INTEGER REFERENCES cost_center_imports(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cost_center_import_rows (
+  id INTEGER PRIMARY KEY,
+  import_id INTEGER NOT NULL REFERENCES cost_center_imports(id),
+  row_number INTEGER NOT NULL,
+  code TEXT,
+  name TEXT,
+  outcome TEXT NOT NULL CHECK (outcome IN ('CREATED','UPDATED','UNCHANGED','SKIPPED','REJECTED')),
+  message TEXT,
+  cost_center_id INTEGER REFERENCES cost_centers(id)
+);
+CREATE INDEX IF NOT EXISTS ix_ccrows ON cost_center_import_rows(import_id);
+CREATE TABLE IF NOT EXISTS recurring_payments (
+  id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE,
+  name TEXT NOT NULL,
+  category_id INTEGER NOT NULL REFERENCES expense_categories(id),
+  subcategory_id INTEGER REFERENCES expense_categories(id),
+  supplier_id INTEGER REFERENCES suppliers(id),
+  beneficiary TEXT,                                -- who is paid, when it is not a supplier on file
+  supplier_reference TEXT,                         -- account / contract / subscriber number
+  description TEXT,
+  payment_type TEXT NOT NULL CHECK (payment_type IN ('FIXED','VARIABLE')),
+  frequency TEXT NOT NULL CHECK (frequency IN ('WEEKLY','BIWEEKLY','MONTHLY','QUARTERLY','SEMIANNUAL','ANNUAL','CUSTOM')),
+  interval_count INTEGER CHECK (interval_count IS NULL OR interval_count BETWEEN 1 AND 3650),
+  interval_unit TEXT CHECK (interval_unit IS NULL OR interval_unit IN ('day','week','month')),
+  expected_amount_h INTEGER NOT NULL CHECK (expected_amount_h >= 0),
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  generate_from TEXT NOT NULL,
+  cost_center_id INTEGER REFERENCES cost_centers(id),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('BANK_TRANSFER','SADAD','DIRECT_DEBIT','CHEQUE','CARD','CASH','OTHER')),
+  notes TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  deactivated_at TEXT,
+  deactivated_by INTEGER REFERENCES users(id),
+  deactivate_reason TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (supplier_id IS NOT NULL OR beneficiary IS NOT NULL),
+  CHECK (end_date IS NULL OR end_date >= start_date)
+);
+CREATE TABLE IF NOT EXISTS payment_occurrences (
+  id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE,
+  recurring_payment_id INTEGER NOT NULL REFERENCES recurring_payments(id),
+  origin TEXT NOT NULL CHECK (origin IN ('SCHEDULE','MANUAL')),
+  scheduled_date TEXT NOT NULL,
+  period_key TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  expected_amount_h INTEGER NOT NULL CHECK (expected_amount_h >= 0),
+  actual_amount_h INTEGER CHECK (actual_amount_h IS NULL OR actual_amount_h >= 0),   -- this period's real bill, once known
+  notes TEXT,
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  cancel_reason TEXT,
+  cancelled_by INTEGER REFERENCES users(id),
+  cancelled_at TEXT,
+  user_modified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (recurring_payment_id, scheduled_date)
+);
+CREATE INDEX IF NOT EXISTS ix_occ_due ON payment_occurrences(due_date);
+CREATE TABLE IF NOT EXISTS occurrence_payments (
+  id INTEGER PRIMARY KEY,
+  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  paid_date TEXT NOT NULL,
+  amount_h INTEGER NOT NULL CHECK (amount_h > 0),
+  method TEXT NOT NULL,
+  reference TEXT,
+  note TEXT,
+  recorded_by INTEGER NOT NULL REFERENCES users(id),
+  recorded_at TEXT NOT NULL,
+  reversed_at TEXT,
+  reversed_by INTEGER REFERENCES users(id),
+  reverse_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_occpay ON occurrence_payments(occurrence_id);
+-- A payment is never deleted: a mistake is reversed, with the reason kept.
+CREATE TRIGGER IF NOT EXISTS occpay_no_delete BEFORE DELETE ON occurrence_payments
+BEGIN SELECT RAISE(ABORT, 'payments are never deleted'); END;
 CREATE TABLE IF NOT EXISTS recipes (
   id INTEGER PRIMARY KEY,
   output_item_id INTEGER NOT NULL REFERENCES items(id),
@@ -793,6 +910,16 @@ function seedV4(db) {
   });
 }
 
+// Default expense categories — only when the table is empty.
+function seedExpenseCategories(db) {
+  if (db.prepare('SELECT COUNT(*) n FROM expense_categories').get().n) return;
+  const ins = db.prepare('INSERT INTO expense_categories (parent_id, name_en, name_ar, sort_order) VALUES (?,?,?,?)');
+  seed.EXPENSE_CATEGORIES.forEach(([en, ar, subs], i) => {
+    const pid = Number(ins.run(null, en, ar, i + 1).lastInsertRowid);
+    subs.forEach(([sen, sar], j) => ins.run(pid, sen, sar, j + 1));
+  });
+}
+
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -808,6 +935,7 @@ function openDb(file) {
   ensureLateColumns(db);
   const seeded = seedMasterData(db);
   seedFactory(db);
+  seedExpenseCategories(db);
   const itemsSynced = syncItems(db);
   if (version < 3) seedDriverLogins(db);
   if (version < 4) seedV4(db);

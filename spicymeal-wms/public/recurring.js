@@ -1,0 +1,371 @@
+'use strict';
+/* Recurring payments: the register, its due periods and payments, cost centers (imported from a file)
+   and expense categories. Accounts and the CFO work here; the administrator imports cost centers,
+   manages categories and can read everything. */
+const RC_FREQ = { WEEKLY: 'Weekly', BIWEEKLY: 'Every 2 weeks', MONTHLY: 'Monthly', QUARTERLY: 'Every 3 months', SEMIANNUAL: 'Every 6 months', ANNUAL: 'Yearly', CUSTOM: 'Custom' };
+const RC_METHOD = { BANK_TRANSFER: 'Bank transfer', SADAD: 'SADAD', DIRECT_DEBIT: 'Direct debit', CHEQUE: 'Cheque', CARD: 'Card', CASH: 'Cash', OTHER: 'Other' };
+const RC_STATUS = { UPCOMING: ['Upcoming', 'b-DRAFT'], DUE: ['Due', 'b-ACCEPTED'], PARTIALLY_PAID: ['Partly paid', 'b-SUBMITTED'], PAID: ['Paid', 'b-RECEIVED'], OVERDUE: ['Overdue', 'b-REJECTED'], CANCELLED: ['Cancelled', 'b-DRAFT'] };
+const RC_UNIT = { day: 'day(s)', week: 'week(s)', month: 'month(s)' };
+const rcBadge = (o) => `<span class="badge ${RC_STATUS[o.status][1]}">${RC_STATUS[o.status][0]}</span>${o.overdue && o.status === 'PARTIALLY_PAID' ? ' <span class="badge b-REJECTED">Overdue</span>' : ''}`;
+const catName = (en, ar) => (en ? `<span data-noi18n>${esc(LANG === 'ar' && ar ? ar : en)}</span>` : '');
+const catText = (en, ar) => (LANG === 'ar' && ar ? ar : en) || '';
+const rcFreq = (d) => (d.frequency === 'CUSTOM' ? `<span>Every</span> <span data-noi18n>${d.interval_count}</span> <span>${RC_UNIT[d.interval_unit]}</span>` : `<span>${RC_FREQ[d.frequency]}</span>`);
+const rcPeriod = (o) => (/^\d{4}-\d{2}$/.test(o.period_key) ? monthName(o.period_key) : /^\d{4}-\d{2}-\d{2}$/.test(o.period_key) ? fmtDate(o.period_key) : `<span data-noi18n>${esc(o.period_key)}</span>`);
+const rcAmount = (o) => `<b>${sar(o.payable_h)}</b>${o.estimated ? ' <span class="muted">estimate</span>' : ''}`;
+const rcType = (t) => (t === 'FIXED' ? 'Fixed' : 'Variable');
+const ccLabel = (c) => `${c.code} · ${c.name}`;
+const canPay = () => isAcc() || isCfo();
+
+// ───────────────────────── recurring payments: list ─────────────────────────
+async function Recurring(main, _p, query) {
+  const status = query.status ?? 'active';
+  const [r, cats] = await Promise.all([GET('/api/recurring?' + qs({ status, category_id: query.category_id || '', search: query.search || '' })), GET('/api/expense-categories')]);
+  const s = r.summary;
+  main.innerHTML = head('Recurring Payments', 'Rent, salaries, bills, government fees and every other payment that repeats', `${r.can_edit ? '<a class="btn primary" href="#/recurring/new">Add recurring payment</a>' : ''}${exportBtns()}`) + `<div class="stack">
+    <div class="tiles">
+      <div class="card tile"><div class="v">${s.active}</div><div class="l">Active recurring payments</div></div>
+      <div class="card tile money-t"><div class="v">${sar(s.monthly_h)}</div><div class="l">Expected each month (SAR)</div></div>
+      <div class="card tile money-t"><div class="v">${sar(s.annual_h)}</div><div class="l">Expected each year (SAR)</div></div>
+      <a class="card tile" href="#/cost-centers"><div class="v">${s.cost_centers}</div><div class="l">Active cost centers</div></a></div>
+    ${s.cost_centers ? '' : `<div class="note warn no-print"><b>No cost centers yet.</b> <span>They are imported from your Excel file by the administrator.</span> <a href="#/cost-centers">Cost Centers</a></div>`}
+    ${s.variable ? `<div class="muted"><span data-noi18n>${s.variable}</span> variable payment(s): their expected amount is only an estimate until each period’s bill is entered.</div>` : ''}
+    ${filterForm('rf', `<label class="f">Status<select class="input" name="status">${opt('active', 'Active', status)}${opt('inactive', 'Switched off', status)}${opt('all', 'All', status)}</select></label>
+      <label class="f">Category<select class="input" name="category_id"><option value="">All</option>${cats.categories.map((c) => `<option value="${c.id}" ${String(c.id) === query.category_id ? 'selected' : ''} data-noi18n>${esc(catText(c.name_en, c.name_ar))}</option>`).join('')}</select></label>
+      <label class="f">Search<input class="input" name="search" value="${esc(query.search || '')}" placeholder="Name, code or who is paid"></label>`)}
+    <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Payment</th><th>Paid to</th><th>Category</th><th>Cost center</th><th>How often</th><th class="num">Expected SAR</th><th>Next due</th><th>Last paid</th></tr></thead><tbody>
+      ${r.rows.map((d) => `<tr class="click ${d.overdue ? 'warnrow' : ''}" data-href="#/recurring/${d.id}"><td><b>${esc(d.name)}</b> <span class="code">${esc(d.code)}</span>${d.active ? '' : ' <span class="badge b-DRAFT">Switched off</span>'}</td>
+        <td>${esc(d.payee)}</td><td>${catName(d.category_en, d.category_ar)}${d.subcategory_en ? `<div class="muted">${catName(d.subcategory_en, d.subcategory_ar)}</div>` : ''}</td>
+        <td>${d.cc_code ? `<span data-noi18n>${esc(d.cc_code)}</span><div class="muted">${esc(d.cc_name)}</div>` : '<span class="muted">—</span>'}</td>
+        <td>${rcFreq(d)}<div class="muted">${rcType(d.payment_type)}</div></td><td class="num"><b>${sar(d.expected_amount_h)}</b></td>
+        <td class="${d.overdue ? 'neg' : ''}">${d.next_due ? fmtDate(d.next_due) : '—'}${d.overdue ? `<div><span data-noi18n>${d.overdue}</span> overdue</div>` : ''}</td><td>${d.last_paid ? fmtDate(d.last_paid) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">${status === 'active' && !query.search && !query.category_id ? 'No recurring payments yet.' : 'Nothing matches.'}</div>`}</div></div>`;
+  onFilter(main, 'rf', '#/recurring');
+  clickRows(main);
+  wireExport(main, `recurring-payments-${r.today}`, () => [{ name: 'Recurring payments', header: ['Code', 'Payment', 'Paid to', 'Category', 'Subcategory', 'Cost center', 'Type', 'How often', 'Expected SAR', 'Each month SAR', 'Start', 'End', 'Next due', 'Last paid', 'Status'],
+    rows: r.rows.map((d) => [d.code, d.name, d.payee, d.category_en, d.subcategory_en || '', d.cc_code ? ccLabel({ code: d.cc_code, name: d.cc_name }) : '', rcType(d.payment_type), d.frequency === 'CUSTOM' ? `Every ${d.interval_count} ${d.interval_unit}` : RC_FREQ[d.frequency],
+      sarNum(d.expected_amount_h), sarNum(d.monthly_h), d.start_date, d.end_date || '', d.next_due || '', d.last_paid || '', d.active ? 'Active' : 'Switched off']) }]);
+}
+
+// ───────────────────────── recurring payments: add / edit ─────────────────────────
+async function RecurringForm(main, { id }) {
+  const [o, d] = await Promise.all([GET('/api/recurring/options'), id ? GET('/api/recurring/' + id) : null]);
+  if (!canPay()) { location.hash = id ? `#/recurring/${id}` : '#/recurring'; return; }
+  const v = d || { payment_type: 'FIXED', frequency: 'MONTHLY', payment_method: 'BANK_TRANSFER', start_date: '', interval_unit: 'month' };
+  const cats = o.categories.filter((c) => c.active || c.id === v.category_id);
+  const sups = d && d.supplier_id && !o.suppliers.some((s) => s.id === d.supplier_id) ? [...o.suppliers, { id: d.supplier_id, supplier_name: d.payee }] : o.suppliers;
+  const ccs = d && d.cost_center_id && !o.cost_centers.some((c) => c.id === d.cost_center_id) ? [...o.cost_centers, { id: d.cost_center_id, code: d.cc_code, name: d.cc_name }] : o.cost_centers;
+  const locked = d?.schedule_locked;
+  main.innerHTML = head(d ? `Edit ${esc(d.name)}` : 'Add recurring payment', d ? `<span class="code">${esc(d.code)}</span>` : 'The payment is set up once; each due period is then created for you', `<a class="btn" href="#/recurring${d ? '/' + d.id : ''}">Cancel</a>`) + `
+    <form class="card card-b stack" id="rpf" style="max-width:900px">
+      ${locked ? '<div class="note warn">Payments are already recorded against this schedule, so its start date and frequency cannot change.</div>' : ''}
+      <div class="form-grid">
+        <label class="f full">Payment name<input class="input" name="name" maxlength="120" required value="${esc(v.name || '')}" placeholder="For example: Rent – Jish branch"></label>
+        <label class="f">Category<select class="input" name="category_id" required><option value="">Choose…</option>${cats.map((c) => `<option value="${c.id}" ${c.id === v.category_id ? 'selected' : ''} data-noi18n>${esc(catText(c.name_en, c.name_ar))}</option>`).join('')}</select></label>
+        <label class="f">Subcategory<select class="input" name="subcategory_id"></select></label>
+        <label class="f">Paid to (supplier)<select class="input" name="supplier_id"><option value="">Not a supplier on file</option>${sups.map((s) => opt(s.id, s.supplier_name, v.supplier_id)).join('')}</select></label>
+        <label class="f" id="benf">Paid to (name)<input class="input" name="beneficiary" maxlength="200" value="${esc(v.beneficiary || '')}" placeholder="Landlord, authority, company…"></label>
+        <label class="f">Account / contract number<input class="input" name="supplier_reference" maxlength="100" value="${esc(v.supplier_reference || '')}"></label>
+        <label class="f">Type<select class="input" name="payment_type">${opt('FIXED', 'Fixed — the same amount every time', v.payment_type)}${opt('VARIABLE', 'Variable — the bill changes every time', v.payment_type)}</select></label>
+        <label class="f"><span id="amtl">Amount (SAR)</span><input class="input" name="expected_amount" inputmode="decimal" value="${sarIn(v.expected_amount_h)}"></label>
+        <label class="f">How often<select class="input" name="frequency" ${locked ? 'disabled' : ''}>${Object.entries(RC_FREQ).map(([k, l]) => opt(k, l, v.frequency)).join('')}</select></label>
+        <label class="f cust">Every<input class="input" name="interval_count" type="number" min="1" max="3650" value="${v.interval_count || 1}" ${locked ? 'disabled' : ''}></label>
+        <label class="f cust">Unit<select class="input" name="interval_unit" ${locked ? 'disabled' : ''}>${opt('day', 'Days', v.interval_unit)}${opt('week', 'Weeks', v.interval_unit)}${opt('month', 'Months', v.interval_unit)}</select></label>
+        <label class="f">First due date<input class="input" type="date" name="start_date" required value="${v.start_date || ''}" ${locked ? 'disabled' : ''}></label>
+        <label class="f">Last date (optional)<input class="input" type="date" name="end_date" value="${v.end_date || ''}"></label>
+        <label class="f">Cost center<select class="input" name="cost_center_id"><option value="">${ccs.length ? 'Not set' : 'No cost centers imported yet'}</option>${ccs.map((c) => `<option value="${c.id}" ${c.id === v.cost_center_id ? 'selected' : ''} data-noi18n>${esc(ccLabel(c))}</option>`).join('')}</select></label>
+        <label class="f">Payment method<select class="input" name="payment_method">${o.methods.map((m) => opt(m, RC_METHOD[m], v.payment_method)).join('')}</select></label>
+        <label class="f full">Description<input class="input" name="description" maxlength="500" value="${esc(v.description || '')}"></label>
+        <label class="f full">Notes<textarea class="input" name="notes" rows="2" maxlength="1000">${esc(v.notes || '')}</textarea></label>
+      </div>
+      ${d ? '' : '<label id="bfl" class="row" style="gap:8px;align-items:center" hidden><input type="checkbox" name="backfill"> <span>Also create the past periods since the first due date (to enter history)</span></label>'}
+      <div class="muted" id="sched"></div>
+      <div class="row"><div class="grow muted">Due periods are created <span data-noi18n>${o.horizon_days}</span> days ahead, automatically.</div><button class="btn primary">${d ? 'Save changes' : 'Add recurring payment'}</button></div>
+    </form>`;
+  const f = $('#rpf', main), today = d?.today || new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  const subs = () => { const c = o.categories.find((x) => String(x.id) === f.category_id.value);
+    f.subcategory_id.innerHTML = '<option value="">—</option>' + (c ? c.subs.filter((x) => x.active || x.id === v.subcategory_id).map((x) => `<option value="${x.id}" ${x.id === v.subcategory_id ? 'selected' : ''} data-noi18n>${esc(catText(x.name_en, x.name_ar))}</option>`).join('') : ''); };
+  const sync = () => {
+    $('#benf', main).hidden = !!f.supplier_id.value;
+    $$('.cust', main).forEach((e) => { e.hidden = f.frequency.value !== 'CUSTOM'; });
+    $('#amtl', main).textContent = f.payment_type.value === 'FIXED' ? 'Amount (SAR)' : 'Estimated amount (SAR)';
+    const bf = $('#bfl', main); if (bf) bf.hidden = !(f.start_date.value && f.start_date.value < today);
+  };
+  subs(); sync();
+  f.category_id.onchange = subs;
+  f.addEventListener('change', sync);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(f));
+    if (locked) Object.assign(body, { frequency: d.frequency, interval_count: d.interval_count, interval_unit: d.interval_unit, start_date: d.start_date });
+    body.backfill = body.backfill === 'on';
+    await busy($('button.primary', f), async () => {
+      const r = await api(d ? 'PUT' : 'POST', '/api/recurring' + (d ? '/' + d.id : ''), body);
+      toast(d ? 'Saved' : 'Recurring payment added'); location.hash = `#/recurring/${r.id}`;
+    });
+  };
+}
+
+// ───────────────────────── recurring payments: one payment ─────────────────────────
+const occTable = (rows, withName) => `<div class="tbl-wrap"><table class="t"><thead><tr><th>Due</th>${withName ? '<th>Payment</th><th>Paid to</th>' : ''}<th>Period</th><th>Status</th><th class="num">Amount SAR</th><th class="num">Paid</th><th class="num">Still to pay</th>${withName ? '<th>Cost center</th>' : '<th>Reference</th>'}</tr></thead><tbody>
+  ${rows.map((o) => `<tr class="click ${o.overdue ? 'warnrow' : ''}" data-href="#/due-payments/${o.id}"><td class="${o.overdue ? 'neg' : ''}">${fmtDate(o.due_date)}${o.days_overdue ? `<div><span data-noi18n>${o.days_overdue}</span> day(s) late</div>` : ''}</td>
+    ${withName ? `<td><b>${esc(o.name)}</b><div class="muted">${catName(o.category_en, o.category_ar)}</div></td><td>${esc(o.payee)}</td>` : ''}
+    <td>${rcPeriod(o)}</td><td>${rcBadge(o)}</td><td class="num">${rcAmount(o)}</td><td class="num">${o.paid_h ? sar(o.paid_h) : '—'}</td><td class="num">${o.cancelled || o.status === 'PAID' ? '—' : `<b>${sar(o.outstanding_h)}</b>`}</td>
+    ${withName ? `<td>${o.cc_code ? `<span data-noi18n>${esc(o.cc_code)}</span>` : '<span class="muted">—</span>'}</td>` : `<td><span class="code">${esc(o.code)}</span></td>`}</tr>`).join('')}</tbody></table></div>`;
+
+async function RecurringDetail(main, { id }) {
+  const d = await GET('/api/recurring/' + id);
+  const kv = (k, val) => `<div><div class="k">${k}</div><div>${val || '<span class="muted">—</span>'}</div></div>`;
+  const open = d.occurrences.filter((o) => !o.cancelled && o.status !== 'PAID');
+  main.innerHTML = head(esc(d.name), `<span class="code">${esc(d.code)}</span> · <span data-noi18n>${esc(d.payee)}</span> · ${d.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}`,
+    `<a class="btn" href="#/recurring">All recurring payments</a>${d.can_edit ? `<a class="btn" href="#/recurring/${d.id}/edit">Edit</a><button class="btn ${d.active ? 'danger' : 'primary'}" id="tog">${d.active ? 'Switch off' : 'Switch on again'}</button>` : ''}`) + `<div class="stack">
+    ${d.active ? '' : `<div class="note warn">Switched off${d.deactivate_reason ? `: ${esc(d.deactivate_reason)}` : ''}. Its history is kept; no new due periods are created.</div>`}
+    ${d.cost_center_id && !d.cc_active ? '<div class="note warn">The cost center of this payment is switched off.</div>' : ''}
+    <div class="card card-b doc"><div class="form-grid">
+      ${kv('Category', `${catName(d.category_en, d.category_ar)}${d.subcategory_en ? ` · ${catName(d.subcategory_en, d.subcategory_ar)}` : ''}`)}
+      ${kv('Type', rcType(d.payment_type))}
+      ${kv(d.payment_type === 'FIXED' ? 'Amount (SAR)' : 'Estimated amount (SAR)', `<b>${sar(d.expected_amount_h)}</b>`)}
+      ${kv('How often', rcFreq(d))}
+      ${kv('First due date', fmtDate(d.start_date))}
+      ${kv('Last date', d.end_date ? fmtDate(d.end_date) : '<span class="muted">No end</span>')}
+      ${kv('Cost center', d.cc_code ? `<span data-noi18n>${esc(ccLabel({ code: d.cc_code, name: d.cc_name }))}</span>` : '')}
+      ${kv('Payment method', RC_METHOD[d.payment_method])}
+      ${kv('Account / contract number', d.supplier_reference ? `<span data-noi18n>${esc(d.supplier_reference)}</span>` : '')}
+      ${kv('Expected each month (SAR)', sar(d.monthly_h))}
+      ${d.description ? `<div class="full">${kv('Description', esc(d.description))}</div>` : ''}${d.notes ? `<div class="full">${kv('Notes', esc(d.notes))}</div>` : ''}
+    </div>${d.upcoming_dates.length ? `<div class="muted" style="margin-top:12px"><span>Next dates</span>: <span data-noi18n>${d.upcoming_dates.map(fmtDate).join(' · ')}</span></div>` : ''}</div>
+    <div class="card"><div class="card-h"><h2>Due periods</h2><div class="row"><span class="muted"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(open.reduce((a, o) => a + o.outstanding_h, 0))}</b></span>${d.can_edit ? '<button class="btn no-print" id="addo">Add a due payment by hand</button>' : ''}</div></div>
+      ${d.occurrences.length ? occTable(d.occurrences, false) : '<div class="empty">No due periods yet.</div>'}</div></div>`;
+  clickRows(main);
+  const tog = $('#tog', main);
+  if (tog) tog.onclick = async () => {
+    if (d.active) {
+      const reason = await modal({ title: `Switch off ${d.name}?`, body: 'Its history stays. Future due periods that nobody has touched are removed.', ok: 'Switch off', okClass: 'danger', input: 'Reason' });
+      if (!reason) return;
+      await busy(tog, async () => { await api('POST', `/api/recurring/${d.id}/active`, { active: false, reason }); toast('Switched off'); router(); });
+    } else await busy(tog, async () => { await api('POST', `/api/recurring/${d.id}/active`, { active: true }); toast('Switched on'); router(); });
+  };
+  const add = $('#addo', main);
+  if (add) add.onclick = async () => {
+    const val = await formModal({ title: 'Add a due payment by hand', ok: 'Add', fields: [{ name: 'due_date', label: 'Due date', type: 'date', required: true }, { name: 'expected_amount', label: 'Amount (SAR)', value: sarIn(d.expected_amount_h), attrs: 'inputmode="decimal"' }, { name: 'notes', label: 'Notes', full: true }] });
+    if (!val) return;
+    try { await api('POST', `/api/recurring/${d.id}/due-payments`, val); toast('Added'); router(); } catch (err) { toast(err.message, true); }
+  };
+}
+
+// ───────────────────────── due payments ─────────────────────────
+async function DuePayments(main, _p, query) {
+  const view = query.view || 'OPEN';
+  const r = await GET('/api/due-payments?' + qs({ view, from: query.from || '', to: query.to || '' }));
+  const t = r.totals;
+  main.innerHTML = head('Due Payments', `Every due period of the recurring payments · today ${fmtDate(r.today)}`, exportBtns()) + `<div class="stack">
+    <div class="tiles">
+      <a class="card tile money-t ${t.overdue ? 'hot' : ''}" href="#/due-payments?view=OVERDUE"><div class="v">${sar(t.overdue_h)}</div><div class="l"><span>Overdue</span> · <span data-noi18n>${t.overdue}</span></div></a>
+      <div class="card tile money-t"><div class="v">${sar(t.week_h)}</div><div class="l">Due in the next 7 days (SAR)</div></div>
+      <div class="card tile money-t"><div class="v">${sar(t.month_h)}</div><div class="l">Due in the next 30 days (SAR)</div></div>
+      <div class="card tile money-t"><div class="v">${sar(t.open_h)}</div><div class="l">All open due payments (SAR)</div></div></div>
+    ${t.estimates ? `<div class="note warn no-print"><b><span data-noi18n>${t.estimates}</span> open period(s) of variable payments still show an estimate.</b> <span>Enter the bill amount when the bill arrives.</span></div>` : ''}
+    ${filterForm('df', `<label class="f">Show<select class="input" name="view">${opt('OPEN', 'Still to pay', view)}${opt('OVERDUE', 'Overdue', view)}${opt('PAID', 'Paid', view)}${opt('CANCELLED', 'Cancelled', view)}${opt('ALL', 'All', view)}</select></label>
+      <label class="f">Due from<input class="input" type="date" name="from" value="${esc(query.from || '')}"></label><label class="f">Due to<input class="input" type="date" name="to" value="${esc(query.to || '')}"></label>`)}
+    <div class="card">${r.rows.length ? occTable(r.rows, true) : '<div class="empty">Nothing to show.</div>'}</div></div>`;
+  onFilter(main, 'df', '#/due-payments');
+  clickRows(main);
+  wireExport(main, `due-payments-${r.today}`, () => [{ name: 'Due payments', header: ['Reference', 'Due', 'Payment', 'Paid to', 'Category', 'Cost center', 'Period', 'Status', 'Amount SAR', 'Estimate', 'Paid SAR', 'Still to pay SAR', 'Last paid'],
+    rows: r.rows.map((o) => [o.code, o.due_date, o.name, o.payee, o.category_en, o.cc_code || '', o.period_key, RC_STATUS[o.status][0], sarNum(o.payable_h), o.estimated ? 'Yes' : '', sarNum(o.paid_h), sarNum(o.outstanding_h), o.last_paid || '']) }]);
+}
+
+async function DuePaymentDetail(main, { id }) {
+  const o = await GET('/api/due-payments/' + id);
+  const kv = (k, val) => `<div><div class="k">${k}</div><div>${val || '<span class="muted">—</span>'}</div></div>`;
+  const acts = [];
+  if (o.can_edit && !o.cancelled) {
+    if (o.status !== 'PAID') acts.push(`<button class="btn ${o.estimated ? '' : 'primary'}" id="pay">Record a payment</button>`);
+    acts.push(`<button class="btn ${o.estimated ? 'primary' : ''}" id="bill">${o.payment_type === 'VARIABLE' ? (o.estimated ? 'Enter the bill amount' : 'Change the bill amount') : 'Change amount or date'}</button>`);
+    if (!o.paid_h) acts.push('<button class="btn danger" id="cx">Cancel this due payment</button>');
+  }
+  if (o.can_edit && o.cancelled) acts.push('<button class="btn" id="rs">Restore</button>');
+  main.innerHTML = head(`${esc(o.name)} — ${rcPeriod(o)}`, `<span class="code">${esc(o.code)}</span> · <span data-noi18n>${esc(o.payee)}</span> · ${rcBadge(o)}`, `<a class="btn" href="#/due-payments">All due payments</a><a class="btn" href="#/recurring/${o.recurring_payment_id}">The recurring payment</a>`) + `<div class="stack">
+    ${o.cancelled ? `<div class="note warn">Cancelled: ${esc(o.cancel_reason || '')}</div>` : ''}
+    ${o.estimated && !o.cancelled ? '<div class="note warn">This is a variable payment. The amount shown is only an estimate — enter this period’s bill amount before recording a payment.</div>' : ''}
+    ${acts.length ? `<div class="card card-b row no-print"><div class="grow"></div>${acts.join('')}</div>` : ''}
+    <div class="card card-b doc"><div class="form-grid">
+      ${kv('Due date', `<span class="${o.overdue ? 'neg' : ''}">${fmtDate(o.due_date)}</span>${o.days_overdue ? ` <span class="neg"><span data-noi18n>${o.days_overdue}</span> day(s) late</span>` : ''}`)}
+      ${kv('Period', rcPeriod(o))}
+      ${kv(o.estimated ? 'Estimated amount (SAR)' : 'Amount to pay (SAR)', `<b>${sar(o.payable_h)}</b>`)}
+      ${o.payment_type === 'VARIABLE' && !o.estimated ? kv('Estimate was (SAR)', sar(o.expected_amount_h)) : ''}
+      ${kv('Paid (SAR)', sar(o.paid_h))}
+      ${kv('Still to pay (SAR)', `<b class="${o.outstanding_h && o.overdue ? 'neg' : ''}">${sar(o.outstanding_h)}</b>`)}
+      ${kv('Category', catName(o.category_en, o.category_ar))}
+      ${kv('Cost center', o.cc_code ? `<span data-noi18n>${esc(ccLabel({ code: o.cc_code, name: o.cc_name }))}</span>` : '')}
+      ${kv('Payment method', RC_METHOD[o.payment_method])}
+      ${o.notes ? `<div class="full">${kv('Notes', esc(o.notes))}</div>` : ''}</div></div>
+    <div class="card"><div class="card-h"><h2>Payments made</h2></div>${o.payments.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Paid on</th><th class="num">Amount SAR</th><th>Method</th><th>Reference</th><th>Note</th><th>Recorded by</th><th></th></tr></thead><tbody>
+      ${o.payments.map((p) => `<tr class="${p.reversed_at ? 'muted' : ''}"><td>${fmtDate(p.paid_date)}</td><td class="num">${p.reversed_at ? `<s>${sar(p.amount_h)}</s>` : `<b>${sar(p.amount_h)}</b>`}</td><td>${RC_METHOD[p.method] || esc(p.method)}</td><td data-noi18n>${esc(p.reference || '')}</td><td>${esc(p.note || '')}</td>
+        <td>${esc(p.by_name)}<div class="muted">${fmtTime(p.recorded_at)}</div></td>
+        <td>${p.reversed_at ? `<span class="badge b-REJECTED">Reversed</span><div class="muted">${esc(p.reversed_by_name || '')}: ${esc(p.reverse_reason || '')}</div>` : o.can_reverse ? `<button class="btn sm danger no-print" data-rev="${p.id}">Reverse</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">No payment recorded yet.</div>'}</div></div>`;
+  const on = (sel, fn) => { const b = $(sel, main); if (b) b.onclick = () => fn(b); };
+  const send = async (method, path, body, msg) => { try { await api(method, path, body); toast(msg); router(); } catch (err) { toast(err.message, true); } };
+  on('#pay', async () => {
+    if (o.estimated) return toast('Enter this period’s bill amount first — the expected amount of a variable payment is only an estimate', true);
+    const val = await formModal({ title: 'Record a payment', ok: 'Record payment', note: `<div class="muted" style="margin-bottom:10px"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(o.outstanding_h)}</b>. <span>A smaller amount is saved as a part payment.</span></div>`,
+      fields: [{ name: 'amount', label: 'Amount paid (SAR)', value: sarIn(o.outstanding_h), required: true, attrs: 'inputmode="decimal"' }, { name: 'paid_date', label: 'Paid on', type: 'date', value: o.today || new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), required: true },
+        { name: 'method', label: 'Payment method', options: Object.entries(RC_METHOD), value: o.payment_method }, { name: 'reference', label: 'Bank / transfer reference' }, { name: 'note', label: 'Note', full: true }] });
+    if (val) send('POST', `/api/due-payments/${o.id}/payments`, val, 'Payment recorded');
+  });
+  on('#bill', async () => {
+    const variable = o.payment_type === 'VARIABLE';
+    const val = await formModal({ title: variable ? 'Bill amount for this period' : 'Change amount or date', fields: [
+      variable ? { name: 'actual_amount', label: 'Bill amount (SAR)', value: sarIn(o.actual_amount_h), required: true, attrs: 'inputmode="decimal"' } : { name: 'expected_amount', label: 'Amount (SAR)', value: sarIn(o.expected_amount_h), required: true, attrs: 'inputmode="decimal"' },
+      { name: 'due_date', label: 'Due date', type: 'date', value: o.due_date, required: true }, { name: 'notes', label: 'Notes', value: o.notes || '', full: true }] });
+    if (val) send('PUT', `/api/due-payments/${o.id}`, val, 'Saved');
+  });
+  on('#cx', async () => { const reason = await modal({ title: 'Cancel this due payment?', body: 'It stays on record as cancelled and is no longer counted as owed.', ok: 'Cancel it', okClass: 'danger', cancel: 'Back', input: 'Reason' }); if (reason) send('POST', `/api/due-payments/${o.id}/cancel`, { reason }, 'Cancelled'); });
+  on('#rs', () => send('POST', `/api/due-payments/${o.id}/cancel`, { restore: true }, 'Restored'));
+  $$('[data-rev]', main).forEach((b) => { b.onclick = async () => { const reason = await modal({ title: 'Reverse this payment?', body: 'The payment stays on record, marked as reversed, and the amount becomes owed again.', ok: 'Reverse', okClass: 'danger', input: 'Reason' }); if (reason) send('POST', `/api/due-payment-entries/${b.dataset.rev}/reverse`, { reason }, 'Payment reversed'); }; });
+}
+
+// ───────────────────────── cost centers ─────────────────────────
+async function CostCenters(main, _p, query) {
+  const r = await GET('/api/cost-centers?' + qs({ search: query.search || '', status: query.status || '' }));
+  const s = r.summary;
+  main.innerHTML = head('Cost Centers', 'The branches, departments and operations that expenses are charged to', `${r.can_edit ? '<a class="btn primary" href="#/cost-centers/import">Import from Excel</a>' : ''}<a class="btn" href="#/cost-centers/imports">Import history</a>${exportBtns()}`) + `<div class="stack">
+    ${s.setup_pending ? `<div class="note warn"><b>Cost center setup is pending.</b> <span>No file has been imported yet. Cost centers are never typed in by hand or invented — they come from your own Excel or CSV file.</span>${r.can_edit ? ' <a href="#/cost-centers/import">Import from Excel</a>' : ' <span>The administrator imports the file.</span>'}</div>` : `
+    <div class="muted"><span>Active</span>: <span data-noi18n>${s.active} / ${s.total}</span>${s.last_import ? ` · <span>last import</span> <span data-noi18n>${esc(s.last_import.file_name)}</span> · ${fmtTime(s.last_import.imported_at)} · ${esc(s.last_import.by_name)}` : ''}</div>
+    ${filterForm('cf', `<label class="f">Search<input class="input" name="search" value="${esc(query.search || '')}" placeholder="Code, name, department or branch"></label>
+      <label class="f">Status<select class="input" name="status">${opt('', 'All', query.status)}${opt('active', 'Active', query.status)}${opt('inactive', 'Switched off', query.status)}</select></label>`)}
+    <div class="card">${r.cost_centers.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Name</th><th>Department</th><th>Branch</th><th>Description</th><th>Status</th><th class="num">Used by</th>${r.can_edit ? '<th></th>' : ''}</tr></thead><tbody>
+      ${r.cost_centers.map((c) => `<tr><td><b class="code" data-noi18n>${esc(c.code)}</b></td><td>${esc(c.name)}</td><td>${esc(c.department || '')}</td><td>${esc(c.branch || '')}</td><td class="muted">${esc(c.description || '')}</td>
+        <td>${c.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}</td><td class="num">${c.used || '—'}</td>${r.can_edit ? `<td><button class="btn sm no-print" data-edit="${c.id}">Edit</button></td>` : ''}</tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">Nothing matches.</div>'}</div>`}</div>`;
+  if ($('#cf', main)) onFilter(main, 'cf', '#/cost-centers');
+  main.addEventListener('click', async (e) => {
+    const c = r.cost_centers.find((x) => String(x.id) === e.target.dataset?.edit);
+    if (!c) return;
+    const val = await formModal({ title: `Cost center ${c.code}`, note: '<div class="muted" style="margin-bottom:10px">The code comes from the imported file and cannot be changed.</div>', fields: [{ name: 'name', label: 'Name', value: c.name, required: true }, { name: 'department', label: 'Department', value: c.department || '' }, { name: 'branch', label: 'Branch', value: c.branch || '' },
+      { name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }, { name: 'description', label: 'Description', value: c.description || '', full: true }] });
+    if (!val) return;
+    try { await api('PUT', '/api/cost-centers/' + c.id, { ...val, active: val.active === '1' }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  });
+  wireExport(main, 'cost-centers', () => [{ name: 'Cost Centers', header: ['CC Code', 'CC Name', 'Department', 'Branch', 'Description', 'Status'], rows: r.cost_centers.map((c) => [c.code, c.name, c.department || '', c.branch || '', c.description || '', c.active ? 'Active' : 'Inactive']) }]);
+}
+
+const CC_IMPORT_FIELDS = { code: ['cc code', 'code', 'cost center code', 'cost centre code', 'cost center', 'cc', 'cc no', 'cc number', 'الرمز', 'رمز مركز التكلفة', 'كود', 'رقم مركز التكلفة'],
+  name: ['cc name', 'name', 'cost center name', 'cost centre name', 'title', 'الاسم', 'اسم مركز التكلفة', 'مركز التكلفة'], department: ['department', 'dept', 'division', 'القسم', 'الإدارة'],
+  branch: ['branch', 'location', 'site', 'الفرع', 'الموقع'], description: ['description', 'notes', 'remarks', 'details', 'الوصف', 'ملاحظات'], status: ['status', 'active', 'state', 'الحالة'] };
+const CC_FIELD_LABEL = { code: 'CC Code', name: 'CC Name', department: 'Department', branch: 'Branch', description: 'Description', status: 'Status' };
+const CC_OUTCOME = { CREATED: ['New', 'b-RECEIVED'], UPDATED: ['Will be updated', 'b-SUBMITTED'], UNCHANGED: ['No change', 'b-DRAFT'], SKIPPED: ['Skipped', 'b-DRAFT'], REJECTED: ['Has a problem', 'b-REJECTED'] };
+const colName = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+
+async function CostCenterImport(main) {
+  if (!isAdm()) { location.hash = '#/cost-centers'; return; }
+  const st = { file: null, sheets: null, sheet: 0, header: 0, map: {}, rows: null, result: null };
+  const template = () => XLSX.download('cost-centers-import-template', [{ name: 'Cost Centers', header: ['CC Code', 'CC Name', 'Department', 'Branch', 'Description', 'Status'], rows: [] }]);
+  const draw = () => {
+    const sh = st.sheets?.[st.sheet];
+    const colOpts = (cur) => `<option value="">Not in the file</option>${sh.rows[st.header].map((h, i) => `<option value="${i}" ${String(cur) === String(i) ? 'selected' : ''} data-noi18n>${esc(colName(i))}${h ? ' · ' + esc(String(h).slice(0, 40)) : ''}</option>`).join('')}`;
+    const res = st.result;
+    main.innerHTML = head('Import Cost Centers', 'From your own Excel (.xlsx) or CSV file. Nothing is saved until you confirm.', '<a class="btn" href="#/cost-centers">Back to cost centers</a><button class="btn" id="tpl">Download the template</button>') + `<div class="stack">
+      <div class="card card-b stack"><h3 style="margin:0"><span data-noi18n>1 · </span><span>Choose the file</span></h3>
+        <input type="file" id="ccfile" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        ${st.file ? `<div class="muted"><span data-noi18n>${esc(st.file)}</span></div>` : '<div class="muted">Codes are kept exactly as they are in the file, including zeros at the start. A cost center that is already here is updated, never duplicated; one that is missing from the file is left as it is.</div>'}</div>
+      ${sh ? `<div class="card card-b stack"><h3 style="margin:0"><span data-noi18n>2 · </span><span>Tell us which column is which</span></h3>
+        <div class="form-grid">
+          ${st.sheets.length > 1 ? `<label class="f">Sheet<select class="input" id="ccsheet">${st.sheets.map((s, i) => `<option value="${i}" ${i === st.sheet ? 'selected' : ''} data-noi18n>${esc(s.name)}${s.hidden ? ' (hidden)' : ''} · ${s.rows.length}</option>`).join('')}</select></label>` : ''}
+          <label class="f">The headings are in row<select class="input" id="cchead">${sh.rows.slice(0, 20).map((_, i) => `<option value="${i}" ${i === st.header ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+          ${Object.keys(CC_FIELD_LABEL).map((k) => `<label class="f"><span><span>${CC_FIELD_LABEL[k]}</span>${k === 'code' || k === 'name' ? ' <span data-noi18n>*</span>' : ''}</span><select class="input ccmap" data-k="${k}">${colOpts(st.map[k])}</select></label>`).join('')}</div>
+        ${sh.truncated ? '<div class="note warn">The sheet is very long; only the first 5,000 rows were read.</div>' : ''}
+        <div class="tbl-wrap" style="max-height:260px;overflow:auto"><table class="t" data-noi18n><thead><tr><th>#</th>${(sh.rows[0] || []).map((_, i) => `<th>${colName(i)}</th>`).join('')}</tr></thead><tbody>
+          ${sh.rows.slice(0, 12).map((row, i) => `<tr class="${i === st.header ? 'warnrow' : ''}"><td class="muted">${i + 1}</td>${row.map((c) => `<td>${esc(String(c).slice(0, 60))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="row"><div class="grow muted">${sh.rows.length ? `<span data-noi18n>${Math.max(0, sh.rows.length - st.header - 1)}</span> row(s) under the headings` : 'This sheet is empty.'}</div><button class="btn primary" id="cccheck">Check the file</button></div></div>` : ''}
+      ${res ? `<div class="card card-b stack" id="ccres"><h3 style="margin:0"><span data-noi18n>3 · </span><span>Check, then import</span></h3>
+        <div class="tiles">${[['created', 'New'], ['updated', 'Will be updated'], ['unchanged', 'No change'], ['skipped', 'Skipped'], ['rejected', 'Have a problem']].map(([k, l]) => `<div class="card tile ${k === 'rejected' && res.summary[k] ? 'hot' : ''}"><div class="v">${res.summary[k]}</div><div class="l">${l}</div></div>`).join('')}</div>
+        ${res.summary.rejected ? '<div class="note warn"><b>Some rows have a problem.</b> <span>Correct them here and check again, tick “Skip” to leave them out, or fix the file and upload it again. Rows with a problem are never imported.</span></div>' : ''}
+        ${res.not_in_file ? `<div class="muted"><span data-noi18n>${res.not_in_file}</span> cost center(s) already here are not in this file. They stay exactly as they are.</div>` : ''}
+        <div class="tbl-wrap" style="max-height:480px;overflow:auto"><table class="t"><thead><tr><th>Row</th><th>Code</th><th>Name</th><th>Department</th><th>Branch</th><th>Result</th><th>Details</th><th>Skip</th></tr></thead><tbody>
+          ${res.rows.map((r, i) => { const bad = r.outcome === 'REJECTED' || (r.outcome === 'SKIPPED' && r.errors.length);
+            return `<tr class="${r.outcome === 'REJECTED' ? 'row-bad' : ''}"><td class="muted">${r.row_number}</td>
+            <td data-noi18n>${bad ? `<input class="input ccfix" data-i="${i}" data-k="code" value="${esc(r.code)}" style="min-width:110px">` : `<b class="code">${esc(r.code)}</b>`}</td>
+            <td data-noi18n>${bad ? `<input class="input ccfix" data-i="${i}" data-k="name" value="${esc(r.name)}" style="min-width:160px">` : esc(r.name)}</td><td data-noi18n>${esc(r.department ?? '')}</td><td data-noi18n>${esc(r.branch ?? '')}</td>
+            <td><span class="badge ${CC_OUTCOME[r.outcome][1]}">${CC_OUTCOME[r.outcome][0]}</span></td>
+            <td>${r.errors.map((x) => `<div class="neg">${esc(x)}</div>`).join('')}${r.changes.map((c) => `<div class="muted" data-noi18n>${esc(c.field)}: ${esc(c.field === 'active' ? (c.from ? 'Active' : 'Inactive') : c.from ?? '—')} → ${esc(c.field === 'active' ? (c.to ? 'Active' : 'Inactive') : c.to ?? '—')}</div>`).join('')}</td>
+            <td><input type="checkbox" class="ccskip" data-i="${i}" ${r.skip ? 'checked' : ''} aria-label="Skip"></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="row"><div class="grow"></div><button class="btn" id="ccagain">Check again</button><button class="btn primary" id="ccgo" ${res.summary.created + res.summary.updated + res.summary.unchanged ? '' : 'disabled'}><span>Import</span> <span data-noi18n>${res.summary.created + res.summary.updated}</span> <span>cost center(s)</span></button></div></div>` : ''}</div>`;
+    $('#tpl', main).onclick = template;
+    $('#ccfile', main).onchange = async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try { st.sheets = await SheetReader.read(file); } catch (err) { st.sheets = null; st.file = null; st.result = null; draw(); return toast(err.message, true); }
+      st.file = file.name; st.sheet = Math.max(0, st.sheets.findIndex((s) => !s.hidden && s.rows.length)); st.result = null; pickSheet(); draw();
+    };
+    const sel = (id, fn) => { const e = $(id, main); if (e) e.onchange = () => { fn(e.value); st.result = null; draw(); }; };
+    sel('#ccsheet', (v) => { st.sheet = Number(v); pickSheet(); });
+    sel('#cchead', (v) => { st.header = Number(v); st.map = SheetReader.detect([st.sheets[st.sheet].rows[st.header]], CC_IMPORT_FIELDS).mapping; });
+    $$('.ccmap', main).forEach((e) => { e.onchange = () => { st.map[e.dataset.k] = e.value; }; });
+    const check = (btn, confirm) => busy(btn, async () => {
+      const r = await api('POST', '/api/cost-centers/import', { file_name: st.file, sheet_name: st.sheets[st.sheet].name, rows: st.rows.map(({ row_number, code, name, department, branch, description, status, skip }) => ({ row_number, code, name, department, branch, description, status, skip })), confirm });
+      if (r.saved) { toast('Cost centers imported'); location.hash = `#/cost-centers/imports/${r.import_id}`; return; }
+      st.result = r; r.rows.forEach((x, i) => { st.rows[i].skip = x.skip; }); draw(); $('#ccres', main)?.scrollIntoView({ behavior: 'smooth' });
+    });
+    const ck = $('#cccheck', main);
+    if (ck) ck.onclick = () => {
+      if (st.map.code === '' || st.map.code == null || st.map.name === '' || st.map.name == null) return toast('Choose the columns for the code and the name', true);
+      const cols = Object.values(st.map).filter((v) => v !== '' && v != null).map(String);
+      if (new Set(cols).size !== cols.length) return toast('Each column can be used only once', true);
+      const sh2 = st.sheets[st.sheet];
+      st.rows = [];
+      sh2.rows.forEach((row, i) => { if (i <= st.header || row.every((c) => !c)) return; const o = { row_number: i + 1, skip: false };
+        for (const k of Object.keys(CC_FIELD_LABEL)) if (st.map[k] !== '' && st.map[k] != null) o[k] = row[Number(st.map[k])] ?? ''; st.rows.push(o); });
+      if (!st.rows.length) return toast('The file has no rows to import', true);
+      if (st.rows.length > 3000) return toast('The file has too many rows (at most 3000)', true);
+      check(ck, false);
+    };
+    $$('.ccfix', main).forEach((e) => { e.oninput = () => { st.rows[Number(e.dataset.i)][e.dataset.k] = e.value; }; });
+    $$('.ccskip', main).forEach((e) => { e.onchange = () => { st.rows[Number(e.dataset.i)].skip = e.checked; }; });
+    const again = $('#ccagain', main); if (again) again.onclick = () => check(again, false);
+    const go = $('#ccgo', main);
+    if (go) go.onclick = async () => {
+      const s = res.summary;
+      if (!await modal({ title: 'Import these cost centers?', body: `<div>${[['New', s.created], ['Will be updated', s.updated], ['No change', s.unchanged], ['Left out', s.skipped + s.rejected]].map(([l, n]) => `<span>${l}</span>: <b data-noi18n>${n}</b>`).join(' · ')}</div><div class="muted" style="margin-top:8px">Nothing is deleted. The import is kept in the import history.</div>`, ok: 'Import' })) return;
+      check(go, true);
+    };
+  };
+  const pickSheet = () => { const d = SheetReader.detect(st.sheets[st.sheet].rows, CC_IMPORT_FIELDS); st.header = d.header_row; st.map = d.mapping; };
+  draw();
+}
+
+async function CostCenterImports(main, { id }) {
+  if (id) {
+    const i = await GET('/api/cost-centers/imports/' + id);
+    main.innerHTML = head('Cost center import', `<span data-noi18n>${esc(i.file_name)}</span> · ${fmtTime(i.imported_at)} · ${esc(i.by_name)}`, '<a class="btn" href="#/cost-centers/imports">Import history</a><a class="btn" href="#/cost-centers">Cost centers</a>' + exportBtns()) + `<div class="stack">
+      <div class="tiles">${[['created_count', 'New'], ['updated_count', 'Updated'], ['unchanged_count', 'No change'], ['skipped_count', 'Skipped'], ['rejected_count', 'Rejected']].map(([k, l]) => `<div class="card tile"><div class="v">${i[k]}</div><div class="l">${l}</div></div>`).join('')}</div>
+      <div class="card"><div class="tbl-wrap"><table class="t"><thead><tr><th>Row</th><th>Code</th><th>Name</th><th>Result</th><th>Details</th></tr></thead><tbody>
+        ${i.rows.map((r) => `<tr><td class="muted">${r.row_number}</td><td data-noi18n><b class="code">${esc(r.code || '')}</b></td><td data-noi18n>${esc(r.name || '')}</td><td><span class="badge ${CC_OUTCOME[r.outcome][1]}">${{ CREATED: 'New', UPDATED: 'Updated', UNCHANGED: 'No change', SKIPPED: 'Skipped', REJECTED: 'Rejected' }[r.outcome]}</span></td><td class="muted">${(r.message || '').split('; ').map((m) => `<div>${esc(m)}</div>`).join('')}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+    wireExport(main, `cost-center-import-${i.id}`, () => [{ name: 'Import', header: ['Row', 'Code', 'Name', 'Result', 'Details'], rows: i.rows.map((r) => [r.row_number, r.code || '', r.name || '', r.outcome, r.message || '']) }]);
+    return;
+  }
+  const list = await GET('/api/cost-centers/imports');
+  main.innerHTML = head('Import history', 'Every cost center file that was imported', '<a class="btn" href="#/cost-centers">Back to cost centers</a>') + `<div class="card">${list.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>When</th><th>File</th><th>By</th><th class="num">Rows</th><th class="num">New</th><th class="num">Updated</th><th class="num">No change</th><th class="num">Skipped</th><th class="num">Rejected</th></tr></thead><tbody>
+    ${list.map((i) => `<tr class="click" data-href="#/cost-centers/imports/${i.id}"><td>${fmtTime(i.imported_at)}</td><td data-noi18n>${esc(i.file_name)}${i.sheet_name ? ` · ${esc(i.sheet_name)}` : ''}</td><td>${esc(i.by_name)}</td><td class="num">${i.total_rows}</td><td class="num">${i.created_count}</td><td class="num">${i.updated_count}</td><td class="num">${i.unchanged_count}</td><td class="num">${i.skipped_count}</td><td class="num">${i.rejected_count}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No file has been imported yet.</div>'}</div>`;
+  clickRows(main);
+}
+
+// ───────────────────────── expense categories ─────────────────────────
+async function ExpenseCategories(main) {
+  const r = await GET('/api/expense-categories');
+  const row = (c, sub) => `<tr class="${c.active ? '' : 'muted'}"><td style="${sub ? 'padding-inline-start:34px' : ''}" data-noi18n>${sub ? esc(c.name_en) : `<b>${esc(c.name_en)}</b>`}</td><td class="ar" data-noi18n>${esc(c.name_ar || '')}</td>
+    <td>${c.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}</td><td class="num">${c.used || '—'}</td>
+    ${r.can_edit ? `<td class="no-print">${sub ? '' : `<button class="btn sm" data-sub="${c.id}">Add subcategory</button> `}<button class="btn sm" data-edit="${c.id}">Edit</button></td>` : ''}</tr>`;
+  main.innerHTML = head('Expense Categories', 'How recurring payments are grouped in lists and reports', r.can_edit ? '<button class="btn primary" id="cadd">Add category</button>' : '') + `<div class="stack">
+    <div class="card"><div class="tbl-wrap"><table class="t"><thead><tr><th>Category</th><th>Arabic name</th><th>Status</th><th class="num">Used by</th>${r.can_edit ? '<th></th>' : ''}</tr></thead><tbody>
+      ${r.categories.map((c) => row(c, false) + c.subs.map((s) => row(s, true)).join('')).join('')}</tbody></table></div></div>
+    <div class="muted">${r.can_edit ? 'A category that is in use is switched off, not deleted, so past payments keep their category.' : 'Categories are managed by the administrator.'}</div></div>`;
+  if (!r.can_edit) return;
+  const all = r.categories.flatMap((c) => [c, ...c.subs]);
+  const edit = async (c, parent) => {
+    const val = await formModal({ title: c ? 'Edit category' : parent ? `Add subcategory to ${parent.name_en}` : 'Add category', fields: [{ name: 'name_en', label: 'English name', value: c?.name_en || '', required: true, attrs: 'maxlength="80"' }, { name: 'name_ar', label: 'Arabic name', value: c?.name_ar || '', attrs: 'maxlength="80" dir="rtl"' },
+      ...(c ? [{ name: 'active', label: 'Status', options: [['1', 'Active'], ['0', 'Switched off']], value: String(c.active) }] : [])] });
+    if (!val) return;
+    try { await api(c ? 'PUT' : 'POST', '/api/expense-categories' + (c ? '/' + c.id : ''), { ...val, active: val.active === undefined ? undefined : val.active === '1', parent_id: parent?.id }); toast('Saved'); router(); } catch (err) { toast(err.message, true); }
+  };
+  $('#cadd', main).onclick = () => edit(null, null);
+  main.addEventListener('click', (e) => { const d = e.target.dataset; if (d?.edit) edit(all.find((c) => String(c.id) === d.edit)); else if (d?.sub) edit(null, r.categories.find((c) => String(c.id) === d.sub)); });
+}

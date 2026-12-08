@@ -132,7 +132,7 @@ async function AdminItems(main, params, query) {
 }
 
 async function AdminSettings(main) {
-  const [s, pu, pay] = await Promise.all([GET('/api/admin/settings'), GET('/api/admin/purchasing'), GET('/api/admin/payments')]);
+  const [s, pu, pay, rc] = await Promise.all([GET('/api/admin/settings'), GET('/api/admin/purchasing'), GET('/api/admin/payments'), GET('/api/recurring/options')]);
   main.innerHTML = head('Settings', 'Rules that apply to every branch') + `<form class="card card-b stack" id="sf" style="max-width:520px">
     <div><h3 style="margin:0 0 4px">Order cut-off</h3><div class="muted">After this time, branches can no longer send or change an order for that delivery day. The warehouse can still adjust accepted quantities.</div></div>
     <label class="f">Ordering closes at (leave empty for no cut-off)<input class="input" type="time" name="cutoff_time" value="${esc(s.cutoff_time)}"></label>
@@ -149,7 +149,15 @@ async function AdminSettings(main) {
   <form class="card card-b stack" id="pf3" style="max-width:520px;margin-top:16px">
     <div><h3 style="margin:0 0 4px">Payments to suppliers</h3><div class="muted">Every payment is approved by the CFO. Payments above this amount also need your approval before they can be paid.</div></div>
     <label class="f">Your approval needed above (SAR) — leave empty to switch off<input class="input" name="owner_approval_above" inputmode="decimal" value="${pay.owner_approval_above_h == null ? '' : (pay.owner_approval_above_h / 100).toFixed(2)}" placeholder="Switched off"></label>
-    <button class="btn primary">Save payment settings</button></form>`;
+    <button class="btn primary">Save payment settings</button></form>
+  <form class="card card-b stack" id="pf4" style="max-width:520px;margin-top:16px">
+    <div><h3 style="margin:0 0 4px">Recurring payments</h3><div class="muted">Due periods of rent, salaries, bills and other recurring payments are created ahead of time, so they show in the calendar before they fall due.</div></div>
+    <label class="f">Create due periods this many days ahead<input class="input" name="horizon_days" type="number" min="35" max="400" value="${rc.horizon_days}" required></label>
+    <div class="row"><a href="#/cost-centers">Cost Centers</a><a href="#/expense-categories">Expense Categories</a><div class="grow"></div><button class="btn primary">Save</button></div></form>`;
+  $('#pf4', main).onsubmit = async (e) => {
+    e.preventDefault();
+    await busy($('button', e.target), async () => { await api('PUT', '/api/recurring/settings', { horizon_days: Number(new FormData(e.target).get('horizon_days')) }); toast('Settings saved'); router(); });
+  };
   $('#pf3', main).onsubmit = async (e) => {
     e.preventDefault();
     await busy($('button', e.target), async () => { await api('PUT', '/api/admin/payments', Object.fromEntries(new FormData(e.target))); toast('Settings saved'); router(); });
