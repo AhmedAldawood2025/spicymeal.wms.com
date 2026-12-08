@@ -1,11 +1,146 @@
 /* SpicyMeal ERP — how-to guides for the screens of this role (generated: do not edit by hand; English and Arabic).
    H(screen, roles, { title, what, steps: [[English, Arabic, element to point at]], tips: [[English, Arabic]] }) */
+H("inbox", "*", {
+  title: ["Messages & requests","الرسائل والطلبات"],
+  what: ["Your conversations. A request stays open until it is marked done; a message just tells or asks.","محادثاتك. الطلب يبقى مفتوحًا حتى يُعلَّم كمنجَز، أما الرسالة فللإخبار أو السؤال فقط."],
+  steps: [
+    ["Press **New request** or **New message**. On a computer, the **+** beside the bell also starts a request.","اضغط **طلب جديد** أو **رسالة جديدة**. على الكمبيوتر، زر **+** بجانب الجرس يبدأ طلبًا أيضًا."],
+    ["Pick a tab: **For me to do**, **Asked by me**, **All**, **Messages**, **Finished** or **Put away**.","اختر تبويبًا: **مطلوب مني**، **طلبتُها**، **الكل**، **الرسائل**، **منتهي**، **محفوظ جانبًا**.",".ib-bar .seg"],
+    ["Type in **Search** and press Enter; **Show all** clears it.","اكتب في **بحث** واضغط Enter؛ و**عرض الكل** يلغي البحث.",".ib-search"],
+    ["Badges show **Urgent**, **Due today** or **Late**, and who has a request: **With you** or **Anyone can take it**.","الشارات تبيّن **عاجل** أو **مستحق اليوم** أو **متأخر**، ومع من الطلب: **لديك** أو **يمكن لأي شخص استلامه**."],
+    ["Tap a line to open it; a number on it means new replies.","اضغط على السطر لفتحه؛ والرقم عليه يعني وجود ردود جديدة."]
+  ],
+  tips: [
+    ["Only the people in a conversation can read it — not even the administrator can.","لا يقرأ المحادثة إلا المشاركون فيها — ولا حتى مدير النظام."],
+    ["The bell lists your notifications. The number on **Messages** counts unread conversations, or, in gold, requests waiting for you.","الجرس يعرض إشعاراتك. والرقم على **الرسائل** يعدّ المحادثات غير المقروءة، أو باللون الذهبي الطلبات التي تنتظرك."]
+  ],
+});
+H("inbox/new", "*", {
+  title: ["New message or request","رسالة أو طلب جديد"],
+  what: ["Write to a person, to everyone with a job, or to a team.","اكتب إلى شخص، أو إلى كل من يعمل بوظيفة معيّنة، أو إلى فريق."],
+  steps: [
+    ["Choose **Request** (stays open until done) or **Message**.","اختر **الطلب** (يبقى مفتوحًا حتى يُنجَز) أو **رسالة**.",".choose"],
+    ["In **To**, type a name, job or team and pick it, or tap a **Quick:** choice; × removes one.","في **إلى** اكتب اسمًا أو وظيفة أو فريقًا واختره، أو اضغط أحد اختيارات **سريع:**؛ و× يحذف الاختيار.","#pk"],
+    ["Write the **Subject** and the **Message** — both are required.","اكتب **الموضوع** و**الرسالة** — كلاهما مطلوب."],
+    ["For a request, set **Needed by** (or tap a quick date) and **How urgent**: **Normal** or **Urgent**.","في الطلب حدّد **مطلوب قبل** (أو اضغط تاريخًا سريعًا) و**مدى الاستعجال**: **عادية** أو **عاجل**.",".req-only"],
+    ["From the Help panel, **About the page** links the screen you are asking about.","عند القدوم من لوحة المساعدة، يربط **بخصوص الصفحة** الشاشة التي تسأل عنها."],
+    ["Press **Send** (or Ctrl+Enter); the people you chose are notified.","اضغط **إرسال** (أو Ctrl+Enter)؛ ويصل إشعار لمن اخترتهم.","#nf button.primary"]
+  ],
+  tips: [
+    ["A request to one person is with them; sent to a job or team, anyone there can take it.","الطلب المرسل إلى شخص واحد يكون لديه؛ وإذا أُرسل إلى وظيفة أو فريق يمكن لأي شخص فيها أن يتولاه."],
+    ["You cannot send only to yourself or to a team with nobody in it.","لا يمكنك الإرسال إلى نفسك فقط أو إلى فريق ليس فيه أحد."]
+  ],
+});
+H("inbox/:id", "*", {
+  title: ["Conversation","المحادثة"],
+  what: ["One message or request, everything written in it, and who is in it.","رسالة أو طلب واحد، وكل ما كُتب فيه، ومن يشارك فيه."],
+  steps: [
+    ["Type a reply and press **Send** (or Ctrl+Enter); new replies appear by themselves.","اكتب ردك واضغط **إرسال** (أو Ctrl+Enter)؛ والردود الجديدة تظهر تلقائيًا.","#composer"],
+    ["A request sent to a group: press **I’ll do it** so everyone knows it is with you.","طلب مرسل إلى مجموعة: اضغط **سأتولاه** ليعرف الجميع أنه لديك.",".rp-actions"],
+    ["**Mark done** closes it (optional note); **Pass on** hands it to another person or team.","**تم الإنجاز** يغلقه (مع ملاحظة اختيارية)؛ و**تحويل** يسلّمه إلى شخص أو فريق آخر."],
+    ["**Cancel request** is for the one who asked; **Open again** reopens a closed request.","**إلغاء الطلب** متاح لصاحب الطلب؛ و**إعادة فتح** يعيد فتح طلب مغلق."],
+    ["In a message, **Add people** brings others in; they see everything written so far.","في الرسالة، **إضافة أشخاص** يُدخل آخرين؛ ويرون كل ما كُتب من قبل.","[data-act=\"add\"]"],
+    ["**Put it away** hides it until someone writes again; **Bring back** returns it.","**ضعه جانبًا** يخفيها حتى يكتب أحد مجددًا؛ و**إعادة** يرجعها.","#ib-arch"],
+    ["**Open the page this is about** opens the linked screen.","**فتح الصفحة المعنية** يفتح الشاشة المرتبطة."]
+  ],
+  tips: [
+    ["Only the person who has a request, or who asked, can mark it done or pass it on.","لا يعلّم الطلب كمنجَز أو يحوّله إلا من لديه الطلب أو صاحبه."],
+    ["A request with a due date sends a daily reminder from that date.","الطلب الذي له موعد يرسل تذكيرًا يوميًا ابتداءً من موعده."]
+  ],
+});
+H("calendar", "*", {
+  title: ["Calendar","التقويم"],
+  what: ["Your entries, entries shared with you, company dates, and requests with a due date.","إدخالاتك، وما يُشارَك معك، ومواعيد الشركة، والطلبات التي لها موعد."],
+  steps: [
+    ["Move with the arrows and **Today**; switch between **Month**, **Week** and **List**.","تنقّل بالأسهم و**اليوم**؛ وبدّل بين **الشهر** و**الأسبوع** و**قائمة**.",".cal-bar"],
+    ["Show **Everything I can see**, **Only mine**, or one person.","اعرض **كل ما يمكنني رؤيته** أو **الخاص بي فقط** أو شخصًا معيّنًا.","#cal-who"],
+    ["Tap a day to list it at the side, or an entry to open it; **Request due** opens the request.","اضغط على يوم لعرضه على الجانب، أو على إدخال لفتحه؛ و**موعد طلب** يفتح الطلب.","#dp"],
+    ["Press **New entry** (or + on a day) and fill **Title**, the times or **All day**, **Where (optional)**, **Repeats**, **Reminder**, **Colour** and **Notes (optional)**.","اضغط **إدخال جديد** (أو + على يوم) واملأ **العنوان**، والأوقات أو **طوال اليوم**، و**المكان (اختياري)**، و**التكرار**، و**تذكير**، و**اللون**، و**ملاحظات (اختياري)**.","#cal-new"],
+    ["In **Who can see it** pick **Only me**, **Chosen people** (they are invited) or **Everyone**, then press **Save**.","في **من يمكنه رؤيته** اختر **أنا فقط** أو **أشخاص محددون** (تصلهم دعوة) أو **الجميع**، ثم اضغط **حفظ**."],
+    ["In an entry: answer **Going**, **Maybe** or **Not going** if invited; **Change** or **Remove** your own; **Message** writes to its maker.","في الإدخال: أجب **سأحضر** أو **ربما** أو **لن أحضر** إن دُعيت؛ و**تغيير** أو **إزالة** لإدخالك؛ و**رسالة** تكتب لمن أنشأه."]
+  ],
+  tips: [
+    ["Invited people are told when the time or place changes or the entry is removed.","يُبلَّغ المدعوون عند تغيير الوقت أو المكان أو حذف الإدخال."]
+  ],
+});
+H("notifications", "*", {
+  title: ["My notifications","إشعاراتي"],
+  what: ["How you hear about messages, requests and calendar reminders. Only you can change this.","كيف تصلك أخبار الرسائل والطلبات وتذكيرات التقويم. أنت فقط من يغيّر هذا."],
+  steps: [
+    ["The WhatsApp card says **Connected** or **Not connected yet**.","بطاقة واتساب تقول **متصل** أو **غير متصل بعد**.","#waf"],
+    ["Type **My mobile number**, switch on **Send me notifications on WhatsApp**, tick **What to send**, and press **Save**.","اكتب **رقم جوالي**، وفعّل **أرسل لي الإشعارات على واتساب**، واختر **ما يُرسَل**، ثم اضغط **حفظ**."],
+    ["**In the app** lists every notification, newest first; tap one to open it.","**داخل النظام** يعرض كل الإشعارات، الأحدث أولًا؛ اضغط أي إشعار لفتحه.",".nt-list"],
+    ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
+  ],
+  tips: [
+    ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
+    ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
+    ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
+  ],
+});
+H("account", "*", {
+  title: ["Change password","تغيير كلمة المرور"],
+  what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
+  steps: [
+    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
+    ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
+    ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
+  ],
+  tips: [
+    ["The new password must differ from the current one, must not be easy to guess, and must not be your username.","يجب أن تختلف كلمة المرور الجديدة عن الحالية، وألا تكون سهلة التخمين، وألا تكون اسم المستخدم."],
+    ["After a change you are signed out on your other devices.","بعد التغيير يُسجَّل خروجك من أجهزتك الأخرى."]
+  ],
+});
+H("_intro", "DRIVER", {
+  title: ["Driver — how your day works","السائق — كيف يسير يومك"],
+  what: ["You load orders at the warehouse and the factory and deliver them to the branches, in order.","تحمّل الطلبات من المستودع والمصنع وتوصلها إلى الفروع بالترتيب."],
+  steps: [
+    ["Open **Today** at the start of your shift to see what to load and where to go.","افتح **اليوم** في بداية نوبتك لترى ما تحمّله وإلى أين تذهب."],
+    ["At each pickup, load the goods and press **✓ Loaded**.","عند كل نقطة تحميل، حمّل البضاعة واضغط **✓ تم التحميل**."],
+    ["Drive to the stops in their numbered order; at each branch press **Delivered to …**.","اذهب إلى نقاط التوقف بترتيب أرقامها؛ وعند كل فرع اضغط **تم التوصيل إلى …**."],
+    ["Check **My Tasks** for other jobs and press **✓ Mark done** when each is finished.","راجع **مهامي** للأعمال الأخرى واضغط **✓ تم الإنجاز** عند إنهاء كل منها."],
+    ["Report a problem in **Maintenance** with **Report a problem**.","أبلغ عن أي مشكلة في **الصيانة** عبر **الإبلاغ عن مشكلة**."],
+    ["Watch the bell and **Messages** for requests.","تابع الجرس و**الرسائل** لمعرفة الطلبات."]
+  ],
+  tips: [
+    ["Press the ? button on any screen to see how it works.","اضغط زر ? في أي شاشة لمعرفة طريقة استخدامها."]
+  ],
+});
+H("home", "DRIVER", {
+  title: ["Today's route","مسار اليوم"],
+  what: ["What to load at the warehouse or factory today, and the branches to deliver to, in order.","ما تحمّله اليوم من المستودع أو المصنع، والفروع التي توصل إليها بالترتيب."],
+  steps: [
+    ["If a bar at the top says you have open tasks, press **View tasks**.","إذا ظهر شريط في الأعلى بأن لديك مهام مفتوحة، اضغط **عرض المهام**."],
+    ["**Pick up** cards list the branches and the total of each item to load.","بطاقات **التحميل** تعرض الفروع وإجمالي كل صنف للتحميل."],
+    ["When everything is loaded, press **✓ Loaded**, then **Yes, loaded**; those orders are now on the way.","عندما يكتمل التحميل اضغط **✓ تم التحميل** ثم **نعم، تم التحميل**؛ فتصبح هذه الطلبات في الطريق.","[data-load]"],
+    ["Under **Deliveries**, go to the stops in their numbered order; open a stop to see its items.","تحت **التوصيلات** اذهب إلى نقاط التوقف بترتيب أرقامها؛ وافتح التوقف لرؤية أصنافه."],
+    ["At each branch, press **Delivered to …**, then **Yes, delivered**.","عند كل فرع اضغط **تم التوصيل إلى …** ثم **نعم، تم التوصيل**.","[data-deliver]"],
+    ["Finished stops move to **Delivered today**. Press **Refresh** to see new work.","تنتقل النقاط المنتهية إلى **وُصّل اليوم**. اضغط **تحديث** لرؤية عمل جديد.","#refresh"]
+  ],
+  tips: [
+    ["A stop marked **To load** cannot be delivered before it is loaded at the pickup.","التوقف المعلَّم **للتحميل** لا يمكن توصيله قبل تحميله من نقطة الاستلام."],
+    ["This cannot be undone here. The branch then counts the goods and reports any differences.","لا يمكن التراجع عن ذلك هنا. بعدها يعدّ الفرع البضاعة ويبلّغ عن أي فروقات."]
+  ],
+});
+H("tasks", "DRIVER", {
+  title: ["My Tasks","مهامي"],
+  what: ["Jobs the warehouse manager gives you besides deliveries, for example picking something up.","أعمال يكلّفك بها مدير المستودع إلى جانب التوصيل، مثل إحضار شيء ما."],
+  steps: [
+    ["Read each open task: its details, who gave it and when, and its due date (**Overdue** when late).","اقرأ كل مهمة مفتوحة: تفاصيلها، ومن كلّفك بها ومتى، وموعدها (**متأخر** عند التأخر)."],
+    ["When it is done, press **✓ Mark done**, add a **Note (optional)**, and press **Mark done**.","عند إنجازها اضغط **✓ تم الإنجاز**، وأضف **ملاحظة (اختياري)**، ثم اضغط **تم الإنجاز**.","[data-done]"],
+    ["**Recently finished** shows your last done or cancelled tasks.","**المنتهية مؤخرًا** تعرض آخر مهامك المنجزة أو الملغاة."]
+  ],
+  tips: [
+    ["Only the warehouse manager can give or cancel tasks; they see when you finished each one and your note.","مدير المستودع فقط يستطيع إسناد المهام أو إلغاءها؛ ويرى متى أنهيت كل مهمة وملاحظتك."]
+  ],
+});
 H("maintenance", "BRANCH WAREHOUSE_MANAGER DRIVER", {
   title: ["Maintenance","الصيانة"],
   what: ["Report anything that needs repair at your place or on your vehicle, and follow it until it is fixed.","أبلغ عن أي شيء يحتاج إلى إصلاح في موقعك أو في مركبتك، وتابعه حتى يُصلح."],
   steps: [
     ["Tap **Report a problem** to send a new request to the maintenance supervisor.","اضغط **الإبلاغ عن مشكلة** لإرسال طلب جديد إلى مشرف الصيانة.","a[href=\"#/maintenance/new\"]"],
-    ["Tap **Open** for jobs not finished yet, or **All** to include closed, rejected and cancelled ones.","اضغط **مفتوح** لرؤية الأعمال التي لم تنتهِ بعد، أو **الكل** لرؤية المغلقة والمرفوضة والملغاة أيضًا.",".seg"],
+    ["Tap **Open** for jobs not closed yet, or **All** to include closed, rejected and cancelled ones.","اضغط **مفتوح** لرؤية الأعمال التي لم تُغلق بعد، أو **الكل** لرؤية المغلقة والمرفوضة والملغاة أيضًا.",".seg"],
     ["Follow the **Status** of each job: New, Assigned, In progress, Done — to check, then Closed.","تابع **الحالة** لكل عمل: جديد، ثم مُسند، ثم قيد التنفيذ، ثم منجز — للتدقيق، ثم مغلق."],
     ["**Due** is the date the supervisor set (**Overdue** in red means it is late); **Who** is the technician or contractor.","**الاستحقاق** هو التاريخ الذي حدده المشرف (و**متأخر** بالأحمر يعني أنه تأخر)، و**من** هو الفني أو المقاول."],
     ["Tap a row to open the job, read its notes or add one.","اضغط على أي سطر لفتح العمل وقراءة ملاحظاته أو إضافة ملاحظة."]
@@ -21,7 +156,7 @@ H("maintenance/new", "BRANCH WAREHOUSE_MANAGER DRIVER", {
     ["Under **What kind of problem?** tap the type, for example lights, plumbing or vehicles.","من **ما نوع المشكلة؟** اختر النوع، مثل الإضاءة أو السباكة أو المركبات.",".cat-grid"],
     ["Write a **Short description**. In **Details (optional)** say where exactly, since when, and what you already tried.","اكتب **وصف مختصر**. وفي **التفاصيل (اختياري)** اذكر المكان بالضبط ومنذ متى وما الذي جربته.","[name=\"title\"]"],
     ["Choose the **Priority**; use **Urgent — stops work** only when work really cannot go on.","اختر **الأولوية**، واستخدم **عاجل — يوقف العمل** فقط عندما يتوقف العمل فعلًا.","[name=\"priority\"]"],
-    ["If the problem is on a vehicle or a piece of equipment, pick it in the list. Drivers must pick the **Vehicle**; your own vehicle is already selected.","إذا كانت المشكلة في مركبة أو معدة فاخترها من القائمة. على السائق اختيار **مركبة**، ومركبتك مختارة مسبقًا.","[name=\"asset_id\"]"],
+    ["If it is about a vehicle or equipment, pick it in the list. Drivers must pick the **Vehicle** (their own is already selected).","إذا كانت المشكلة في مركبة أو معدة فاخترها من القائمة. على السائق اختيار **مركبة** (ومركبته مختارة مسبقًا).","[name=\"asset_id\"]"],
     ["Tap **Send request**. The job opens so you can follow it.","اضغط **إرسال الطلب**، فيُفتح العمل لتتابعه.",".actionbar button"]
   ],
   tips: [
@@ -41,7 +176,6 @@ H("maintenance/:id", "BRANCH WAREHOUSE_MANAGER DRIVER", {
   ],
   tips: [
     ["If the supervisor rejects the job, the reason is shown at the top.","إذا رفض المشرف العمل يظهر السبب في الأعلى."],
-    ["When the work is done, the supervisor checks it and closes the job.","عند انتهاء العمل يدققه المشرف ثم يغلقه."],
     ["Notes cannot be added to rejected or cancelled jobs.","لا يمكن إضافة ملاحظات إلى عمل مرفوض أو ملغى."]
   ],
 });

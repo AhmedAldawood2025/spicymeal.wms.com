@@ -591,7 +591,7 @@ function addTechnician(db, user, { name, email, password }) {
   const em = String(email || '').trim().toLowerCase();
   if (!n) throw bad('Name is required');
   if (!em) throw bad('Username is required');
-  if (String(password || '').length < 4) throw bad('Password must be at least 4 characters');
+  if (String(password || '').length < require('./accounts').MIN_PASSWORD) throw bad(`Password must be at least ${require('./accounts').MIN_PASSWORD} characters`);
   return db.tx(() => {
     if (db.prepare('SELECT 1 FROM users WHERE email=?').get(em)) throw conflict('That username is already used');
     const { hashPassword } = require('./crypto');

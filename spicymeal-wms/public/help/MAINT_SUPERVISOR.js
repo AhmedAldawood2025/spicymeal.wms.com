@@ -1,5 +1,97 @@
 /* SpicyMeal ERP — how-to guides for the screens of this role (generated: do not edit by hand; English and Arabic).
    H(screen, roles, { title, what, steps: [[English, Arabic, element to point at]], tips: [[English, Arabic]] }) */
+H("inbox", "*", {
+  title: ["Messages & requests","الرسائل والطلبات"],
+  what: ["Your conversations. A request stays open until it is marked done; a message just tells or asks.","محادثاتك. الطلب يبقى مفتوحًا حتى يُعلَّم كمنجَز، أما الرسالة فللإخبار أو السؤال فقط."],
+  steps: [
+    ["Press **New request** or **New message**. On a computer, the **+** beside the bell also starts a request.","اضغط **طلب جديد** أو **رسالة جديدة**. على الكمبيوتر، زر **+** بجانب الجرس يبدأ طلبًا أيضًا."],
+    ["Pick a tab: **For me to do**, **Asked by me**, **All**, **Messages**, **Finished** or **Put away**.","اختر تبويبًا: **مطلوب مني**، **طلبتُها**، **الكل**، **الرسائل**، **منتهي**، **محفوظ جانبًا**.",".ib-bar .seg"],
+    ["Type in **Search** and press Enter; **Show all** clears it.","اكتب في **بحث** واضغط Enter؛ و**عرض الكل** يلغي البحث.",".ib-search"],
+    ["Badges show **Urgent**, **Due today** or **Late**, and who has a request: **With you** or **Anyone can take it**.","الشارات تبيّن **عاجل** أو **مستحق اليوم** أو **متأخر**، ومع من الطلب: **لديك** أو **يمكن لأي شخص استلامه**."],
+    ["Tap a line to open it; a number on it means new replies.","اضغط على السطر لفتحه؛ والرقم عليه يعني وجود ردود جديدة."]
+  ],
+  tips: [
+    ["Only the people in a conversation can read it — not even the administrator can.","لا يقرأ المحادثة إلا المشاركون فيها — ولا حتى مدير النظام."],
+    ["The bell lists your notifications. The number on **Messages** counts unread conversations, or, in gold, requests waiting for you.","الجرس يعرض إشعاراتك. والرقم على **الرسائل** يعدّ المحادثات غير المقروءة، أو باللون الذهبي الطلبات التي تنتظرك."]
+  ],
+});
+H("inbox/new", "*", {
+  title: ["New message or request","رسالة أو طلب جديد"],
+  what: ["Write to a person, to everyone with a job, or to a team.","اكتب إلى شخص، أو إلى كل من يعمل بوظيفة معيّنة، أو إلى فريق."],
+  steps: [
+    ["Choose **Request** (stays open until done) or **Message**.","اختر **الطلب** (يبقى مفتوحًا حتى يُنجَز) أو **رسالة**.",".choose"],
+    ["In **To**, type a name, job or team and pick it, or tap a **Quick:** choice; × removes one.","في **إلى** اكتب اسمًا أو وظيفة أو فريقًا واختره، أو اضغط أحد اختيارات **سريع:**؛ و× يحذف الاختيار.","#pk"],
+    ["Write the **Subject** and the **Message** — both are required.","اكتب **الموضوع** و**الرسالة** — كلاهما مطلوب."],
+    ["For a request, set **Needed by** (or tap a quick date) and **How urgent**: **Normal** or **Urgent**.","في الطلب حدّد **مطلوب قبل** (أو اضغط تاريخًا سريعًا) و**مدى الاستعجال**: **عادية** أو **عاجل**.",".req-only"],
+    ["From the Help panel, **About the page** links the screen you are asking about.","عند القدوم من لوحة المساعدة، يربط **بخصوص الصفحة** الشاشة التي تسأل عنها."],
+    ["Press **Send** (or Ctrl+Enter); the people you chose are notified.","اضغط **إرسال** (أو Ctrl+Enter)؛ ويصل إشعار لمن اخترتهم.","#nf button.primary"]
+  ],
+  tips: [
+    ["A request to one person is with them; sent to a job or team, anyone there can take it.","الطلب المرسل إلى شخص واحد يكون لديه؛ وإذا أُرسل إلى وظيفة أو فريق يمكن لأي شخص فيها أن يتولاه."],
+    ["You cannot send only to yourself or to a team with nobody in it.","لا يمكنك الإرسال إلى نفسك فقط أو إلى فريق ليس فيه أحد."]
+  ],
+});
+H("inbox/:id", "*", {
+  title: ["Conversation","المحادثة"],
+  what: ["One message or request, everything written in it, and who is in it.","رسالة أو طلب واحد، وكل ما كُتب فيه، ومن يشارك فيه."],
+  steps: [
+    ["Type a reply and press **Send** (or Ctrl+Enter); new replies appear by themselves.","اكتب ردك واضغط **إرسال** (أو Ctrl+Enter)؛ والردود الجديدة تظهر تلقائيًا.","#composer"],
+    ["A request sent to a group: press **I’ll do it** so everyone knows it is with you.","طلب مرسل إلى مجموعة: اضغط **سأتولاه** ليعرف الجميع أنه لديك.",".rp-actions"],
+    ["**Mark done** closes it (optional note); **Pass on** hands it to another person or team.","**تم الإنجاز** يغلقه (مع ملاحظة اختيارية)؛ و**تحويل** يسلّمه إلى شخص أو فريق آخر."],
+    ["**Cancel request** is for the one who asked; **Open again** reopens a closed request.","**إلغاء الطلب** متاح لصاحب الطلب؛ و**إعادة فتح** يعيد فتح طلب مغلق."],
+    ["In a message, **Add people** brings others in; they see everything written so far.","في الرسالة، **إضافة أشخاص** يُدخل آخرين؛ ويرون كل ما كُتب من قبل.","[data-act=\"add\"]"],
+    ["**Put it away** hides it until someone writes again; **Bring back** returns it.","**ضعه جانبًا** يخفيها حتى يكتب أحد مجددًا؛ و**إعادة** يرجعها.","#ib-arch"],
+    ["**Open the page this is about** opens the linked screen.","**فتح الصفحة المعنية** يفتح الشاشة المرتبطة."]
+  ],
+  tips: [
+    ["Only the person who has a request, or who asked, can mark it done or pass it on.","لا يعلّم الطلب كمنجَز أو يحوّله إلا من لديه الطلب أو صاحبه."],
+    ["A request with a due date sends a daily reminder from that date.","الطلب الذي له موعد يرسل تذكيرًا يوميًا ابتداءً من موعده."]
+  ],
+});
+H("calendar", "*", {
+  title: ["Calendar","التقويم"],
+  what: ["Your entries, entries shared with you, company dates, and requests with a due date.","إدخالاتك، وما يُشارَك معك، ومواعيد الشركة، والطلبات التي لها موعد."],
+  steps: [
+    ["Move with the arrows and **Today**; switch between **Month**, **Week** and **List**.","تنقّل بالأسهم و**اليوم**؛ وبدّل بين **الشهر** و**الأسبوع** و**قائمة**.",".cal-bar"],
+    ["Show **Everything I can see**, **Only mine**, or one person.","اعرض **كل ما يمكنني رؤيته** أو **الخاص بي فقط** أو شخصًا معيّنًا.","#cal-who"],
+    ["Tap a day to list it at the side, or an entry to open it; **Request due** opens the request.","اضغط على يوم لعرضه على الجانب، أو على إدخال لفتحه؛ و**موعد طلب** يفتح الطلب.","#dp"],
+    ["Press **New entry** (or + on a day) and fill **Title**, the times or **All day**, **Where (optional)**, **Repeats**, **Reminder**, **Colour** and **Notes (optional)**.","اضغط **إدخال جديد** (أو + على يوم) واملأ **العنوان**، والأوقات أو **طوال اليوم**، و**المكان (اختياري)**، و**التكرار**، و**تذكير**، و**اللون**، و**ملاحظات (اختياري)**.","#cal-new"],
+    ["In **Who can see it** pick **Only me**, **Chosen people** (they are invited) or **Everyone**, then press **Save**.","في **من يمكنه رؤيته** اختر **أنا فقط** أو **أشخاص محددون** (تصلهم دعوة) أو **الجميع**، ثم اضغط **حفظ**."],
+    ["In an entry: answer **Going**, **Maybe** or **Not going** if invited; **Change** or **Remove** your own; **Message** writes to its maker.","في الإدخال: أجب **سأحضر** أو **ربما** أو **لن أحضر** إن دُعيت؛ و**تغيير** أو **إزالة** لإدخالك؛ و**رسالة** تكتب لمن أنشأه."]
+  ],
+  tips: [
+    ["Invited people are told when the time or place changes or the entry is removed.","يُبلَّغ المدعوون عند تغيير الوقت أو المكان أو حذف الإدخال."]
+  ],
+});
+H("notifications", "*", {
+  title: ["My notifications","إشعاراتي"],
+  what: ["How you hear about messages, requests and calendar reminders. Only you can change this.","كيف تصلك أخبار الرسائل والطلبات وتذكيرات التقويم. أنت فقط من يغيّر هذا."],
+  steps: [
+    ["The WhatsApp card says **Connected** or **Not connected yet**.","بطاقة واتساب تقول **متصل** أو **غير متصل بعد**.","#waf"],
+    ["Type **My mobile number**, switch on **Send me notifications on WhatsApp**, tick **What to send**, and press **Save**.","اكتب **رقم جوالي**، وفعّل **أرسل لي الإشعارات على واتساب**، واختر **ما يُرسَل**، ثم اضغط **حفظ**."],
+    ["**In the app** lists every notification, newest first; tap one to open it.","**داخل النظام** يعرض كل الإشعارات، الأحدث أولًا؛ اضغط أي إشعار لفتحه.",".nt-list"],
+    ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
+  ],
+  tips: [
+    ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
+    ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
+    ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
+  ],
+});
+H("account", "*", {
+  title: ["Change password","تغيير كلمة المرور"],
+  what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
+  steps: [
+    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
+    ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
+    ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
+  ],
+  tips: [
+    ["The new password must differ from the current one, must not be easy to guess, and must not be your username.","يجب أن تختلف كلمة المرور الجديدة عن الحالية، وألا تكون سهلة التخمين، وألا تكون اسم المستخدم."],
+    ["After a change you are signed out on your other devices.","بعد التغيير يُسجَّل خروجك من أجهزتك الأخرى."]
+  ],
+});
 H("_intro", "MAINT_SUPERVISOR", {
   title: ["Maintenance supervisor — how your day works","مشرف الصيانة — كيف يسير يومك"],
   what: ["You receive problem reports, assign them, check the work, and keep licenses and costs in order.","تستقبل بلاغات الأعطال وتسندها، وتدقق العمل، وتتابع التراخيص والتكاليف."],
@@ -22,7 +114,7 @@ H("maintenance/new", "MAINT_SUPERVISOR", {
     ["Set the **Priority** and, if the job is about one, the vehicle or equipment.","حدّد **الأولوية**، والمركبة أو المعدة إن كان العمل يخصها.","[name=\"priority\"]"],
     ["Choose the **Type**: **Request** or **Mandatory (supervisor)**.","اختر **النوع**: **الطلب** أو **إلزامي (المشرف)**.","[name=\"kind\"]"],
     ["Choose **Where** the work is; for a branch, also pick the **Branch**.","اختر **أين** يكون العمل، وإن كان في فرع فاختر **الفرع** أيضًا.","[name=\"location_type\"]"],
-    ["If you know who will do it, pick a **Technician** or type an **Outside contractor**, and set a **Due date**.","إن كنت تعرف من سينفذه فاختر **الفني** أو اكتب اسم **مقاول خارجي**، وحدّد **تاريخ الاستحقاق**.","[name=\"tech_id\"]"],
+    ["Optionally pick a **Technician** or type an **Outside contractor**, and set a **Due date**.","اختر إن شئت **الفني** أو اكتب اسم **مقاول خارجي**، وحدّد **تاريخ الاستحقاق**.","[name=\"tech_id\"]"],
     ["Tap **Create job**. With a technician or contractor it starts as Assigned, otherwise as New.","اضغط **إنشاء عمل**. إذا أسندته إلى فني أو مقاول يبدأ بحالة مُسند، وإلا بحالة جديد.",".actionbar button"]
   ],
   tips: [
@@ -31,17 +123,17 @@ H("maintenance/new", "MAINT_SUPERVISOR", {
 });
 H("maintenance/:id", "MAINT_SUPERVISOR", {
   title: ["Maintenance job","عمل الصيانة"],
-  what: ["Plan, follow and close one job, and record what it cost.","خطّط لعمل واحد وتابعه وأغلقه، وسجّل تكلفته."],
+  what: ["Plan, follow and close one job, and record its cost.","خطّط لعمل واحد وتابعه وأغلقه، وسجّل تكلفته."],
   steps: [
-    ["In **Assign & plan** choose a **Technician** or contractor (or type a new one), the **Due date**, **Priority** and **Category**, then tap **Save**.","في **الإسناد والتخطيط** اختر **الفني** أو المقاول (أو اكتب مقاولًا جديدًا)، و**تاريخ الاستحقاق** و**الأولوية** و**الفئة**، ثم اضغط **حفظ**.","#ef"],
+    ["In **Assign & plan** set the **Technician** or contractor, **Due date**, **Priority** and **Category**, then tap **Save**.","في **الإسناد والتخطيط** حدّد **الفني** أو المقاول و**تاريخ الاستحقاق** و**الأولوية** و**الفئة**، ثم اضغط **حفظ**.","#ef"],
     ["Use **Start work** and **Mark as done** to record the work yourself.","استخدم **بدء العمل** و**تحديد كمنجز** لتسجيل العمل بنفسك.","[data-a=\"finish\"]"],
-    ["When the job is Done, check it and tap **Check & close** (for a renewal job, enter the new expiry date), or **Send back** with what still needs doing.","عندما يصبح العمل منجزًا دقّقه واضغط **التدقيق والإغلاق** (وفي عمل التجديد أدخل تاريخ الانتهاء الجديد)، أو **إرجاع** مع ذكر ما بقي.","[data-a=\"close\"]"],
-    ["**Reject** a New or Assigned job (the requester sees the reason), or **Cancel** a job that is no longer needed.","اضغط **رفض** لعمل جديد أو مُسند (يرى مقدم الطلب السبب)، أو **إلغاء** لعمل لم يعد مطلوبًا.","[data-a=\"reject\"]"],
-    ["In **Cost** enter the cost excl. VAT and, for a contractor, the **Contractor invoice no.**, then tap **Save cost**.","في **التكلفة** أدخل التكلفة بدون الضريبة، و**رقم فاتورة المقاول** إن كان هناك مقاول، ثم اضغط **حفظ التكلفة**.","#cf"],
-    ["Add updates with **Add note**; every change is listed under **History**.","أضف التحديثات عبر **إضافة ملاحظة**، وكل تغيير يظهر في **السجل**.","#nf"]
+    ["When the job is Done, check it and tap **Check & close** (a renewal job asks for the new expiry date), or **Send back**.","عندما يصبح العمل منجزًا دقّقه واضغط **التدقيق والإغلاق** (ويطلب عمل التجديد تاريخ الانتهاء الجديد)، أو **إرجاع**.","[data-a=\"close\"]"],
+    ["**Reject** a New or Assigned job with a reason, or **Cancel** a job no longer needed.","اضغط **رفض** لعمل جديد أو مُسند مع ذكر السبب، أو **إلغاء** لعمل لم يعد مطلوبًا.","[data-a=\"reject\"]"],
+    ["In **Cost** enter the cost excl. VAT and any **Contractor invoice no.**, then tap **Save cost**.","في **التكلفة** أدخل التكلفة بدون الضريبة و**رقم فاتورة المقاول** إن وُجد، ثم اضغط **حفظ التكلفة**.","#cf"],
+    ["Add updates with **Add note**; changes are listed under **History**.","أضف التحديثات عبر **إضافة ملاحظة**، وتظهر التغييرات في **السجل**.","#nf"]
   ],
   tips: [
-    ["Once accounts have checked the bill or put it in a payment request, the cost is locked and the job cannot be sent back or cancelled.","بعد أن تدقق الحسابات الفاتورة أو تضيفها إلى طلب دفع، تُقفل التكلفة ولا يمكن إرجاع العمل أو إلغاؤه."]
+    ["Once accounts check the bill, the cost is locked and the job cannot be sent back or cancelled.","بعد أن تدقق الحسابات الفاتورة تُقفل التكلفة، ولا يمكن إرجاع العمل أو إلغاؤه."]
   ],
 });
 H("home", "MAINT_SUPERVISOR", {
@@ -49,14 +141,14 @@ H("home", "MAINT_SUPERVISOR", {
   what: ["Your maintenance overview for today: what is new, late, urgent or waiting for you to close.","نظرة عامة على الصيانة اليوم: ما هو جديد أو متأخر أو عاجل أو ينتظر إغلاقك."],
   steps: [
     ["Tap a tile, such as **New requests to assign**, **Overdue** or **Done — check & close**, to open that list.","اضغط على أي مربع، مثل **طلبات جديدة للإسناد** أو **متأخر** أو **منجز — للتدقيق والإغلاق**، لفتح تلك القائمة.",".tiles"],
-    ["Work through **Needs attention** (new, done, overdue and urgent jobs); tap a row to open it, or **All jobs** for the full list.","راجع **يحتاج انتباه** (الأعمال الجديدة والمنجزة والمتأخرة والعاجلة)، واضغط على أي سطر لفتحه، أو **كل الأعمال** للقائمة الكاملة."],
+    ["Work through **Needs attention**; tap a row to open a job, or **All jobs** for the full list.","راجع **يحتاج انتباه** واضغط على أي سطر لفتح العمل، أو **كل الأعمال** للقائمة الكاملة."],
     ["**Documents to renew** lists expired and expiring licenses; **Register** opens Licenses & Documents.","تعرض **وثائق للتجديد** التراخيص المنتهية والتي تقترب من الانتهاء، ويفتح **السجل** شاشة التراخيص والوثائق."],
     ["**Mandatory work — next 30 days** lists scheduled work; tap a row to open its job, or **Schedules**.","تعرض **الأعمال الإلزامية — الـ30 يومًا القادمة** الأعمال المجدولة، اضغط على السطر لفتح عمله، أو **الجداول**."],
     ["Use the buttons under **Open jobs by type** to see open jobs of one type.","استخدم الأزرار تحت **الأعمال المفتوحة حسب النوع** لعرض الأعمال المفتوحة من نوع واحد."],
     ["Tap **New job** to open a job yourself.","اضغط **عمل جديد** لفتح عمل بنفسك.","a[href=\"#/maintenance/new\"]"]
   ],
   tips: [
-    ["Jobs from your schedules are created automatically before their due date, so check this page every morning.","تُنشأ أعمال الجداول تلقائيًا قبل موعد استحقاقها، لذا راجع هذه الصفحة كل صباح."]
+    ["Jobs from schedules are created automatically, so check this page every morning.","تُنشأ أعمال الجداول تلقائيًا، لذا راجع هذه الصفحة كل صباح."]
   ],
 });
 H("jobs", "MAINT_SUPERVISOR", {
@@ -64,7 +156,7 @@ H("jobs", "MAINT_SUPERVISOR", {
   what: ["The full list of maintenance jobs, with filters, to plan and follow the work.","القائمة الكاملة لأعمال الصيانة مع عوامل التصفية، لتخطيط العمل ومتابعته."],
   steps: [
     ["Use the tabs: **Open**, **New**, **Assigned**, **In progress**, **To close**, **Closed** or **All**.","استخدم التبويبات: **مفتوح** و**جديد** و**مُسند** و**قيد التنفيذ** و**للإغلاق** و**مغلق** و**الكل**.",".seg"],
-    ["Narrow the list by **Type**, **Place**, **Technician** or **Kind**, type in **Search**, or tick **Overdue only**, then tap **Show**.","ضيّق القائمة حسب **النوع** أو **المكان** أو **الفني**، أو اكتب في **بحث**، أو اختر **المتأخرة فقط**، ثم اضغط **عرض**.","#jf"],
+    ["Narrow the list by **Type**, **Place**, **Technician** or **Kind** (requests or mandatory), type in **Search**, or tick **Overdue only**, then tap **Show**.","ضيّق القائمة حسب **النوع** أو **المكان** أو **الفني** أو نوع العمل (طلبات أو إلزامي)، أو اكتب في **بحث**، أو اختر **المتأخرة فقط**، ثم اضغط **عرض**.","#jf"],
     ["Tap a row to open the job to assign it, close it or enter its cost.","اضغط على أي سطر لفتح العمل وإسناده أو إغلاقه أو إدخال تكلفته."],
     ["Tap **New job** to open a job yourself.","اضغط **عمل جديد** لفتح عمل بنفسك.","a[href=\"#/maintenance/new\"]"],
     ["Tap **Excel** to download the list you see.","اضغط **إكسل** لتنزيل القائمة المعروضة.","[data-xlsx]"]
@@ -76,22 +168,22 @@ H("jobs", "MAINT_SUPERVISOR", {
 });
 H("schedules", "MAINT_SUPERVISOR", {
   title: ["Mandatory Schedules","الجداول الإلزامية"],
-  what: ["Repeating work such as vehicle services, fire extinguisher checks or pest control. A job is created automatically before each due date.","أعمال متكررة مثل صيانة المركبات وفحص طفايات الحريق ومكافحة الحشرات. يُنشأ العمل تلقائيًا قبل كل موعد استحقاق."],
+  what: ["Repeating work such as vehicle services or pest control. A job is created automatically before each due date.","أعمال متكررة مثل صيانة المركبات ومكافحة الحشرات. يُنشأ العمل تلقائيًا قبل كل موعد استحقاق."],
   steps: [
-    ["Tap **Add schedule** and fill in **Work to do**, **Type**, **Priority** and **Where** (with the branch or vehicle if needed).","اضغط **إضافة جدول** واملأ **أعمال للتنفيذ** و**النوع** و**الأولوية** و**أين** (مع الفرع أو المركبة عند الحاجة).","#sadd"],
+    ["Tap **Add schedule** and fill in **Work to do**, **Type**, **Priority** and **Where**.","اضغط **إضافة جدول** واملأ **أعمال للتنفيذ** و**النوع** و**الأولوية** و**أين**.","#sadd"],
     ["Set **Repeat every** and **Unit**, the **Next due date**, and **Create the job … days before**.","حدّد **التكرار كل** و**الوحدة** و**تاريخ الاستحقاق القادم** و**أنشئ العمل قبل … يوم**."],
-    ["Optionally choose a **Technician** or **Contractor** and write a **Checklist / details**, then tap **Save**.","اختر إن شئت **الفني** أو **المقاول** واكتب **قائمة التحقق / التفاصيل**، ثم اضغط **حفظ**."],
-    ["In the list, **Next due** is red when the date has passed; **Open job** opens the current job.","في القائمة يظهر **الاستحقاق القادم** بالأحمر إذا فات موعده، ويفتح **فتح العمل** العمل الحالي."],
-    ["Tap **Edit** to change a schedule, or set **Status** to **Paused** to stop it for now.","اضغط **تعديل** لتغيير الجدول، أو اجعل **الحالة** **متوقف** لإيقافه مؤقتًا.","[data-edit]"]
+    ["Optionally choose a **Technician** or **Contractor**, add a **Checklist / details**, and tap **Save**.","اختر إن شئت **الفني** أو **المقاول**، وأضف **قائمة التحقق / التفاصيل**، ثم اضغط **حفظ**."],
+    ["**Next due** turns red when the date has passed; **Open job** opens the current job.","يظهر **الاستحقاق القادم** بالأحمر إذا فات موعده، ويفتح **فتح العمل** العمل الحالي."],
+    ["Tap **Edit** to change a schedule, or set **Status** to **Paused** to stop it.","اضغط **تعديل** لتغيير الجدول، أو اجعل **الحالة** **متوقف** لإيقافه.","[data-edit]"]
   ],
   tips: [
-    ["Each schedule has only one open job at a time; the next one is created after the current one is closed.","لكل جدول عمل مفتوح واحد فقط في كل مرة، ويُنشأ العمل التالي بعد إغلاق العمل الحالي."],
+    ["Each schedule has one open job at a time; the next is created after it is closed.","لكل جدول عمل مفتوح واحد في كل مرة، ويُنشأ التالي بعد إغلاقه."],
     ["When a job is created, the next due date moves forward by itself.","عند إنشاء العمل يتقدم تاريخ الاستحقاق القادم تلقائيًا."]
   ],
 });
 H("documents", "MAINT_SUPERVISOR", {
   title: ["Licenses & Documents","التراخيص والوثائق"],
-  what: ["The register of government licenses, certificates and vehicle papers, with expiry dates and reminders.","سجل التراخيص الحكومية والشهادات وأوراق المركبات، مع تواريخ الانتهاء والتنبيهات."],
+  what: ["Government licenses, certificates and vehicle papers, with expiry reminders.","التراخيص الحكومية والشهادات وأوراق المركبات، مع تنبيهات الانتهاء."],
   steps: [
     ["Use the tabs **All**, **Expired**, **Expiring soon** and **Valid**; each shows a count.","استخدم التبويبات **الكل** و**منتهية** و**تنتهي قريبًا** و**سارية**، ويظهر بجانب كل منها العدد.",".seg"],
     ["Tap **Add document** and fill in the **Type**, **Name**, where it belongs, **Reference / license no.**, **Expires on** and **Warn … days before**.","اضغط **إضافة وثيقة** واملأ **النوع** و**الاسم** ومكانها و**المرجع / رقم الترخيص** و**تاريخ الانتهاء** و**التنبيه قبل … يوم**.","#dadd"],
@@ -102,7 +194,7 @@ H("documents", "MAINT_SUPERVISOR", {
   ],
   tips: [
     ["The new expiry date must be after the current one.","يجب أن يكون تاريخ الانتهاء الجديد بعد التاريخ الحالي."],
-    ["Closing a renewal job asks for the new expiry date, so you do not need to press Renewed as well.","عند إغلاق عمل التجديد يُطلب تاريخ الانتهاء الجديد، فلا حاجة للضغط على تم التجديد أيضًا."]
+    ["Closing a renewal job also asks for the new expiry date.","إغلاق عمل التجديد يطلب أيضًا تاريخ الانتهاء الجديد."]
   ],
 });
 H("assets", "MAINT_SUPERVISOR", {

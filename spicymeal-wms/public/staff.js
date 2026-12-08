@@ -1,7 +1,7 @@
 'use strict';
 /* SpicyMeal ERP — staff list (administrator only): people, where they work, who has left, and import from the owner's file. */
 
-const stStatus = (s) => (s.status === 'LEFT' ? '<span class="badge b-DRAFT">Left</span>' : '<span class="badge b-RECEIVED">Active</span>');
+const stStatus = (s) => (s.status === 'LEFT' ? '<span class="badge b-DRAFT">Has left</span>' : '<span class="badge b-RECEIVED">Active</span>');
 const stNav = (cur) => `<div class="seg no-print" style="margin-bottom:14px;flex-wrap:wrap">${[['#/staff', 'Staff list'], ['#/staff/check', 'Facts check'], ['#/staff/places', 'Workplaces'], ['#/staff/rules', 'Rules'], ['#/staff/schedules', 'Schedules'], ['#/staff/import', 'Import'], ['#/staff/imports', 'Import history']].map(([h, l]) => `<a href="${h}" class="${cur === h ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 const stCount = (title, list) => `<div class="card"><div class="card-h"><h2>${title}</h2></div><div class="tbl-wrap"><table class="t"><tbody>${list.map((x) => `<tr><td>${x.name ? esc(x.name) : '<span class="muted">Not recorded</span>'}</td><td class="num"><b>${x.n}</b></td></tr>`).join('')}</tbody></table></div></div>`;
 
@@ -21,14 +21,14 @@ async function Staff(main, _p, query) {
       <label class="f">Job<select class="input" name="job">${opt('', 'All', query.job)}${o.jobs.map((j) => opt(j, j, query.job)).join('')}</select></label>
       <label class="f">Department<select class="input" name="department">${opt('', 'All', query.department)}${o.departments.map((d) => opt(d, d, query.department)).join('')}</select></label>
       <label class="f">Workplace<select class="input" name="place">${opt('', 'All', query.place)}${o.places.map((p) => opt(p.value, p.label, query.place)).join('')}</select></label>
-      <label class="f">Status<select class="input" name="status">${opt('', 'Working now', query.status)}${opt('left', 'Left', query.status)}${opt('all', 'Everyone', query.status)}</select></label>`)}
+      <label class="f">Status<select class="input" name="status">${opt('', 'Working now', query.status)}${opt('left', 'Has left', query.status)}${opt('all', 'Everyone', query.status)}</select></label>`)}
     <div class="card"><div class="card-h"><h2><span>People</span> · <span data-noi18n>${r.staff.length}</span></h2></div>${r.staff.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Number</th><th>Name</th><th>Job</th><th>Department</th><th>Workplace</th><th>Status</th></tr></thead><tbody>
       ${r.staff.map((p) => `<tr data-href="#/staff/${p.id}" class="click"><td><b class="code" data-noi18n>${esc(p.staff_no)}</b></td><td data-noi18n>${esc(p.name)}${p.name_en ? `<div class="muted">${esc(p.name_en)}</div>` : ''}</td><td>${esc(p.job_title || '')}</td><td>${esc(p.department || '')}</td><td>${esc(p.place || '')}</td><td>${stStatus(p)}${p.left_on ? ` <span class="muted">${fmtDate(p.left_on)}</span>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Nothing matches.</div>'}</div>
     <div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start">${stCount('Working now, by workplace', s.by_place)}${stCount('Working now, by job', s.by_job)}</div>`}</div>`;
   if ($('#sf', main)) onFilter(main, 'sf', '#/staff');
   clickRows(main);
-  wireExport(main, 'staff', () => [{ name: 'Staff', header: ['Number', 'Name', 'Name in English', 'Job', 'Department', 'Workplace', 'Status', 'Left on', 'Note'], rows: r.staff.map((p) => [p.staff_no, p.name, p.name_en || '', p.job_title || '', p.department || '', p.place || '', p.status === 'LEFT' ? 'Left' : 'Active', p.left_on || '', p.note || '']) }]);
+  wireExport(main, 'staff', () => [{ name: 'Staff', header: ['Number', 'Name', 'Name in English', 'Job', 'Department', 'Workplace', 'Status', 'Left on', 'Note'], rows: r.staff.map((p) => [p.staff_no, p.name, p.name_en || '', p.job_title || '', p.department || '', p.place || '', p.status === 'LEFT' ? 'Has left' : 'Active', p.left_on || '', p.note || '']) }]);
 }
 
 async function StaffDetail(main, { id }) {
@@ -96,7 +96,7 @@ async function StaffImport(main) {
   let rows = null, fileName = '', places = {};
   main.innerHTML = head('Import staff from a file', 'Adds new people and updates changed details. It never removes anyone and never changes who has left.', '') + stNav('#/staff/import') + `<div class="stack">
     <div class="card card-b"><label class="f">Staff file (.json)<input class="input" type="file" id="stfile" accept=".json,application/json"></label>
-      <div class="muted" style="margin-top:8px">The file stays on this computer until you press Import. Each person needs a number and a name; job, workplace and department are optional.</div></div>
+      <div class="muted" style="margin-top:8px">The file is checked first; nothing is saved until you press Import. Each person needs a number and a name; job, workplace and department are optional.</div></div>
     <div id="stprev"></div>
     <div class="card card-b"><b>Staffing facts</b><div class="muted" style="margin:4px 0 10px">Days off, shifts, branch lists, workplace facts and rules collected in the staffing facts sheet are imported separately.</div><a class="btn" href="#/staff/facts-import">Import staffing facts</a></div></div>`;
   const box = $('#stprev', main);

@@ -1,5 +1,844 @@
 /* SpicyMeal ERP — how-to guides for the screens of this role (generated: do not edit by hand; English and Arabic).
    H(screen, roles, { title, what, steps: [[English, Arabic, element to point at]], tips: [[English, Arabic]] }) */
+H("inbox", "*", {
+  title: ["Messages & requests","الرسائل والطلبات"],
+  what: ["Your conversations. A request stays open until it is marked done; a message just tells or asks.","محادثاتك. الطلب يبقى مفتوحًا حتى يُعلَّم كمنجَز، أما الرسالة فللإخبار أو السؤال فقط."],
+  steps: [
+    ["Press **New request** or **New message**. On a computer, the **+** beside the bell also starts a request.","اضغط **طلب جديد** أو **رسالة جديدة**. على الكمبيوتر، زر **+** بجانب الجرس يبدأ طلبًا أيضًا."],
+    ["Pick a tab: **For me to do**, **Asked by me**, **All**, **Messages**, **Finished** or **Put away**.","اختر تبويبًا: **مطلوب مني**، **طلبتُها**، **الكل**، **الرسائل**، **منتهي**، **محفوظ جانبًا**.",".ib-bar .seg"],
+    ["Type in **Search** and press Enter; **Show all** clears it.","اكتب في **بحث** واضغط Enter؛ و**عرض الكل** يلغي البحث.",".ib-search"],
+    ["Badges show **Urgent**, **Due today** or **Late**, and who has a request: **With you** or **Anyone can take it**.","الشارات تبيّن **عاجل** أو **مستحق اليوم** أو **متأخر**، ومع من الطلب: **لديك** أو **يمكن لأي شخص استلامه**."],
+    ["Tap a line to open it; a number on it means new replies.","اضغط على السطر لفتحه؛ والرقم عليه يعني وجود ردود جديدة."]
+  ],
+  tips: [
+    ["Only the people in a conversation can read it — not even the administrator can.","لا يقرأ المحادثة إلا المشاركون فيها — ولا حتى مدير النظام."],
+    ["The bell lists your notifications. The number on **Messages** counts unread conversations, or, in gold, requests waiting for you.","الجرس يعرض إشعاراتك. والرقم على **الرسائل** يعدّ المحادثات غير المقروءة، أو باللون الذهبي الطلبات التي تنتظرك."]
+  ],
+});
+H("inbox/new", "*", {
+  title: ["New message or request","رسالة أو طلب جديد"],
+  what: ["Write to a person, to everyone with a job, or to a team.","اكتب إلى شخص، أو إلى كل من يعمل بوظيفة معيّنة، أو إلى فريق."],
+  steps: [
+    ["Choose **Request** (stays open until done) or **Message**.","اختر **الطلب** (يبقى مفتوحًا حتى يُنجَز) أو **رسالة**.",".choose"],
+    ["In **To**, type a name, job or team and pick it, or tap a **Quick:** choice; × removes one.","في **إلى** اكتب اسمًا أو وظيفة أو فريقًا واختره، أو اضغط أحد اختيارات **سريع:**؛ و× يحذف الاختيار.","#pk"],
+    ["Write the **Subject** and the **Message** — both are required.","اكتب **الموضوع** و**الرسالة** — كلاهما مطلوب."],
+    ["For a request, set **Needed by** (or tap a quick date) and **How urgent**: **Normal** or **Urgent**.","في الطلب حدّد **مطلوب قبل** (أو اضغط تاريخًا سريعًا) و**مدى الاستعجال**: **عادية** أو **عاجل**.",".req-only"],
+    ["From the Help panel, **About the page** links the screen you are asking about.","عند القدوم من لوحة المساعدة، يربط **بخصوص الصفحة** الشاشة التي تسأل عنها."],
+    ["Press **Send** (or Ctrl+Enter); the people you chose are notified.","اضغط **إرسال** (أو Ctrl+Enter)؛ ويصل إشعار لمن اخترتهم.","#nf button.primary"]
+  ],
+  tips: [
+    ["A request to one person is with them; sent to a job or team, anyone there can take it.","الطلب المرسل إلى شخص واحد يكون لديه؛ وإذا أُرسل إلى وظيفة أو فريق يمكن لأي شخص فيها أن يتولاه."],
+    ["You cannot send only to yourself or to a team with nobody in it.","لا يمكنك الإرسال إلى نفسك فقط أو إلى فريق ليس فيه أحد."]
+  ],
+});
+H("inbox/:id", "*", {
+  title: ["Conversation","المحادثة"],
+  what: ["One message or request, everything written in it, and who is in it.","رسالة أو طلب واحد، وكل ما كُتب فيه، ومن يشارك فيه."],
+  steps: [
+    ["Type a reply and press **Send** (or Ctrl+Enter); new replies appear by themselves.","اكتب ردك واضغط **إرسال** (أو Ctrl+Enter)؛ والردود الجديدة تظهر تلقائيًا.","#composer"],
+    ["A request sent to a group: press **I’ll do it** so everyone knows it is with you.","طلب مرسل إلى مجموعة: اضغط **سأتولاه** ليعرف الجميع أنه لديك.",".rp-actions"],
+    ["**Mark done** closes it (optional note); **Pass on** hands it to another person or team.","**تم الإنجاز** يغلقه (مع ملاحظة اختيارية)؛ و**تحويل** يسلّمه إلى شخص أو فريق آخر."],
+    ["**Cancel request** is for the one who asked; **Open again** reopens a closed request.","**إلغاء الطلب** متاح لصاحب الطلب؛ و**إعادة فتح** يعيد فتح طلب مغلق."],
+    ["In a message, **Add people** brings others in; they see everything written so far.","في الرسالة، **إضافة أشخاص** يُدخل آخرين؛ ويرون كل ما كُتب من قبل.","[data-act=\"add\"]"],
+    ["**Put it away** hides it until someone writes again; **Bring back** returns it.","**ضعه جانبًا** يخفيها حتى يكتب أحد مجددًا؛ و**إعادة** يرجعها.","#ib-arch"],
+    ["**Open the page this is about** opens the linked screen.","**فتح الصفحة المعنية** يفتح الشاشة المرتبطة."]
+  ],
+  tips: [
+    ["Only the person who has a request, or who asked, can mark it done or pass it on.","لا يعلّم الطلب كمنجَز أو يحوّله إلا من لديه الطلب أو صاحبه."],
+    ["A request with a due date sends a daily reminder from that date.","الطلب الذي له موعد يرسل تذكيرًا يوميًا ابتداءً من موعده."]
+  ],
+});
+H("calendar", "*", {
+  title: ["Calendar","التقويم"],
+  what: ["Your entries, entries shared with you, company dates, and requests with a due date.","إدخالاتك، وما يُشارَك معك، ومواعيد الشركة، والطلبات التي لها موعد."],
+  steps: [
+    ["Move with the arrows and **Today**; switch between **Month**, **Week** and **List**.","تنقّل بالأسهم و**اليوم**؛ وبدّل بين **الشهر** و**الأسبوع** و**قائمة**.",".cal-bar"],
+    ["Show **Everything I can see**, **Only mine**, or one person.","اعرض **كل ما يمكنني رؤيته** أو **الخاص بي فقط** أو شخصًا معيّنًا.","#cal-who"],
+    ["Tap a day to list it at the side, or an entry to open it; **Request due** opens the request.","اضغط على يوم لعرضه على الجانب، أو على إدخال لفتحه؛ و**موعد طلب** يفتح الطلب.","#dp"],
+    ["Press **New entry** (or + on a day) and fill **Title**, the times or **All day**, **Where (optional)**, **Repeats**, **Reminder**, **Colour** and **Notes (optional)**.","اضغط **إدخال جديد** (أو + على يوم) واملأ **العنوان**، والأوقات أو **طوال اليوم**، و**المكان (اختياري)**، و**التكرار**، و**تذكير**، و**اللون**، و**ملاحظات (اختياري)**.","#cal-new"],
+    ["In **Who can see it** pick **Only me**, **Chosen people** (they are invited) or **Everyone**, then press **Save**.","في **من يمكنه رؤيته** اختر **أنا فقط** أو **أشخاص محددون** (تصلهم دعوة) أو **الجميع**، ثم اضغط **حفظ**."],
+    ["In an entry: answer **Going**, **Maybe** or **Not going** if invited; **Change** or **Remove** your own; **Message** writes to its maker.","في الإدخال: أجب **سأحضر** أو **ربما** أو **لن أحضر** إن دُعيت؛ و**تغيير** أو **إزالة** لإدخالك؛ و**رسالة** تكتب لمن أنشأه."]
+  ],
+  tips: [
+    ["Invited people are told when the time or place changes or the entry is removed.","يُبلَّغ المدعوون عند تغيير الوقت أو المكان أو حذف الإدخال."]
+  ],
+});
+H("notifications", "*", {
+  title: ["My notifications","إشعاراتي"],
+  what: ["How you hear about messages, requests and calendar reminders. Only you can change this.","كيف تصلك أخبار الرسائل والطلبات وتذكيرات التقويم. أنت فقط من يغيّر هذا."],
+  steps: [
+    ["The WhatsApp card says **Connected** or **Not connected yet**.","بطاقة واتساب تقول **متصل** أو **غير متصل بعد**.","#waf"],
+    ["Type **My mobile number**, switch on **Send me notifications on WhatsApp**, tick **What to send**, and press **Save**.","اكتب **رقم جوالي**، وفعّل **أرسل لي الإشعارات على واتساب**، واختر **ما يُرسَل**، ثم اضغط **حفظ**."],
+    ["**In the app** lists every notification, newest first; tap one to open it.","**داخل النظام** يعرض كل الإشعارات، الأحدث أولًا؛ اضغط أي إشعار لفتحه.",".nt-list"],
+    ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
+  ],
+  tips: [
+    ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
+    ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
+    ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
+  ],
+});
+H("account", "*", {
+  title: ["Change password","تغيير كلمة المرور"],
+  what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
+  steps: [
+    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
+    ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
+    ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
+  ],
+  tips: [
+    ["The new password must differ from the current one, must not be easy to guess, and must not be your username.","يجب أن تختلف كلمة المرور الجديدة عن الحالية، وألا تكون سهلة التخمين، وألا تكون اسم المستخدم."],
+    ["After a change you are signed out on your other devices.","بعد التغيير يُسجَّل خروجك من أجهزتك الأخرى."]
+  ],
+});
+H("teams", "ADMIN", {
+  title: ["Teams","الفرق"],
+  what: ["Groups people can send requests to, for example Procurement. Anyone in the team can take a request, and everyone in it sees it.","مجموعات يمكن إرسال الطلبات إليها، مثل المشتريات. يستطيع أي عضو في الفريق أن يتولى الطلب، ويراه جميع الأعضاء."],
+  steps: [
+    ["Press **New team**.","اضغط **فريق جديد**.","#tnew"],
+    ["Type the **Team name** and, if you like, **What they do (optional)**.","اكتب **اسم الفريق** وإن شئت **ما الذي يقومون به (اختياري)**."],
+    ["Under **People in the team**, tick each person; use **Find a person** to search.","تحت **أعضاء الفريق** اختر كل شخص؛ واستخدم **ابحث عن شخص** للبحث."],
+    ["Press **Save**. The team can now be chosen when sending a message or request.","اضغط **حفظ**. يمكن الآن اختيار الفريق عند إرسال رسالة أو طلب."],
+    ["To edit a team, press **Change** on its card. Untick **In use** to stop people sending to it.","لتعديل فريق اضغط **تغيير** على بطاقته. وأزل علامة **مستخدم** لإيقاف الإرسال إليه.",".team-grid"]
+  ],
+  tips: [
+    ["Two teams cannot have the same name, and a team with nobody in it cannot receive requests.","لا يمكن أن يحمل فريقان الاسم نفسه، ولا يستقبل الفريق الفارغ أي طلبات."],
+    ["Changing a team does not change who is in conversations already sent.","تعديل الفريق لا يغيّر المشاركين في المحادثات المرسلة من قبل."]
+  ],
+});
+H("whatsapp", "ADMIN", {
+  title: ["WhatsApp","واتساب"],
+  what: ["Sends notifications on WhatsApp and brings replies back into the conversation. It only works after the owner connects a WhatsApp Business number.","يرسل الإشعارات على واتساب ويعيد الردود إلى المحادثة. لا يعمل إلا بعد أن يربط المالك رقم واتساب للأعمال."],
+  steps: [
+    ["Until then the note at the top says **WhatsApp is not working yet. Below is what is missing.** and nothing is sent.","قبل ذلك تقول الملاحظة في الأعلى **واتساب لا يعمل بعد. ما ينقص موضح أدناه.** ولا يُرسل شيء."],
+    ["**1. Keys on the server** ticks each key that is set; the person who looks after the server adds them, never here.","**1. المفاتيح على الخادم** تضع علامة صح على كل مفتاح موجود؛ ويضيفها المسؤول عن الخادم، وليس هنا أبدًا.",".checklist"],
+    ["In **2. Settings** set **Switched on**, **Message template name**, **Template language** and **Morning summary at**, then press **Save**.","في **2. الإعدادات** حدّد **تم التشغيل** و**اسم قالب الرسالة** و**لغة القالب** و**الملخص الصباحي الساعة**، ثم اضغط **حفظ**.","#waset"],
+    ["Follow **How to connect it (done once)** to set it up with Meta.","اتبع **طريقة الربط (مرة واحدة فقط)** لإعداده مع Meta.","ol.steps"],
+    ["When ready, press **Send me a test message** (add your number under **My notifications** first).","عندما يصبح جاهزًا اضغط **أرسل لي رسالة تجريبية** (أضف رقمك أولًا في **إشعاراتي**).","#watest"],
+    ["Check the counts, **People who switched it on** and **Last messages**.","راجع الأعداد و**من فعّلوه** و**آخر الرسائل**.",".tiles"]
+  ],
+  tips: [
+    ["Only people who switched it on under **My notifications** get messages; Meta charges per conversation.","لا تصل الرسائل إلا لمن فعّله في **إشعاراتي**؛ وتحاسب Meta على كل محادثة."]
+  ],
+});
+H("po", "ADMIN", {
+  title: ["Purchase Orders","أوامر الشراء"],
+  what: ["Purchase orders from the warehouse and the factory. Large orders wait here for your approval.","أوامر الشراء من المستودع والمصنع. الطلبات الكبيرة تنتظر موافقتك هنا."],
+  steps: [
+    ["A note at the top says how many orders are waiting for your approval.","تظهر في الأعلى ملاحظة بعدد الطلبات التي تنتظر موافقتك."],
+    ["Switch between the tabs **Open**, **Delivered** and **Rejected / cancelled**.","تنقّل بين التبويبات **مفتوح** و**تم التوصيل** و**مرفوض / ملغى**.",".seg"],
+    ["Each number shows whether the order is for the warehouse or the factory.","يظهر بجانب كل رقم إن كان الطلب للمستودع أو للمصنع."],
+    ["Tap an order marked **Waiting for approval** to open it and approve or reject it.","اضغط على طلب عليه **بانتظار الموافقة** لفتحه والموافقة عليه أو رفضه."]
+  ],
+  tips: [
+    ["Drafts appear only after the manager places them.","المسودات لا تظهر إلا بعد أن يؤكدها المدير."]
+  ],
+});
+H("po/:id", "ADMIN", {
+  title: ["Purchase order","أمر شراء"],
+  what: ["One purchase order. When it waits for your approval, approve or reject it here.","أمر شراء واحد. عندما ينتظر موافقتك، وافق عليه أو ارفضه من هنا."],
+  steps: [
+    ["Read the note at the top: it says why approval is needed — the total, or the total with other orders to this supplier today, is above the limit.","اقرأ الملاحظة في الأعلى: توضح سبب الحاجة للموافقة — الإجمالي، أو الإجمالي مع طلبات أخرى لنفس المورد اليوم، فوق الحد."],
+    ["Check the supplier, the items, the prices and the total.","راجع المورد والأصناف والأسعار والإجمالي."],
+    ["Tap **Approve** and confirm; the manager can then send it to the supplier.","اضغط **موافقة** وأكّد؛ بعدها يستطيع المدير إرساله للمورد.","[data-a=\"approve\"]"],
+    ["Or tap **Reject** and write the reason; the manager will see it.","أو اضغط **رفض** واكتب السبب؛ سيراه المدير.","[data-a=\"reject\"]"],
+    ["Tap **Print / PDF** to print the order.","اضغط **طباعة / PDF** لطباعة الطلب.","[data-a=\"print\"]"]
+  ],
+  tips: [
+    ["Only the administrator can approve or reject a purchase order.","مدير النظام وحده يمكنه الموافقة على أمر الشراء أو رفضه."]
+  ],
+});
+H("losses", "ACCOUNTANT CFO ADMIN", {
+  title: ["Losses","الفاقد"],
+  what: ["Stock written off by the warehouse and the factory, valued at cost, with returns shown for comparison. Read-only.","المخزون المُتلف في المستودع والمصنع بسعر التكلفة، مع المرتجعات للمقارنة. للاطلاع فقط."],
+  steps: [
+    ["Choose **From** and **To**, then tap **Show**. This month is shown at first.","اختر **من** و**إلى** ثم اضغط **عرض**. يظهر الشهر الحالي في البداية.","#lf"],
+    ["The tiles show the value and units written off, and the value returned to suppliers and from branches.","تعرض المربعات قيمة ووحدات المُتلف، وقيمة المرتجعات للموردين ومن الفروع."],
+    ["**By reason** and **By item** show where the losses come from.","**حسب السبب** و**حسب الصنف** يوضحان مصدر الفاقد."],
+    ["**Every entry** shows each line, whether it was the warehouse or the factory, and who recorded it.","**كل القيود** تعرض كل بند، وهل هو من المستودع أو المصنع، ومن سجّله."],
+    ["Tap **Excel** to download the list, or **Print / PDF**.","اضغط **إكسل** لتنزيل القائمة، أو **طباعة / PDF**.","[data-xlsx]"]
+  ],
+  tips: [
+    ["Lines without a cost price count as zero; the accountant can set them under **Item Costs**.","البنود التي ليس لها سعر تكلفة تُحسب صفرًا؛ ويمكن للمحاسب تحديدها في **تكاليف الأصناف**."],
+    ["Only the warehouse and factory managers record write-offs and returns.","مدير المستودع ومدير المصنع فقط يسجّلان الإتلاف والمرتجعات."]
+  ],
+});
+H("branch-stock", "FACTORY WAREHOUSE_MANAGER ACCOUNTANT CFO ADMIN", {
+  title: ["Branch Stock","مخزون الفروع"],
+  what: ["What branches waste, use and pass to each other, from what they record. Read-only.","ما تهدره الفروع وتستهلكه وتتبادله، بحسب ما تسجّله. للاطلاع فقط."],
+  steps: [
+    ["On **Branch waste**, choose **From** and **To** and tap **Show**; the total value appears beside it.","في **هدر الفروع** اختر **من** و**إلى** واضغط **عرض**؛ يظهر إجمالي القيمة بجانبها.","#wf"],
+    ["Read the waste **By branch**, **By reason** and **By item**; **Every entry** shows each line with its photos.","اقرأ الهدر **حسب الفرع** و**حسب السبب** و**حسب الصنف**؛ و**كل القيود** تعرض كل بند مع صوره."],
+    ["On **Branch usage**, choose the branch and tap **Show** to see what it used between its last two stock counts.","في **استهلاك الفروع** اختر الفرع واضغط **عرض** لترى ما استهلكه بين آخر جردين.","#uf"],
+    ["For an earlier period, choose a count in **Up to the count of**.","لفترة سابقة اختر جردًا من **حتى جرد يوم**."],
+    ["On **Transfers**, see stock sent between branches and whether it was received, refused or cancelled.","في **التحويلات** ترى المخزون المرسل بين الفروع وهل استُلم أو رُفض أو أُلغي."]
+  ],
+  tips: [
+    ["Usage needs two saved counts and covers only items counted both times. A negative figure usually means a wrong count or receipt.","الاستهلاك يحتاج جردين محفوظين ويشمل فقط الأصناف المجرودة في المرتين. والرقم السالب يعني غالبًا خطأ في الجرد أو الاستلام."],
+    ["Values are at cost.","القيم بسعر التكلفة."]
+  ],
+});
+H("recipes", "ACCOUNTANT CFO ADMIN", {
+  title: ["Recipes","الوصفات"],
+  what: ["What one unit of each factory product should take. Read-only: only the factory manager changes recipes.","ما تحتاجه الوحدة الواحدة من كل منتج في المصنع. للاطلاع فقط: مدير المصنع وحده يغيّر الوصفات."],
+  steps: [
+    ["Each product shows what one unit takes, or **No recipe yet**.","يظهر لكل منتج ما تحتاجه الوحدة الواحدة، أو **لا توجد وصفة بعد**."],
+    ["A warning at the top counts the products without a recipe.","يظهر تنبيه في الأعلى بعدد المنتجات التي ليس لها وصفة."],
+    ["Compare batches with these recipes in **Yield Check**.","قارن الدفعات بهذه الوصفات في **فحص الإنتاجية**."]
+  ],
+  tips: [
+    ["Batches of products without a recipe cannot be checked.","لا يمكن فحص دفعات المنتجات التي ليس لها وصفة."]
+  ],
+});
+H("yield-check", "FACTORY ACCOUNTANT CFO ADMIN", {
+  title: ["Yield Check","فحص الإنتاجية"],
+  what: ["Each production batch compared with its recipes, to spot batches that used too much raw material.","مقارنة كل دفعة إنتاج بوصفاتها، لاكتشاف الدفعات التي استهلكت مواد خام أكثر من اللازم."],
+  steps: [
+    ["Choose **From** and **To** and tap **Show**. The last 30 days are shown at first.","اختر **من** و**إلى** واضغط **عرض**. تظهر آخر 30 يومًا في البداية.","#yf"],
+    ["The badge beside it says how many batches used more than 5% over the recipe.","تبيّن الشارة بجانبها عدد الدفعات التي استهلكت أكثر من الوصفة بنسبة تزيد على 5%."],
+    ["**Raw material: used against recipe** totals each raw item: used, expected, difference and %.","**المواد الخام: المستخدم مقابل الوصفة** يجمع لكل مادة: المستخدم، والمتوقع، والفرق، والنسبة."],
+    ["**Batches** lists each batch with what it produced, what it used against the recipe, **Yield by weight** and the **Check** result.","**الدفعات** تعرض كل دفعة مع ما أنتجته، وما استهلكته مقابل الوصفة، و**الإنتاجية بالوزن**، ونتيجة **التدقيق**."],
+    ["Tap **Print / PDF** to print.","اضغط **طباعة / PDF** للطباعة.","[data-print]"]
+  ],
+  tips: [
+    ["Yield by weight = kg produced ÷ kg of raw material, when both were entered.","الإنتاجية بالوزن = الكيلوغرامات المنتجة ÷ كيلوغرامات المواد الخام، عند إدخال الوزنين."],
+    ["Batches of products without a recipe show **No recipe** and cannot be checked.","دفعات المنتجات التي بلا وصفة يظهر عليها **بدون وصفة** ولا يمكن فحصها."]
+  ],
+});
+H("requests", "ADMIN", {
+  title: ["Payment Approvals","اعتماد المدفوعات"],
+  what: ["Payments above the limit need your approval after the CFO.","الدفعات التي تتجاوز الحد تحتاج اعتمادك بعد المدير المالي."],
+  steps: [
+    ["The list opens on **Approved**; look for the **Waiting for administrator** badge.","تفتح القائمة على **موافق عليه**؛ ابحث عن شارة **بانتظار مدير النظام**."],
+    ["Use the other tabs to see **All**, **Waiting for CFO**, **Paid** or **Returned**.","استخدم التبويبات الأخرى لرؤية **الكل** و**بانتظار المدير المالي** و**مدفوعة** و**مُعاد**."],
+    ["Tap a request to open it and approve the payment or return it.","اضغط الطلب لفتحه واعتماد الدفع أو إعادته."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [
+    ["You set the limit in **Settings** (**Your approval needed above (SAR)**).","تحدّد الحد من **الإعدادات** (**يلزم اعتمادك لما يتجاوز (ريال)**)."]
+  ],
+});
+H("requests/:id", "ADMIN", {
+  title: ["Payment Request","طلب دفع"],
+  what: ["Give the second approval for a large supplier payment after the CFO has approved it.","أعطِ الاعتماد الثاني لدفعة مورد كبيرة بعد موافقة المدير المالي."],
+  steps: [
+    ["Check the invoices, the total and the supplier bank details.","راجع الفواتير والإجمالي والبيانات البنكية للمورد."],
+    ["When it shows **Waiting for administrator**, press **Approve payment**.","عندما يظهر **بانتظار مدير النظام**، اضغط **اعتماد الدفع**.","#oa"],
+    ["Or press **Return to accounts** and write the reason.","أو اضغط **إعادة للحسابات** واكتب السبب.","#rj"],
+    ["Press **Excel** or **Print / PDF**, or **All requests** to go back.","اضغط **إكسل** أو **طباعة / PDF**، أو **كل الطلبات** للعودة."]
+  ],
+  tips: [
+    ["After your approval, the CFO makes the transfer and marks it as paid.","بعد اعتمادك، يقوم المدير المالي بالتحويل ويحدده كمدفوع."]
+  ],
+});
+H("dashboard", "CFO ADMIN", {
+  title: ["Dashboard","لوحة المتابعة"],
+  what: ["The overall picture of the business this month, compared with last month.","الصورة العامة للعمل هذا الشهر مقارنة بالشهر الماضي."],
+  steps: [
+    ["Read the tiles; each shows the change from last month. Tap a tile to open its list.","اقرأ البطاقات؛ كل بطاقة تعرض التغير عن الشهر الماضي. اضغط البطاقة لفتح قائمتها."],
+    ["Check **Waiting for someone** and tap a row to open it.","راجع **بانتظار إجراء** واضغط سطرًا لفتحه."],
+    ["Look at the chart of what was issued to branches in the last 14 days, and the top branches.","راجع الرسم البياني لما صُرف للفروع خلال آخر 14 يومًا، وأعلى الفروع."],
+    ["Check **Budgets this month** for areas near or over budget.","راجع **ميزانيات هذا الشهر** للبنود القريبة من الميزانية أو المتجاوزة لها."],
+    ["Press **Branch scorecard** for branch scores, or **Print / PDF**.","اضغط **تقييم الفروع** لدرجات الفروع، أو **طباعة / PDF**."]
+  ],
+  tips: [
+    ["Only the administrator and the CFO can see this page.","هذه الصفحة للمدير المالي ومدير النظام فقط."]
+  ],
+});
+H("scorecard", "ACCOUNTANT CFO ADMIN", {
+  title: ["Branch Scorecard","تقييم الفروع"],
+  what: ["A score for each branch based on waste, delivery differences, stock counts and rejected orders.","درجة لكل فرع حسب الهدر وفروقات الاستلام والجرد والطلبات المرفوضة."],
+  steps: [
+    ["Choose **From** and **To**, then press **Show**.","اختر **من** و**إلى**، ثم اضغط **عرض**.","#scf"],
+    ["Read the tiles: **Average score**, what branches received and **Branch waste**.","اقرأ البطاقات: **متوسط التقييم**، وما استلمته الفروع، و**هدر الفروع**."],
+    ["Compare the branches in the table and look for low scores.","قارن الفروع في الجدول وابحث عن الدرجات المنخفضة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Each branch starts at 100. It loses points for waste above 2%, deliveries with a difference, no stock count in 30 days and rejected orders.","يبدأ كل فرع من 100. ويخسر نقاطًا للهدر فوق 2%، والاستلامات التي فيها فروقات، وعدم الجرد خلال 30 يومًا، والطلبات المرفوضة."]
+  ],
+});
+H("recurring", "ADMIN", {
+  title: ["Recurring Payments","المدفوعات المتكررة"],
+  what: ["See the bills that come back regularly. The accountant and the CFO add and change them.","اطّلع على الفواتير المتكررة. المحاسب والمدير المالي يضيفانها ويعدّلانها."],
+  steps: [
+    ["Read the tiles: **Active recurring payments**, the expected amount per month and year, and active cost centers.","اقرأ البطاقات: **المدفوعات المتكررة النشطة**، والمبلغ المتوقع شهريًا وسنويًا، ومراكز التكلفة النشطة."],
+    ["Filter by **Status**, **Category** or **Search**.","صفِّ حسب **الحالة** أو **الفئة** أو **بحث**.","#rf"],
+    ["Tap a row to open the payment.","اضغط سطرًا لفتح الدفعة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("recurring/:id", "ADMIN", {
+  title: ["Recurring payment","دفعة متكررة"],
+  what: ["See one recurring payment, its due periods, its cost centers and its documents.","اطّلع على دفعة متكررة وفترات استحقاقها ومراكز التكلفة ووثائقها."],
+  steps: [
+    ["Read the details and the cost center split.","اقرأ البيانات والتوزيع على مراكز التكلفة."],
+    ["Tap a due period to open it.","اضغط فترة استحقاق لفتحها."],
+    ["Open the documents to see the contract.","افتح الوثائق لرؤية العقد."],
+    ["Press **All recurring payments** to go back.","اضغط **كل المدفوعات المتكررة** للعودة."]
+  ],
+  tips: [
+    ["Only the accountant and the CFO can change recurring payments.","المحاسب والمدير المالي فقط يعدّلان المدفوعات المتكررة."]
+  ],
+});
+H("due-payments", "ACCOUNTANT CFO ADMIN", {
+  title: ["Due Payments","المدفوعات المستحقة"],
+  what: ["Each period of every recurring payment, so nothing is paid late.","كل فترة من كل دفعة متكررة، حتى لا يتأخر أي دفع."],
+  steps: [
+    ["Read the tiles: **Overdue**, due in the next 7 and 30 days, and all open due payments.","اقرأ البطاقات: **متأخر**، والمستحق خلال 7 و30 يومًا، وكل الدفعات المستحقة المفتوحة."],
+    ["Choose **Show**, **Due from** and **Due to** to filter the list.","اختر **عرض** و**الاستحقاق من** و**الاستحقاق إلى** لتصفية القائمة.","#df"],
+    ["Tap a row to open the due payment.","اضغط سطرًا لفتح الدفعة المستحقة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Amounts of variable bills are estimates until the invoice is recorded.","مبالغ الفواتير المتغيرة تقديرية حتى تُسجّل الفاتورة."],
+    ["Only the accountant and the CFO record payments; the administrator can only view.","المحاسب والمدير المالي فقط يسجلان المدفوعات؛ ومدير النظام يطّلع فقط."]
+  ],
+});
+H("due-payments/:id", "ADMIN", {
+  title: ["Due payment","الدفعة المستحقة"],
+  what: ["See one period of a recurring payment, its invoice, its payments and its documents.","اطّلع على فترة من دفعة متكررة وفاتورتها ومدفوعاتها ووثائقها."],
+  steps: [
+    ["Read the amount, the due date and what is still to pay.","اقرأ المبلغ وتاريخ الاستحقاق والمتبقي للدفع."],
+    ["Check the invoice and the payments recorded.","راجع الفاتورة والمدفوعات المسجلة."],
+    ["See the cost center split and the documents.","اطّلع على التوزيع على مراكز التكلفة والوثائق."]
+  ],
+  tips: [
+    ["Only the accountant and the CFO can record or change payments.","المحاسب والمدير المالي فقط يسجلان المدفوعات أو يعدّلانها."]
+  ],
+});
+H("change-requests", "ADMIN", {
+  title: ["Change Requests","طلبات التغيير"],
+  what: ["See the requests the accountant sent to the CFO. Only the CFO decides on them.","اطّلع على طلبات المحاسب للمدير المالي. والمدير المالي وحده يقرر فيها."],
+  steps: [
+    ["Choose **Show** to see requests **Waiting for CFO**, **Approved**, **Rejected**, **Withdrawn** or **All**.","اختر **عرض** لرؤية الطلبات **بانتظار المدير المالي** أو **موافق عليه** أو **مرفوض** أو **مسحوب** أو **الكل**.","#qf"],
+    ["Read each request and its reason.","اقرأ كل طلب وسببه."],
+    ["Open the due payment from a request to see it.","افتح الدفعة المستحقة من الطلب لرؤيتها."]
+  ],
+  tips: [],
+});
+H("cost-centers", "ADMIN", {
+  title: ["Cost Centers","مراكز التكلفة"],
+  what: ["The list of cost centers that payments are charged to.","قائمة مراكز التكلفة التي تُحمّل عليها المدفوعات."],
+  steps: [
+    ["Press **Import from Excel** to add or update cost centers from a file.","اضغط **استيراد من Excel** لإضافة مراكز التكلفة أو تحديثها من ملف."],
+    ["Filter by **Search** or **Status**.","صفِّ حسب **بحث** أو **الحالة**.","#cf"],
+    ["Press **Edit** to change the name, department, branch, status or description.","اضغط **تعديل** لتغيير الاسم أو القسم أو الفرع أو الحالة أو الوصف."],
+    ["Press **Import history** to see past imports.","اضغط **سجل الاستيراد** لرؤية عمليات الاستيراد السابقة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["The code of a cost center cannot be changed.","لا يمكن تغيير رمز مركز التكلفة."]
+  ],
+});
+H("cost-centers/import", "ADMIN", {
+  title: ["Import Cost Centers","استيراد مراكز التكلفة"],
+  what: ["Add or update cost centers from an Excel or CSV file.","أضف مراكز التكلفة أو حدّثها من ملف Excel أو CSV."],
+  steps: [
+    ["Press **Download the template** if you need a blank file.","اضغط **تنزيل النموذج** إذا احتجت ملفًا فارغًا.","#tpl"],
+    ["Choose the file, then the sheet and the row with the headings.","اختر الملف، ثم الورقة والسطر الذي فيه العناوين.","#ccfile"],
+    ["Match the columns; the code and the name are required.","طابق الأعمدة؛ الرمز والاسم مطلوبان."],
+    ["Press **Check the file** and read the tiles: new, updated, no change, skipped and with a problem.","اضغط **فحص الملف** واقرأ البطاقات: جديد، وسيُحدّث، وبلا تغيير، ومتجاوز، وفيه مشكلة.","#cccheck"],
+    ["Fix rows in place or tick **Skip**, then press **Check again**.","صحّح الأسطر مكانها أو اختر **تجاوز**، ثم اضغط **فحص مرة أخرى**.","#ccagain"],
+    ["Press **Import** and confirm.","اضغط **استيراد** وأكّد.","#ccgo"]
+  ],
+  tips: [
+    ["Nothing is deleted. Existing codes are updated, codes not in the file are left alone, and rows with a problem are never imported.","لا يُحذف شيء. تُحدّث الرموز الموجودة، وتبقى الرموز غير الموجودة في الملف كما هي، ولا تُستورد الأسطر التي فيها مشكلة."]
+  ],
+});
+H("cost-centers/imports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past cost center imports and what each one changed.","عمليات استيراد مراكز التكلفة السابقة وما غيّرته كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the rows to see what was added, updated or skipped.","اقرأ البطاقات والأسطر لمعرفة ما أُضيف أو حُدّث أو تم تجاوزه."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."],
+    ["Press **Back to cost centers** to return.","اضغط **العودة إلى مراكز التكلفة** للرجوع."]
+  ],
+  tips: [],
+});
+H("cost-centers/imports/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past cost center imports and what each one changed.","عمليات استيراد مراكز التكلفة السابقة وما غيّرته كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the rows to see what was added, updated or skipped.","اقرأ البطاقات والأسطر لمعرفة ما أُضيف أو حُدّث أو تم تجاوزه."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."],
+    ["Press **Back to cost centers** to return.","اضغط **العودة إلى مراكز التكلفة** للرجوع."]
+  ],
+  tips: [],
+});
+H("expense-categories", "ADMIN", {
+  title: ["Expense Categories","فئات المصروفات"],
+  what: ["The categories and subcategories used to group recurring payments.","الفئات والفئات الفرعية المستخدمة لتجميع المدفوعات المتكررة."],
+  steps: [
+    ["Press **Add category** to add a new category.","اضغط **إضافة فئة** لإضافة فئة جديدة.","#cadd"],
+    ["Press **Add subcategory** under a category.","اضغط **إضافة فئة فرعية** تحت الفئة."],
+    ["Press **Edit** to change the English name, Arabic name or status.","اضغط **تعديل** لتغيير الاسم الإنجليزي أو العربي أو الحالة."]
+  ],
+  tips: [
+    ["A category in use is switched off, not deleted.","الفئة المستخدمة تُوقف ولا تُحذف."]
+  ],
+});
+H("bank", "ADMIN", {
+  title: ["Bank Statement","كشف الحساب البنكي"],
+  what: ["See the bank statement lines and how they are matched. The accountant and the CFO do the matching.","اطّلع على حركات كشف البنك ومطابقتها. يقوم المحاسب والمدير المالي بالمطابقة."],
+  steps: [
+    ["Use the tiles and the filter (**Show**, **From**, **To**, **Search**) to find lines.","استخدم البطاقات والتصفية (**عرض** و**من** و**إلى** و**بحث**) للعثور على الحركات.","#bf"],
+    ["Tap a line to see what it is matched to.","اضغط حركة لمعرفة ما طُوبقت معه."],
+    ["Use **Reconciliation**, **Import history** and **Bank accounts** for more detail.","استخدم **المطابقة** و**سجل الاستيراد** و**الحسابات البنكية** لمزيد من التفاصيل."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [],
+});
+H("bank/imports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past bank statement imports and the lines each one brought in.","عمليات استيراد كشوف البنك السابقة والحركات التي أضافتها كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the lines that were imported.","اقرأ البطاقات والحركات المستوردة."],
+    ["Press **Go and match** to match the new lines.","اضغط **اذهب للمطابقة** لمطابقة الحركات الجديدة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/imports/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past bank statement imports and the lines each one brought in.","عمليات استيراد كشوف البنك السابقة والحركات التي أضافتها كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the lines that were imported.","اقرأ البطاقات والحركات المستوردة."],
+    ["Press **Go and match** to match the new lines.","اضغط **اذهب للمطابقة** لمطابقة الحركات الجديدة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/reconciliation", "ACCOUNTANT ADMIN", {
+  title: ["Bank Reconciliation","مطابقة البنك"],
+  what: ["See how a month of the bank statement agrees with our records. Only the CFO closes or reopens a month.","اطّلع على مطابقة شهر من كشف البنك مع سجلاتنا. المدير المالي وحده يغلق الشهر أو يعيد فتحه."],
+  steps: [
+    ["Choose the bank account and the **Month**.","اختر الحساب البنكي و**الشهر**.","#rf"],
+    ["Read **On the statement, still to match** and **Recorded as paid, not on a statement**.","اقرأ **في الكشف وبانتظار المطابقة** و**مسجل كمدفوع وغير موجود في كشف**."],
+    ["See the months closed before.","اطّلع على الأشهر المُغلقة سابقًا."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/accounts", "ACCOUNTANT ADMIN", {
+  title: ["Bank Accounts","الحسابات البنكية"],
+  what: ["See the company bank accounts used for statements. Only the CFO adds or changes them.","اطّلع على حسابات الشركة البنكية المستخدمة للكشوف. المدير المالي وحده يضيفها أو يعدّلها."],
+  steps: [
+    ["Look through the accounts and their status.","راجع الحسابات وحالتها."],
+    ["Check the last 4 digits to know which account is which.","راجع آخر 4 أرقام لتمييز كل حساب."],
+    ["Ask the CFO to add an account that is missing.","اطلب من المدير المالي إضافة أي حساب ناقص."]
+  ],
+  tips: [],
+});
+H("bank/lines/:id", "ADMIN", {
+  title: ["Bank line","حركة بنكية"],
+  what: ["See one bank statement line and what it is matched to.","اطّلع على حركة بنكية وما طُوبقت معه."],
+  steps: [
+    ["Read the date, the amount, the reference and the description.","اقرأ التاريخ والمبلغ والمرجع والوصف."],
+    ["See the payments it is matched to, or why it was set aside.","اطّلع على المدفوعات المطابقة لها، أو سبب تنحيتها جانبًا."],
+    ["Ask the accountant or the CFO if something needs to change.","اطلب من المحاسب أو المدير المالي إذا احتاج شيء للتغيير."]
+  ],
+  tips: [],
+});
+H("pay-dashboard", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payments Dashboard","لوحة المدفوعات"],
+  what: ["The overall picture of recurring payments: what is coming up, what is overdue and where the money goes.","الصورة العامة للمدفوعات المتكررة: القادم والمتأخر وأين تذهب الأموال."],
+  steps: [
+    ["Filter by **From**, **To**, **Category**, **Cost center** or who is paid.","صفِّ حسب **من** و**إلى** و**الفئة** و**مركز التكلفة** أو المدفوع له.","#pdf"],
+    ["Read the tiles and tap one to open its list.","اقرأ البطاقات واضغط إحداها لفتح قائمتها."],
+    ["Check **Coming up** and **Expected and actual**.","راجع **القادم** و**المتوقع والفعلي**."],
+    ["Look at the tables by category, cost center, who is paid, fixed or variable, month and week.","راجع الجداول حسب الفئة ومركز التكلفة والمدفوع له والثابت أو المتغير والشهر والأسبوع."],
+    ["Check the overdue list and what is due in the next 30 days.","راجع قائمة المتأخر والمستحق خلال 30 يومًا."],
+    ["Press **Reports**, **Calendar** or **Alerts**, or **Excel** or **Print / PDF**.","اضغط **التقارير** أو **التقويم** أو **التنبيهات**، أو **إكسل** أو **طباعة / PDF**."]
+  ],
+  tips: [],
+});
+H("pay-reports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payment Reports","تقارير المدفوعات"],
+  what: ["Weekly and monthly reports of recurring payments, and a comparison between two periods.","تقارير أسبوعية وشهرية للمدفوعات المتكررة، ومقارنة بين فترتين."],
+  steps: [
+    ["Open **Weekly**, choose **Any day of the week**, or press **The week before** or **The week after**.","افتح **أسبوعي**، واختر **أي يوم من الأسبوع**، أو اضغط **الأسبوع السابق** أو **الأسبوع التالي**."],
+    ["Open **Monthly** and choose the **Month**.","افتح **شهري** واختر **الشهر**."],
+    ["Open **Compare periods**, choose the two periods or a preset, then **Group by** and the cost centers.","افتح **مقارنة الفترات**، واختر الفترتين أو خيارًا جاهزًا، ثم **تجميع حسب** ومراكز التكلفة.","#prc"],
+    ["Press **Show** to see the report.","اضغط **عرض** لرؤية التقرير."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["The administrator sets the first day of the week in **Settings**.","يحدد مدير النظام أول يوم في الأسبوع من **الإعدادات**."]
+  ],
+});
+H("pay-calendar", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payment Calendar","تقويم المدفوعات"],
+  what: ["A month calendar of recurring payment due dates, with reminders.","تقويم شهري لمواعيد استحقاق المدفوعات المتكررة، مع التذكيرات."],
+  steps: [
+    ["Read the **Reminders** and press **Seen** on each, or **Mark all as seen**.","اقرأ **التذكيرات** واضغط **تمت المشاهدة** على كل منها، أو **تعليم الكل كمُشاهَد**.","#rem"],
+    ["Move with **The month before**, **This month** and **The month after**.","تنقّل بين **الشهر السابق** و**هذا الشهر** و**الشهر التالي**."],
+    ["Tap a payment in the calendar to open it.","اضغط دفعة في التقويم لفتحها."],
+    ["Press **Calendar file** to add the next 6 months to your own calendar.","اضغط **ملف التقويم** لإضافة الأشهر الستة القادمة إلى تقويمك.","#ics"],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Seen is saved for each person. Reminders show here and on the home page only; nothing is sent by e-mail, SMS or WhatsApp.","المشاهدة تُحفظ لكل شخص. وتظهر التذكيرات هنا وفي الصفحة الرئيسية فقط؛ ولا يُرسل شيء بالبريد أو الرسائل أو واتساب."]
+  ],
+});
+H("pay-alerts", "ACCOUNTANT CFO ADMIN", {
+  title: ["Expense Alerts","تنبيهات المصروفات"],
+  what: ["Recurring payments that need a check: late, missing invoices, or unusual amounts.","المدفوعات المتكررة التي تحتاج مراجعة: متأخرة، أو بلا فاتورة، أو بمبالغ غير معتادة."],
+  steps: [
+    ["Read the two tiles: **From the records** and **Worth a look**.","اقرأ البطاقتين: **من السجلات** و**يستحق المراجعة**."],
+    ["Go through each alert, such as **Overdue and not paid**, **Invoice not recorded** or **Higher than usual**.","راجع كل تنبيه، مثل **متأخر وغير مدفوع** أو **الفاتورة غير مسجلة** أو **أعلى من المعتاد**."],
+    ["Tap a row to open the due payment and fix it.","اضغط سطرًا لفتح الدفعة المستحقة ومعالجتها."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["From the records means something certain, like a late payment. Worth a look means unusual next to its own history, not wrong.","من السجلات تعني أمرًا مؤكدًا مثل دفعة متأخرة. ويستحق المراجعة تعني أمرًا غير معتاد مقارنة بتاريخه، وليس خطأ بالضرورة."]
+  ],
+});
+H("_intro", "ADMIN", {
+  title: ["Administrator — how your day works","مدير النظام — كيف يسير يومك"],
+  what: ["You approve what is above your limits, follow the business, and keep users, branches, items, staff and settings up to date.","توافق على ما يتجاوز حدودك، وتتابع سير العمل، وتحدّث المستخدمين والفروع والأصناف والموظفين والإعدادات."],
+  steps: [
+    ["Start on **Home** to see what is waiting for your approval.","ابدأ من **الرئيسية** لترى ما ينتظر موافقتك."],
+    ["In **Purchase Orders**, open each order waiting for approval and press **Approve** or **Reject**.","في **أوامر الشراء** افتح كل أمر ينتظر الموافقة واضغط **موافقة** أو **رفض**."],
+    ["In **Payment Approvals**, for payments the CFO approved above your limit, press **Approve payment** or **Return to accounts**.","في **اعتماد المدفوعات**، للدفعات التي اعتمدها المدير المالي وتتجاوز حدّك، اضغط **اعتماد الدفع** أو **إعادة للحسابات**."],
+    ["Read **Messages** and check the **Calendar**.","اقرأ **الرسائل** وراجع **التقويم**."],
+    ["Follow the business on **Dashboard**, **Branch Scorecard**, **Losses** and **Branch Stock**.","تابع سير العمل في **لوحة المتابعة** و**تقييم الفروع** و**الفاقد** و**مخزون الفروع**."],
+    ["Keep **Staff** up to date: new people, people who leave, scheduling facts and schedules.","حدّث **الموظفون** أولًا بأول: الأشخاص الجدد، ومن يغادر، وبيانات الجدولة، والجداول."],
+    ["When something changes, use **Users**, **Branches**, **Items** and **Settings**.","عند أي تغيير استخدم **المستخدمون** و**الفروع** و**الأصناف** و**الإعدادات**."]
+  ],
+  tips: [
+    ["Only the administrator can open the Staff screens.","شاشات الموظفين لا يفتحها إلا مدير النظام."],
+    ["Nothing with history is deleted: users and items are switched off, branches closed, staff marked as left and schedules put away.","لا يُحذف شيء له سجل: يُوقف المستخدم والصنف، ويُغلق الفرع، ويُسجَّل الموظف كمغادر، ويُحفظ الجدول جانبًا."]
+  ],
+});
+H("home", "ADMIN", {
+  title: ["Administration","الإدارة"],
+  what: ["Your starting page: what is waiting for your approval, and a quick count of users, branches and items.","صفحتك الأولى: ما ينتظر موافقتك، مع عدد سريع للمستخدمين والفروع والأصناف."],
+  steps: [
+    ["Press **Purchase orders waiting for your approval** to open the purchase orders and approve or reject them.","اضغط **أوامر شراء بانتظار موافقتك** لفتح أوامر الشراء والموافقة عليها أو رفضها.",".tiles"],
+    ["Press **Payments waiting for your approval** to see the payments the CFO approved that also need your approval.","اضغط **مدفوعات بانتظار اعتمادك** لرؤية الدفعات التي اعتمدها المدير المالي وتحتاج اعتمادك أيضًا."],
+    ["Press **Active users** or **Have not chosen a password yet** to open Users, **Branches** for the branch list, and **Active items** for the items.","اضغط **المستخدمون النشطون** أو **لم يختاروا كلمة مرور بعد** لفتح المستخدمين، و**الفروع** لقائمة الفروع، و**الأصناف النشطة** للأصناف."],
+    ["Check the **Order cut-off** line and press **Change** to open Settings.","راجع سطر **موعد إغلاق الطلبات** واضغط **تغيير** لفتح الإعدادات."],
+    ["Press **Open the dashboard** to go to the Dashboard.","اضغط **افتح لوحة المتابعة** للانتقال إلى لوحة المتابعة."]
+  ],
+  tips: [
+    ["A highlighted tile means something is waiting for you.","البطاقة المميَّزة تعني أن هناك ما ينتظرك."],
+    ["The page refreshes by itself when something new arrives.","تتحدّث الصفحة تلقائيًا عند وصول جديد."]
+  ],
+});
+H("users", "ADMIN", {
+  title: ["Users","المستخدمون"],
+  what: ["Everyone who can sign in: add logins, switch them off, reset passwords.","كل من يستطيع الدخول: أضف الحسابات أو أوقفها أو أعد تعيين كلمات المرور."],
+  steps: [
+    ["Type a name or username in the search box.","اكتب اسمًا أو اسم مستخدم في مربع البحث.","#usearch"],
+    ["Press **Add user**, fill in **Name**, **Username** and **Role** (and the branch or warehouse when needed), then press **Create user**.","اضغط **إضافة مستخدم**، واملأ **الاسم** و**اسم المستخدم** و**الدور** (والفرع أو المستودع عند الحاجة)، ثم اضغط **إنشاء المستخدم**.","#uadd"],
+    ["Give the person the username and temporary password shown; they choose their own at first sign-in.","سلّم الشخص اسم المستخدم وكلمة المرور المؤقتة؛ وسيختار كلمة مروره عند أول دخول."],
+    ["Press **Edit** to change the name, or set **Can sign in** to No to switch the login off.","اضغط **تعديل** لتغيير الاسم، أو اجعل **يستطيع الدخول** «لا» لإيقاف الحساب."],
+    ["For an active user, press **Reset password** to give a new temporary password; the person is signed out everywhere.","للمستخدم النشط اضغط **إعادة تعيين كلمة المرور** لإعطائه كلمة مرور مؤقتة جديدة؛ ويُسجَّل خروجه من كل الأجهزة."]
+  ],
+  tips: [
+    ["Users are never deleted, only switched off. You cannot switch off your own login, and one administrator must stay active.","لا يُحذف المستخدمون أبدًا، بل يُوقَفون. لا يمكنك إيقاف حسابك، ويجب أن يبقى مدير نظام واحد نشطًا على الأقل."],
+    ["The temporary password shows only once; a reset also unlocks a locked username.","تظهر كلمة المرور المؤقتة مرة واحدة فقط، وإعادة التعيين تفك أيضًا قفل اسم المستخدم."],
+    ["The role and branch cannot be changed later. Drivers are added by the warehouse manager, technicians by the maintenance supervisor.","لا يمكن تغيير الدور أو الفرع لاحقًا. يضيف مدير المستودع السائقين، ويضيف مشرف الصيانة الفنيين."]
+  ],
+});
+H("branches", "ADMIN", {
+  title: ["Branches","الفروع"],
+  what: ["The list of branches. Each branch has its own login for ordering and receiving.","قائمة الفروع. لكل فرع حساب دخول خاص به للطلب والاستلام."],
+  steps: [
+    ["Press **Add branch**, type the **Branch name** and press **Create branch**.","اضغط **إضافة فرع**، واكتب **اسم الفرع**، ثم اضغط **إنشاء الفرع**.","#badd"],
+    ["The branch gets a code and a login. Give the username and temporary password shown to the branch.","يحصل الفرع على رمز وحساب دخول. سلّم الفرع اسم المستخدم وكلمة المرور المؤقتة الظاهرين."],
+    ["Read each row: **Code**, **Login**, **Default driver**, number of **Orders** and **Status**.","راجع كل صف: **الرمز** و**الدخول** و**السائق الافتراضي** وعدد **الطلبات** و**الحالة**."],
+    ["Press **Edit** to rename a branch, or set **Open** to No to close it.","اضغط **تعديل** لتغيير اسم الفرع، أو اجعل **مفتوح** «لا» لإغلاقه."]
+  ],
+  tips: [
+    ["Closing a branch switches off its logins; its orders and history are kept. A branch with orders still in progress cannot be closed.","إغلاق الفرع يوقف حسابات دخوله، وتبقى طلباته وسجله محفوظة. لا يمكن إغلاق فرع لديه طلبات قيد التنفيذ."],
+    ["Reopening a branch does not switch its login back on: do that in **Users**.","إعادة فتح الفرع لا تعيد تشغيل حساب دخوله: افعل ذلك من **المستخدمون**."],
+    ["The default driver and delivery order are set by the warehouse manager under **Drivers & Picking**.","يحدد مدير المستودع السائق الافتراضي وترتيب التوصيل من **السائقون والتجهيز**."]
+  ],
+});
+H("items", "ADMIN", {
+  title: ["Items","الأصناف"],
+  what: ["What the warehouse and the factory stock and supply. Add items, change them, or switch them off.","ما يخزّنه ويورّده المستودع والمصنع. أضف الأصناف أو عدّلها أو أوقفها."],
+  steps: [
+    ["Choose **Warehouse** or **Factory** at the top of the list.","اختر **المستودع** أو **المصنع** أعلى القائمة.",".card-h .seg"],
+    ["Type a code or name in the search box.","اكتب رمزًا أو اسمًا في مربع البحث.","#isearch"],
+    ["Press **Add item**, fill in **Code**, **English name**, **Arabic name**, **Category** (or **…or a new category**), **Unit**, the barcode and **Branches can order it**, then press **Add item**.","اضغط **إضافة صنف**، واملأ **الرمز** و**الاسم بالإنجليزية** و**الاسم بالعربية** و**الفئة** (أو **…أو فئة جديدة**) و**الوحدة** والباركود و**يمكن للفروع طلبه**، ثم اضغط **إضافة صنف**.","#iadd"],
+    ["The new item goes to the list you have open (warehouse or factory).","يُضاف الصنف الجديد إلى القائمة المفتوحة أمامك (المستودع أو المصنع)."],
+    ["Press **Edit** to change an item; set **In use** to No to switch it off.","اضغط **تعديل** لتغيير صنف؛ واجعل **مستخدم** «لا» لإيقافه."]
+  ],
+  tips: [
+    ["Codes cannot be changed and items are never deleted: switch an item off so its history stays.","لا يمكن تغيير الرمز ولا تُحذف الأصناف أبدًا: أوقف الصنف ليبقى سجله."],
+    ["Two items cannot have the same barcode.","لا يمكن أن يحمل صنفان الباركود نفسه."],
+    ["Cost prices are set by accounts under **Item Costs**.","تحدد الحسابات أسعار التكلفة من **تكاليف الأصناف**."]
+  ],
+});
+H("settings", "ADMIN", {
+  title: ["Settings","الإعدادات"],
+  what: ["Rules for every branch: the order cut-off, your approval limits and recurring payments.","قواعد لكل الفروع: موعد إغلاق الطلبات، وحدود موافقتك، والمدفوعات المتكررة."],
+  steps: [
+    ["In **Order cut-off**, set the time and **On which day** (no time means no cut-off), then **Save settings**.","في **موعد إغلاق الطلبات** حدّد الوقت و**في أي يوم** (بلا وقت يعني بلا إغلاق)، ثم **حفظ الإعدادات**.","#sf"],
+    ["In **Purchase orders**, set your approval amount, delivery days and days of stock, then **Save purchasing settings**.","في **أوامر الشراء** حدّد مبلغ موافقتك وأيام التوريد وأيام المخزون، ثم **حفظ إعدادات الشراء**.","#pf2"],
+    ["In **Payments to suppliers**, set the amount above which you also approve (empty switches it off), then **Save payment settings**.","في **المدفوعات للموردين** حدّد المبلغ الذي تعتمد فوقه أيضًا (الفارغ يوقف ذلك)، ثم **حفظ إعدادات المدفوعات**.","#pf3"],
+    ["In **Recurring payments**, set the days ahead, the week start and the reminders, then **Save**.","في **المدفوعات المتكررة** حدّد الأيام مسبقًا وبداية الأسبوع والتذكيرات، ثم **حفظ**.","#pf4"],
+    ["Use the **Cost Centers** and **Expense Categories** links to open those lists.","استخدم رابطي **مراكز التكلفة** و**فئات المصروفات** لفتح هاتين القائمتين."]
+  ],
+  tips: [
+    ["Each box saves on its own; what you typed in the others is kept.","كل مربع يُحفظ وحده، ويبقى ما كتبته في المربعات الأخرى."],
+    ["After the cut-off, branches cannot send or change that day's order; the warehouse can still adjust accepted quantities.","بعد موعد الإغلاق لا تستطيع الفروع إرسال طلب ذلك اليوم أو تعديله، ويبقى بإمكان المستودع تعديل الكميات المقبولة."],
+    ["The CFO approves every supplier payment first; you approve only those above your amount.","يعتمد المدير المالي كل دفعة للموردين أولًا، وأنت تعتمد فقط ما يتجاوز مبلغك."]
+  ],
+});
+H("staff", "ADMIN", {
+  title: ["Staff","الموظفون"],
+  what: ["Everyone who works for the company: number, name, job, department and workplace. Only the administrator can open it.","كل من يعمل في الشركة: الرقم والاسم والوظيفة والقسم ومكان العمل. لا يفتحها إلا مدير النظام."],
+  steps: [
+    ["Use the tabs at the top to reach **Facts check**, **Workplaces**, **Rules**, **Schedules**, **Import** and **Import history**.","استخدم الأزرار العلوية للوصول إلى **فحص البيانات** و**أماكن العمل** و**القواعد** و**الجداول** و**استيراد** و**سجل الاستيراد**."],
+    ["Filter by **Search**, **Job**, **Department**, **Workplace** and **Status** (people working now by default), then press **Show**.","صفِّ القائمة حسب **بحث** و**العمل** و**القسم** و**مكان العمل** و**الحالة** (من هم على رأس العمل افتراضيًا)، ثم اضغط **عرض**."],
+    ["Press a person's row to open their page.","اضغط على صف الشخص لفتح صفحته."],
+    ["Press **Add a person** to type in someone new.","اضغط **إضافة موظف** لإدخال شخص جديد يدويًا.","a[href=\"#/staff/new\"]"],
+    ["Press **Excel** or **Print / PDF** to take the list out.","اضغط **إكسل** أو **طباعة / PDF** لإخراج القائمة.","[data-xlsx]"],
+    ["When the list is empty, press **Import from a file** to bring in your own staff file.","إذا كانت القائمة فارغة، اضغط **استيراد من ملف** لإدخال ملف موظفيك."]
+  ],
+  tips: [
+    ["Nobody is ever deleted: people who leave are marked as left and keep all their records.","لا يُحذف أحد أبدًا: من يغادر يُسجَّل كمغادر وتبقى كل سجلاته."],
+    ["People are never invented, and the staff list holds no pay details.","لا تُختلق أسماء أبدًا، ولا تحتوي قائمة الموظفين على أي بيانات رواتب."]
+  ],
+});
+H("staff/new", "ADMIN", {
+  title: ["Add a person","إضافة موظف"],
+  what: ["Type in one new person by hand. Enter only what you know; anything left empty stays empty.","أدخل شخصًا جديدًا يدويًا. أدخل ما تعرفه فقط؛ وما يُترك فارغًا يبقى فارغًا."],
+  steps: [
+    ["Enter the **Staff number** and **Name**; both are required.","أدخل **رقم الموظف** و**الاسم**؛ وكلاهما مطلوب.","#stf"],
+    ["Add **Name in English (optional)**, **Job** and **Department** if you know them; the boxes suggest values already used.","أضف **الاسم بالإنجليزية (اختياري)** و**العمل** و**القسم** إن كنت تعرفها؛ وتقترح المربعات قيمًا مستخدمة من قبل."],
+    ["In **Works at**, choose the branch, or choose **Not a branch** and type the **Other workplace (head office, call center…)**.","في **يعمل في** اختر الفرع، أو اختر **ليس فرعًا** واكتب **مكان عمل آخر (الإدارة، مركز الاتصال…)**.","#stbr"],
+    ["Add a **Note (optional)** and press **Save**; the person's page opens.","أضف **ملاحظة (اختياري)** واضغط **حفظ**؛ فتُفتح صفحة الشخص."],
+    ["Press **Cancel** to go back without saving.","اضغط **إلغاء** للرجوع دون حفظ."]
+  ],
+  tips: [
+    ["A staff number can be used only once and may have letters, numbers and - . / (at most 20 characters).","لا يُستخدم رقم الموظف إلا مرة واحدة، ويمكن أن يحتوي حروفًا وأرقامًا و- . / (20 خانة على الأكثر)."],
+    ["To add many people at once, use **Import** instead.","لإضافة أشخاص كثيرين دفعة واحدة، استخدم **استيراد**."]
+  ],
+});
+H("staff/:id/edit", "ADMIN", {
+  title: ["Edit person","تعديل بيانات الموظف"],
+  what: ["Change one person's number, name, job, department, workplace or note.","غيّر رقم الشخص أو اسمه أو عمله أو قسمه أو مكان عمله أو الملاحظة."],
+  steps: [
+    ["Change what you need in **Staff number**, **Name**, **Name in English (optional)**, **Job** or **Department**.","غيّر ما تحتاجه في **رقم الموظف** أو **الاسم** أو **الاسم بالإنجليزية (اختياري)** أو **العمل** أو **القسم**.","#stf"],
+    ["In **Works at**, choose the branch, or choose **Not a branch** and type the **Other workplace (head office, call center…)**.","في **يعمل في** اختر الفرع، أو اختر **ليس فرعًا** واكتب **مكان عمل آخر (الإدارة، مركز الاتصال…)**.","#stbr"],
+    ["Press **Save**; the person's page opens and the change is listed in its **History**.","اضغط **حفظ**؛ فتُفتح صفحة الشخص ويظهر التغيير في **السجل**."],
+    ["Press **Cancel** to go back without saving.","اضغط **إلغاء** للرجوع دون حفظ."]
+  ],
+  tips: [
+    ["To record that someone left, use **Mark as left** on their page; people are never deleted.","لتسجيل مغادرة شخص استخدم **تسجيل المغادرة** في صفحته؛ فلا يُحذف أحد أبدًا."],
+    ["Emptying a box clears that detail; nothing is filled in for you.","إفراغ أي مربع يمسح تلك المعلومة، ولا يُملأ شيء نيابةً عنك."]
+  ],
+});
+H("staff/:id", "ADMIN", {
+  title: ["Staff member","بيانات الموظف"],
+  what: ["Everything recorded about one person: details, scheduling facts, the schedules they are on, and the history of changes.","كل ما سُجّل عن شخص واحد: بياناته، وبيانات الجدولة، والجداول التي يظهر فيها، وسجل التغييرات."],
+  steps: [
+    ["Press **Edit** to change the person's details.","اضغط **تعديل** لتغيير بيانات الشخص."],
+    ["When someone leaves, press **Mark as left**, enter the **Last day** and an optional reason, and confirm.","عند مغادرة شخص اضغط **تسجيل المغادرة**، وأدخل **آخر يوم عمل** وسببًا إن أردت، ثم أكّد.","#left"],
+    ["If they come back, press **Working again** and write the **Reason**.","إذا عاد، اضغط **عاد إلى العمل** واكتب **السبب**.","#back"],
+    ["In **Scheduling facts**, press **Edit facts** to record jobs, shifts, day off and branches.","في **بيانات الجدولة** اضغط **تعديل البيانات** لتسجيل الأعمال والفترات ويوم الإجازة والفروع."],
+    ["Under **Schedules**, press a schedule to see this person's days in it.","في **الجداول** اضغط على جدول لرؤية أيام هذا الشخص فيه."],
+    ["**History** shows every change: when, by whom and what changed.","يعرض **السجل** كل تغيير: متى، ومن قام به، وما الذي تغيّر."],
+    ["Press **Staff list** to go back.","اضغط **قائمة الموظفين** للرجوع."]
+  ],
+  tips: [
+    ["A person marked as left is never deleted: they keep all their records and only stop appearing among the people working now.","لا يُحذف من سُجّل كمغادر أبدًا: تبقى كل سجلاته، ويتوقف فقط عن الظهور ضمن من هم على رأس العمل."],
+    ["The last day cannot be in the future.","لا يمكن أن يكون آخر يوم عمل في المستقبل."]
+  ],
+});
+H("staff/import", "ADMIN", {
+  title: ["Import staff from a file","استيراد الموظفين من ملف"],
+  what: ["Bring in your own staff file (.json). It adds new people and updates changed details; it never removes anyone.","أدخل ملف موظفيك (‎.json). يضيف الأشخاص الجدد ويحدّث البيانات المتغيرة، ولا يحذف أحدًا أبدًا."],
+  steps: [
+    ["Choose the file in **Staff file (.json)**. Nothing is saved yet.","اختر الملف في **ملف الموظفين (‎.json)**. لا يُحفظ شيء بعد.","#stfile"],
+    ["Check **New people**, **Will change**, **No change** and **Not imported**, and the lists below.","راجع **أشخاص جدد** و**سيتغيّر** و**بلا تغيير** و**لم يُستورد**، والقوائم تحتها.","#stprev"],
+    ["If **Where do these workplaces belong?** appears, choose the branch for each name, or **Not a branch (keep the name)**. The choice is remembered.","إذا ظهر **إلى أين تنتمي أماكن العمل هذه؟** فاختر الفرع لكل اسم، أو **ليس فرعًا (احتفظ بالاسم)**. ويُحفظ الاختيار."],
+    ["Press **Import** and confirm; the staff list opens.","اضغط **استيراد** وأكّد؛ فتُفتح قائمة الموظفين.","#stgo"],
+    ["For days off, shifts and other scheduling facts, press **Import staffing facts**.","لأيام الإجازة والفترات وبقية بيانات الجدولة، اضغط **استيراد بيانات التوظيف**.","a[href=\"#/staff/facts-import\"]"]
+  ],
+  tips: [
+    ["Each row needs a number and a name; **Not imported** says why a row was left out.","يحتاج كل صف رقمًا واسمًا؛ وتوضح قائمة **لم يُستورد** سبب استبعاد أي صف."],
+    ["People not in the file stay as they are, and people marked as left stay left.","من ليس في الملف يبقى كما هو، ومن سُجّل كمغادر يبقى كذلك."],
+    ["An empty value in the file never wipes what is already recorded.","القيمة الفارغة في الملف لا تمسح أبدًا ما سُجّل من قبل."]
+  ],
+});
+H("staff/imports", "ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Every staff file that was imported: when, by whom, and what it did.","كل ملفات الموظفين التي استُوردت: متى، ومن استوردها، وما الذي فعلته."],
+  steps: [
+    ["Read each line: **When**, **By**, **File** and **Rows**.","راجع كل سطر: **متى** و**بواسطة** و**الملف** و**الصفوف**."],
+    ["Compare **New**, **Changed**, **No change** and **Not imported** to see what each import did.","قارن **جديد** و**تغيّر** و**بلا تغيير** و**لم يُستورد** لترى ما فعله كل استيراد."],
+    ["To bring in a new file, open the **Import** tab.","لإدخال ملف جديد افتح **استيراد**."]
+  ],
+  tips: [
+    ["Staffing facts imports are listed here too.","تظهر هنا أيضًا عمليات استيراد بيانات التوظيف."],
+    ["This page only shows; nothing here can be changed or undone.","هذه الصفحة للعرض فقط؛ لا يمكن تغيير شيء فيها أو التراجع عنه."]
+  ],
+});
+H("staff/check", "ADMIN", {
+  title: ["Facts check","فحص البيانات"],
+  what: ["What is recorded so far about people and workplaces, and what does not fit together. It only points; it changes nothing.","ما سُجّل حتى الآن عن الأشخاص وأماكن العمل، وما لا يتوافق. الصفحة تشير فقط ولا تغيّر شيئًا."],
+  steps: [
+    ["Read the tiles: **Working now**, **Have facts recorded**, **Facts confirmed**, **On the schedule** and **No facts yet**.","راجع البطاقات: **على رأس العمل** و**لهم بيانات مسجَّلة** و**بيانات مؤكَّدة** و**ضمن الجدول** و**بلا بيانات بعد**.",".tiles"],
+    ["Press **Questions waiting for the owner** to open the Rules page.","اضغط **أسئلة بانتظار المالك** لفتح صفحة القواعد."],
+    ["In **People to look at**, read **Why it is listed**, then press the row to open the person.","في **أشخاص للمراجعة** اقرأ **سبب الإدراج**، ثم اضغط الصف لفتح صفحة الشخص."],
+    ["In **Workplaces to look at**, press a workplace to fill in what is not recorded yet.","في **أماكن عمل للمراجعة** اضغط على مكان العمل لإكمال ما لم يُسجَّل بعد."],
+    ["Press **Excel** or **Print / PDF** to take the list out.","اضغط **إكسل** أو **طباعة / PDF** لإخراج القائمة.","[data-xlsx]"]
+  ],
+  tips: [
+    ["Only people working now whose scheduling is **On the schedule** are checked.","يُفحص فقط من هم على رأس العمل وجدولتهم **ضمن الجدول**."],
+    ["It points at missing or clashing facts, open branches with missing facts, and branches given the same support priority.","تشير إلى البيانات الناقصة أو المتعارضة، والفروع المفتوحة الناقصة بياناتها، والفروع التي لها أولوية الدعم نفسها."]
+  ],
+});
+H("staff/places", "ADMIN", {
+  title: ["Workplaces","أماكن العمل"],
+  what: ["What the schedule needs to know about each branch and other workplace.","ما يحتاج الجدول معرفته عن كل فرع ومكان عمل آخر."],
+  steps: [
+    ["Read each row: **People** working there now, **Shifts**, **Own shift times** and **Support priority**.","راجع كل صف: عدد **الأشخاص** العاملين فيه الآن، و**الفترات**، و**أوقات فترات خاصة**، و**أولوية الدعم**."],
+    ["See whether **Opening hours**, **People needed** and **Busy days** are **Recorded** or **Not recorded**.","تحقّق هل **ساعات العمل** و**العدد المطلوب** و**أيام الازدحام** في حالة **تم التسجيل** أو **غير مسجَّل**."],
+    ["Press a row to open the workplace and fill in its facts.","اضغط على صف لفتح مكان العمل وإدخال بياناته."],
+    ["Press **Excel** or **Print / PDF** to take the list out.","اضغط **إكسل** أو **طباعة / PDF** لإخراج القائمة.","[data-xlsx]"]
+  ],
+  tips: [
+    ["A place that is not a branch shows **(not a branch)** after its name.","المكان الذي ليس فرعًا يظهر بجانب اسمه **(ليس فرعًا)**."]
+  ],
+});
+H("staff/place", "ADMIN", {
+  title: ["Workplace","مكان العمل"],
+  what: ["Record the facts a schedule needs about one branch or workplace.","سجّل البيانات التي يحتاجها الجدول عن فرع أو مكان عمل واحد."],
+  steps: [
+    ["Choose **Shifts** (**Day and evening** or **Evening only**) and the **Support services priority (1 = gets support first)**.","اختر **الفترات** (**نهاري ومسائي** أو **مسائي فقط**) و**أولوية خدمات الدعم (1 = يحصل على الدعم أولًا)**.","#spf"],
+    ["Enter shift times only if this place has its own; empty times use the Rules page.","أدخل أوقات الفترات فقط إذا كانت لهذا المكان أوقات خاصة؛ فالأوقات الفارغة تأخذ أوقات صفحة القواعد."],
+    ["In **Opening hours**, enter **Opens** and **Closes** for each day, tick **Closed all day** where needed, and set the **Busy rank (1 = busiest)**.","في **ساعات العمل** أدخل **يفتح** و**يغلق** لكل يوم، وضع علامة على **مغلق طوال اليوم** عند الحاجة، وحدّد **ترتيب الازدحام (1 = الأكثر ازدحامًا)**."],
+    ["In **People needed on each shift**, enter how many of each job are needed on the day and evening shift.","في **العدد المطلوب في كل فترة** أدخل عدد المطلوبين من كل عمل في الفترة النهارية والمسائية."],
+    ["Add a **Note** and press **Save** to return to Workplaces; **Cancel** goes back without saving.","أضف **ملاحظة** واضغط **حفظ** للرجوع إلى أماكن العمل؛ و**إلغاء** يرجع دون حفظ."]
+  ],
+  tips: [
+    ["Empty means not recorded; 0 means nobody is needed.","الفارغ يعني غير مسجَّل، و0 يعني لا حاجة لأحد."],
+    ["A closing time after midnight is fine (for example 01:00). Each open day needs both times.","وقت الإغلاق بعد منتصف الليل مقبول (مثلًا 01:00). وكل يوم عمل يحتاج الوقتين معًا."]
+  ],
+});
+H("staff/rules", "ADMIN", {
+  title: ["Scheduling rules","قواعد الجدولة"],
+  what: ["The rules every schedule must follow, and the questions still waiting for your decision.","القواعد التي يجب أن يتبعها كل جدول، والأسئلة التي ما زالت تنتظر قرارك."],
+  steps: [
+    ["Press **Add a question** to note something that needs a decision.","اضغط **إضافة سؤال** لتسجيل أمر يحتاج قرارًا.","#qadd"],
+    ["Under **Waiting for the owner**, press **Record the decision** and write what was decided.","في **بانتظار المالك** اضغط **تسجيل القرار** واكتب ما تقرر."],
+    ["Open **Decided** to see past decisions; press **Reopen** to put a question back on the list.","افتح **تم البتّ فيها** لرؤية القرارات السابقة، واضغط **إعادة فتح** لإرجاع سؤال إلى القائمة."],
+    ["Fill in the rules, such as **Days off per week**, **Most days in a row** and **Two shifts in one day**.","املأ القواعد، مثل **أيام الإجازة في الأسبوع** و**أقصى عدد أيام متتالية** و**فترتان في يوم واحد**.","#srf"],
+    ["Tick **No days off on**, enter the **Usual shift times**, and fill in the text boxes, such as **Ramadan and holidays**.","حدّد **لا إجازات في**، وأدخل **أوقات الفترات المعتادة**، واملأ مربعات النص، مثل **رمضان والعطلات**."],
+    ["Press **Save the rules**.","اضغط **حفظ القواعد**."]
+  ],
+  tips: [
+    ["Recording a decision does not change any fact or rule; change those on their own pages.","تسجيل القرار لا يغيّر أي بيانات أو قواعد؛ غيّرها من صفحاتها."],
+    ["Anything left empty stays **Not recorded**.","ما يُترك فارغًا يبقى **غير مسجَّل**."]
+  ],
+});
+H("staff/facts-import", "ADMIN", {
+  title: ["Import staffing facts","استيراد بيانات التوظيف"],
+  what: ["Bring in the staffing facts sheet: people's scheduling facts, workplace facts, rules and open questions.","أدخل ورقة بيانات التوظيف: بيانات جدولة الأشخاص، وبيانات أماكن العمل، والقواعد، والأسئلة المفتوحة."],
+  steps: [
+    ["Choose **The whole folder**, or pick files under **Or choose files (.json)**. Nothing is saved yet.","اختر **المجلد كاملًا**، أو اختر ملفات من **أو اختر ملفات (‎.json)**. لا يُحفظ شيء بعد.","#sfdir"],
+    ["Check the counts and lists: what changes, **New people**, notes, and what is **Not imported** and why.","راجع الأعداد والقوائم: ما سيتغيّر، و**أشخاص جدد**، والملاحظات، وما **لم يُستورد** وسببه.","#sfprev"],
+    ["If **Where do these workplaces belong?** appears, choose the branch for each name, or **Not a branch (keep the name)**.","إذا ظهر **إلى أين تنتمي أماكن العمل هذه؟** فاختر الفرع لكل اسم، أو **ليس فرعًا (احتفظ بالاسم)**."],
+    ["Press **Import** and confirm; the Facts check opens.","اضغط **استيراد** وأكّد؛ فتُفتح صفحة فحص البيانات.","#sfgo"]
+  ],
+  tips: [
+    ["Only what the files contain is applied; everything else stays as it is.","يُطبَّق ما في الملفات فقط، وكل ما عداه يبقى كما هو."],
+    ["A staff number that is not in the staff list is not imported.","رقم الموظف غير الموجود في قائمة الموظفين لا يُستورد."],
+    ["Someone marked as left in the sheet with a leaving date that is not in the future is marked as left, never deleted.","من سُجّل في الورقة كمغادر بتاريخ مغادرة غير مستقبلي يُسجَّل كمغادر ولا يُحذف."],
+    ["Questions in the files go to **Waiting for the owner** on the Rules page.","الأسئلة الموجودة في الملفات تُضاف إلى **بانتظار المالك** في صفحة القواعد."]
+  ],
+});
+H("staff/:id/facts", "ADMIN", {
+  title: ["Scheduling facts","بيانات الجدولة"],
+  what: ["Record what a schedule needs to know about one person. Fill in only what you know; the system never guesses.","سجّل ما يحتاج الجدول معرفته عن شخص واحد. املأ ما تعرفه فقط؛ فالنظام لا يخمّن أبدًا."],
+  steps: [
+    ["Choose **Scheduling** (**On the schedule**, **Not on branch schedules** or **On leave**) and add a **Status note (optional)**.","اختر **الجدولة** (**ضمن الجدول** أو **خارج جداول الفروع** أو **في إجازة**) وأضف **ملاحظة الحالة (اختياري)**.","#sff"],
+    ["Enter **Daily hours**, **Day off** and **Covers others' days off?**.","أدخل **ساعات العمل اليومية** و**يوم الإجازة** و**هل يغطي أيام إجازة غيره؟**."],
+    ["Tick **Jobs they can do**, **Shifts allowed** and **Days they cannot work**.","حدّد **الأعمال التي يستطيع أداءها** و**الفترات المسموحة** و**أيام لا يستطيع العمل فيها**."],
+    ["Choose up to five preferred branches in order, and tick the **Branches they can cover**.","اختر حتى خمسة فروع مفضلة بالترتيب، وحدّد **الفروع التي يمكنه تغطيتها**."],
+    ["Write a **Scheduling note**, tick **These facts are confirmed** once checked, and press **Save**.","اكتب **ملاحظة الجدولة**، وضع علامة على **هذه البيانات مؤكَّدة** بعد التحقق، ثم اضغط **حفظ**."],
+    ["Press **Cancel** to go back to the person without saving.","اضغط **إلغاء** للرجوع إلى صفحة الشخص دون حفظ."]
+  ],
+  tips: [
+    ["Anything left empty stays **Not recorded**.","ما يُترك فارغًا يبقى **غير مسجَّل**."],
+    ["Every change is kept in the person's **History**.","كل تغيير يُحفظ في **السجل** الخاص بالشخص."]
+  ],
+});
+H("staff/schedules", "ADMIN", {
+  title: ["Schedules","الجداول"],
+  what: ["Who works where on which day. A schedule is loaded from your own plan file exactly as it is, and every change after that is kept.","من يعمل أين وفي أي يوم. يُحمَّل الجدول من ملف خطتك كما هو تمامًا، ويُحفظ كل تغيير بعد ذلك."],
+  steps: [
+    ["Press **Load a schedule file** to bring in a new plan.","اضغط **تحميل ملف جدول** لإدخال خطة جديدة.","a[href=\"#/staff/schedules/import\"]"],
+    ["Read each line: who it is for (branches or call center), **Days**, **Version**, **People**, **Shifts**, **Status** and **Last change**.","راجع كل سطر: لمن الجدول (الفروع أو مركز الاتصال)، و**أيام** و**الإصدار** و**الأشخاص** و**الفترات** و**الحالة** و**آخر تغيير**."],
+    ["Press a schedule's name to open it.","اضغط على اسم الجدول لفتحه."]
+  ],
+  tips: [
+    ["A schedule that is **In use** can be changed; one that is **Put away** is kept as it was and cannot be changed.","الجدول الذي حالته **مستخدم** يمكن تغييره؛ أما **محفوظ جانبًا** فيبقى كما كان ولا يمكن تغييره."],
+    ["Schedules are never deleted, only put away. The system never builds or corrects a schedule by itself.","لا تُحذف الجداول أبدًا، بل تُحفظ جانبًا. والنظام لا يبني الجدول ولا يصحّحه من تلقاء نفسه."]
+  ],
+});
+H("staff/schedules/import", "ADMIN", {
+  title: ["Load a schedule file","تحميل ملف جدول"],
+  what: ["Bring in a schedule exactly as it is in your file. Nothing is worked out, filled in or corrected.","أدخل الجدول كما هو في ملفك تمامًا. لا يُحسب شيء ولا يُكمَل ولا يُصحَّح."],
+  steps: [
+    ["Choose the file in **Schedule file (.json)** (cashier and support services plan, or call center plan) and check the tiles. Nothing is saved yet.","اختر الملف في **ملف الجدول (.json)** (خطة الكاشير وخدمات الدعم، أو خطة مركز الاتصال) وراجع البطاقات. لا يُحفظ شيء بعد.","#scf"],
+    ["If **This must be put right before the file can be loaded** appears, correct your file and choose it again.","إذا ظهر **يجب تصحيح هذا قبل تحميل الملف** فصحّح ملفك واختره مرة أخرى."],
+    ["If **Where do these workplaces belong?** appears, choose the branch for each name, or **Not a branch (keep the name)**.","إذا ظهر **إلى أين تنتمي أماكن العمل هذه؟** فاختر الفرع لكل اسم، أو **ليس فرعًا (احتفظ بالاسم)**."],
+    ["For a call center plan, match each first name to a person; **Use the suggestion ★** picks the suggested one. Check every line.","في خطة مركز الاتصال اربط كل اسم أول بشخص؛ و**استخدم الاقتراح ★** يختار الشخص المقترح. راجع كل سطر."],
+    ["Check the **Name of the schedule**, press **Load** and confirm; the schedule opens.","راجع **اسم الجدول**، واضغط **تحميل** وأكّد؛ فيُفتح الجدول.","#scgo"]
+  ],
+  tips: [
+    ["Everyone in the file must already be in the staff list.","يجب أن يكون كل من في الملف موجودًا في قائمة الموظفين."],
+    ["Only one schedule of each kind can be in use for the same days: put the old one away first.","لا يُستخدم إلا جدول واحد من كل نوع للأيام نفسها: احفظ القديم جانبًا أولًا."]
+  ],
+});
+H("staff/schedules/:id", "ADMIN", {
+  title: ["Schedule","الجدول"],
+  what: ["View one schedule, change one day at a time and spot gaps. Every change is logged.","اعرض جدولًا واحدًا، وغيّر يومًا في كل مرة، واكتشف النواقص. كل تغيير يُسجَّل."],
+  steps: [
+    ["Pick a view (**By person**, **By branch**, **One person**, **To look at**, **Change log**), the job and the **Week**.","اختر عرضًا (**حسب الشخص**، **حسب الفرع**، **شخص واحد**، **للمراجعة**، **سجل التغييرات**)، والعمل و**الأسبوع**."],
+    ["While it is in use, press a day, a name or **Change** to edit that day.","ما دام الجدول مستخدمًا، اضغط على يوم أو اسم أو **تغيير** لتعديل ذلك اليوم."],
+    ["Choose the shift or **Day off**, **Branch**, **From**, **To**, **Note**, any second shift and why, then **Save**.","اختر الفترة أو **يوم الإجازة**، و**الفرع** و**من** و**إلى** و**ملاحظة** وأي فترة ثانية والسبب، ثم **حفظ**."],
+    ["**Add a person** adds someone with every day off.","زر **إضافة موظف** يضيف شخصًا تبدأ كل أيامه إجازة.","#scadd"],
+    ["**To look at** shows missing cashiers, nights without support and shifts after someone left; **Branches that need support** sets their order.","يعرض **للمراجعة** نقص الكاشير، والليالي بلا مساندة، والفترات بعد مغادرة أحدهم؛ وزر **الفروع التي تحتاج مساندة** يحدد ترتيبها."],
+    ["In **Change log**, **Put back** restores a day as a new change.","في **سجل التغييرات** يعيد زر **إرجاع** اليوم كما كان، كتغيير جديد."],
+    ["Use **Print**, **Name** to rename, **Put it away** when finished, or **Bring back into use**.","استخدم **طباعة**، و**الاسم** لتغيير الاسم، و**ضعه جانبًا** عند الانتهاء، أو **إعادة للاستخدام**.","#scarch"]
+  ],
+  tips: [
+    ["Each change raises the version; warnings after saving are only pointers.","كل تغيير يرفع رقم الإصدار، والتنبيهات بعد الحفظ مجرد إشارات."],
+    ["**Take off this schedule** works only for someone with no shifts or history in it.","زر **إزالة من هذا الجدول** يعمل فقط لمن ليس له فترات أو سجل فيه."],
+    ["A put-away schedule cannot be changed; nothing is deleted.","الجدول المحفوظ جانبًا لا يمكن تغييره، ولا يُحذف شيء."]
+  ],
+});
+H("staff/schedules/:id/print", "ADMIN", {
+  title: ["Print the schedule","طباعة الجدول"],
+  what: ["Prepare paper copies of a schedule, in English or Arabic.","جهّز نسخًا ورقية من الجدول بالعربية أو الإنجليزية."],
+  steps: [
+    ["Choose the **Layout**: **One page for each person**, **One page for each branch** (branch schedules only) or **Everyone, week by week**.","اختر **الشكل**: **صفحة لكل شخص** أو **صفحة لكل فرع** (لجداول الفروع فقط) أو **الجميع، أسبوعًا بأسبوع**.","#pl"],
+    ["Choose **Who** (when there is more than one job) and the **Language of the sheet**.","اختر **من** (عند وجود أكثر من عمل) و**لغة الورقة**.","#pg"],
+    ["Tick or untick **Show the times** and **Show the notes**.","ضع علامة على **إظهار الأوقات** و**إظهار الملاحظات** أو أزلها.","#pt"],
+    ["While the schedule is in use, tick people under **Do not show the days off of these people** to leave their days off blank.","ما دام الجدول مستخدمًا، حدّد الأشخاص في **عدم إظهار أيام إجازة هؤلاء الأشخاص** لتبقى أيام إجازتهم فارغة."],
+    ["Press **Print**, and choose landscape in the printer window if needed.","اضغط **طباعة**، واختر الوضع الأفقي في نافذة الطابعة عند الحاجة.","#scprint"],
+    ["Press **Back** to return to the schedule.","اضغط **رجوع** للعودة إلى الجدول."]
+  ],
+  tips: [
+    ["Hiding days off changes only the sheet, is kept for next time, and leaves out notes that mention those people.","إخفاء أيام الإجازة يغيّر الورقة فقط، ويُحفظ للمرة القادمة، ولا تظهر في الأوراق الملاحظات التي تذكر هؤلاء الأشخاص."],
+    ["Names and notes are printed as they are recorded.","تُطبع الأسماء والملاحظات كما هي مسجلة."]
+  ],
+});
 H("help", "*", {
   title: ["User manual","دليل الاستخدام"],
   what: ["The full guide for your role: every screen you can open, with its steps. It is the same text you see when you press **Help** on a screen.","الدليل الكامل لدورك: كل شاشة يمكنك فتحها مع خطواتها. هو نفس النص الذي تراه عند الضغط على **المساعدة** في أي شاشة."],

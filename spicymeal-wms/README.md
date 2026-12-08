@@ -240,6 +240,55 @@ Rent, salaries, electricity, government fees and every other payment that repeat
 * **Quick fill** on the order screen: *Same as last order*, or *Usual for this weekday* (the branch's average
   for that weekday over the last 8 weeks, from at least two earlier orders).
 
+## Messages, requests and the shared calendar
+
+* **Messages** (menu) — write to one person, several people, a team or everyone in a job (for example
+  "all branch users"). A **request** is a message with a due date that someone must do: the first person
+  to press **I'll do it** owns it, can pass it on, and marks it **Done**; the person who asked can reopen it.
+  The **+** at the top (on a computer) or **New request** in **Go to…** starts one from any screen.
+* **The bell** shows new messages, requests, calendar invitations and reminders. **Notifications**
+  (menu footer, or the menu under your name on a phone) is where each person chooses what they are told about.
+* **Calendar** — month, week and list views. Each entry is private, shared with chosen people or teams,
+  or shared with everyone; invited people answer Yes / Maybe / No. Requests with a due date show on the
+  calendar of the people they are for. Teams are set up by the administrator under **Teams**.
+
+## WhatsApp (off until the owner connects it)
+
+WhatsApp reminders and replies go through Meta's official **WhatsApp Business Cloud API**. Nothing is sent
+until all of this is done — it needs the owner's approval and a WhatsApp Business account:
+
+1. In Meta Business Manager: a WhatsApp Business account, a phone number for it, and an approved message
+   template named `spicymeal_notice` (or another name, typed on the **WhatsApp** screen) with **one** text slot.
+2. On the server only (never in the code or the database), set the environment values
+   `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN`.
+3. In Meta, point the webhook at `https://<your address>/api/whatsapp/webhook` with the same verify token.
+   Replies and delivery reports are only accepted when signed with the app secret. Behind nginx, keep
+   `proxy_set_header Host $host;` so the server sees its real address.
+4. Administrator → **WhatsApp**: switch it on and press **Send me a test message**. The screen shows what is still missing.
+5. Each person types their own number and switches WhatsApp on under **Notifications**. Nobody gets a
+   WhatsApp message without doing that. A reply on WhatsApp is added to the conversation it answers.
+
+## How-to manual (Help on every screen)
+
+* The **?** button at the top of every screen (or the **?** key / F1 on a keyboard) opens the steps for that
+  screen, written for the person's role, in English or Arabic. **Show me** scrolls to the button or box a step
+  talks about and makes it glow. **Ask someone about this screen** starts a request with a link to the screen.
+* **User manual** (menu footer, or the menu under your name on a phone) lists every screen of your role with
+  its steps, with a search box and **Print** — useful for training new staff.
+* The text is written in `help-src/` (one file per group of screens, English and Arabic side by side).
+  After changing it, run `npm run build:help`; it writes one file per role into `public/help/` and reports
+  any guide with missing Arabic or a "Show me" pointer to something the screen never draws.
+
+## Look and feel
+
+* **Dark colours** — the moon / sun button (beside the bell on a computer, in the menu under your name on a
+  phone). Until someone picks, the system follows the phone or computer setting. The choice is kept on that
+  device. Printing is always in light colours.
+* **Go to…** (Ctrl K / ⌘ K) — type a few letters to jump to any screen of your menu, start a request, change
+  the language or the colours, or open Help.
+* Screens fade in, show grey placeholders while loading, and the big numbers on summary tiles count up.
+  People who switched off animations on their device get none of this.
+
 ## Arabic / English
 
 Every screen is available in Arabic (right-to-left) and English. Each user picks a language with the

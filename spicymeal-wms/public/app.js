@@ -53,9 +53,10 @@ const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filte
 function toast(msg, err = false) {
   const t = document.createElement('div');
   t.className = 'toast' + (err ? ' err' : '');
-  t.textContent = msg;
+  t.innerHTML = icon(err ? 'x' : 'check') + '<span></span>';
+  t.lastChild.textContent = msg;
   $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), err ? 6000 : 3000);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, err ? 6000 : 3000);
 }
 
 // A question in a pop-up (built on dialog() in ui.js: a double-click that opened it does not close it, the keyboard
@@ -107,6 +108,8 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -182,7 +185,7 @@ async function router(quiet) {
     const old = $('#main');
     if (!old || !canAutoRefresh()) return;
     const main = old.cloneNode(false);
-    main.hidden = true; old.id = 'main-old'; old.before(main);
+    main.hidden = true; main.classList.remove('enter'); old.id = 'main-old'; old.before(main);
     let ok = true;
     try { await page(main, params, query); } catch { ok = false; }
     if (!ok || seq !== live.seq || !old.isConnected || !canAutoRefresh()) { main.remove(); if (old.isConnected) old.id = 'main'; return; }
@@ -199,10 +202,11 @@ async function router(quiet) {
   const old = $('#main');
   const main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
   old.replaceWith(main);
-  main.innerHTML = '<div class="muted">Loading…</div>';
+  main.innerHTML = SKELETON;
   live.shown = v;
   try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
+  if (main.isConnected) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 500); countUp(main); }
   helpSync();
 }
 
@@ -271,6 +275,118 @@ function navFor(me) {
   return nav;
 }
 
+/** Grey placeholder blocks while a screen loads (instead of the word "Loading…"). */
+const SKELETON = `<div class="sk-page" aria-busy="true" aria-label="Loading"><div class="skel sk-h"></div><div class="skel short"></div>
+  <div class="sk-tiles"><div class="skel sk-tile"></div><div class="skel sk-tile"></div><div class="skel sk-tile"></div></div>
+  <div class="card card-b"><div class="skel"></div><div class="skel"></div><div class="skel short"></div><div class="skel"></div></div></div>`;
+
+/** Big numbers on the summary tiles count up when a screen opens. The final text is exactly what the screen wrote. */
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of root.querySelectorAll('.tile .v, .summary .v')) {
+    if (el.children.length) continue;
+    const text = el.textContent;
+    const m = /^([^\p{L}\d]*?)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?([^\p{L}\d]*)$/u.exec(text); // plain numbers and amounts only, no words
+    if (!m || /^-?0\d/.test(m[2])) continue;
+    const target = Number((m[2] + (m[3] || '')).replace(/,/g, ''));
+    if (!Number.isFinite(target) || Math.abs(target) < 2) continue;
+    const dec = m[3] ? m[3].length - 1 : 0, comma = m[2].includes(',');
+    const fmt = (n) => { const s = Math.abs(n).toFixed(dec); const [i, f] = s.split('.'); return (n < 0 ? '-' : '') + (comma ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); };
+    const start = performance.now(), dur = 650;
+    const step = (now) => {
+      if (!el.isConnected || el.textContent !== el.dataset.cu) return; // the screen changed it: leave it alone
+      const t = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - t, 3);
+      el.textContent = el.dataset.cu = t < 1 ? m[1] + fmt(target * e) + m[4] : text;
+      if (t < 1) requestAnimationFrame(step); else delete el.dataset.cu;
+    };
+    el.textContent = el.dataset.cu = m[1] + fmt(0) + m[4];
+    requestAnimationFrame(step);
+  }
+}
+
+// ───────────────────────── quick search: Ctrl+K (or "Go to…" in the menu) ─────────────────────────
+function quickItems() {
+  const items = navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }));
+  const add = (h, l, i) => { if (!items.some((x) => x.h === h)) items.push({ h, l: tr(l), i, k: 'screen' }); };
+  add('#/inbox/new?kind=REQUEST', 'New request', 'plus');
+  add('#/inbox/new', 'New message', 'chat');
+  add('#/notifications', 'Notifications', 'bell');
+  add('#/account', 'Password', 'lock');
+  add('#/help', 'User manual', 'help');
+  items.push({ act: () => setLang(LANG === 'ar' ? 'en' : 'ar'), l: LANG === 'ar' ? 'English' : 'العربية', i: 'globe', k: 'action' });
+  items.push({ act: toggleTheme, l: tr(document.documentElement.dataset.theme === 'dark' ? 'Light colours' : 'Dark colours'), i: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', k: 'action' });
+  items.push({ act: () => openHelp(), l: tr('Help for this screen'), i: 'help', k: 'action' });
+  return items;
+}
+function openQuick() {
+  if ($('.quick-bg') || !state.me || state.me.must_change_password) return;
+  const opener = document.activeElement;
+  const items = quickItems();
+  const bg = document.createElement('div');
+  bg.className = 'quick-bg';
+  bg.innerHTML = `<div class="quick-box" role="dialog" aria-label="Go to">
+      <div class="quick-in">${icon('search')}<input type="text" placeholder="Go to a screen or do something…" aria-label="Go to a screen or do something" autocomplete="off" spellcheck="false"><kbd data-noi18n>Esc</kbd></div>
+      <div class="quick-list" role="listbox"></div></div>`;
+  document.body.append(bg);
+  const inp = $('input', bg), list = $('.quick-list', bg);
+  let hits = items, at = 0;
+  const close = () => { bg.classList.add('closing'); setTimeout(() => bg.remove(), 150); if (opener?.isConnected) opener.focus(); };
+  const go = (x) => { close(); if (!x) return; if (x.act) x.act(); else location.hash = x.h; };
+  const draw = () => {
+    list.innerHTML = hits.length ? hits.map((x, i) => `<button type="button" role="option" class="quick-opt${i === at ? ' hi' : ''}" data-i="${i}" aria-selected="${i === at}">${icon(x.i)}<span data-noi18n>${esc(x.l)}</span>${x.k === 'action' ? '<small>⏎</small>' : ''}</button>`).join('')
+      : `<div class="muted quick-none">${esc(tr('Nothing matches — try another word.'))}</div>`;
+    list.querySelector('.hi')?.scrollIntoView({ block: 'nearest' });
+  };
+  inp.oninput = () => {
+    const q = inp.value.trim().toLowerCase();
+    hits = !q ? items : items.filter((x) => x.l.toLowerCase().includes(q) || (x.h || '').toLowerCase().includes(q));
+    at = 0; draw();
+  };
+  inp.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(hits.length - 1, at + 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, at - 1); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(hits[at]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  list.onclick = (e) => { const b = e.target.closest('.quick-opt'); if (b) go(hits[+b.dataset.i]); };
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  draw(); inp.focus();
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && state.me && !$('.modal-bg')) { e.preventDefault(); openQuick(); }
+});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-quick]')) openQuick(); });
+
+/** On a phone the side menu is hidden: the name at the top opens this menu instead. */
+function meMenu() {
+  const btn = $('#me-btn');
+  if ($('.me-menu')) return closeMeMenu();
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const m = document.createElement('div');
+  m.className = 'me-menu';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = `<div class="me-h"><b>${esc(state.me.name)}</b><small>${esc(roleLabel(state.me))}${state.me.branch_name ? ' · ' + esc(state.me.branch_name) : ''}</small></div>
+    <a role="menuitem" href="#/account">${icon('lock')}<span>Password</span></a>
+    <a role="menuitem" href="#/notifications">${icon('bell')}<span>Notifications</span></a>
+    <a role="menuitem" href="#/help">${icon('help')}<span>User manual</span></a>
+    <button type="button" role="menuitem" data-quick>${icon('search')}<span>Go to…</span></button>
+    <button type="button" role="menuitem" id="me-theme">${icon(dark ? 'sun' : 'moon')}<span>${dark ? 'Light colours' : 'Dark colours'}</span></button>
+    <button type="button" role="menuitem" id="me-out" class="danger">${icon('out')}<span>Sign out</span></button>`;
+  document.body.append(m);
+  btn.setAttribute('aria-expanded', 'true');
+  $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme(); };
+  $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
+  m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick]')) closeMeMenu(); });
+  m.querySelector('a').focus();
+}
+function closeMeMenu() {
+  $('.me-menu')?.remove();
+  $('#me-btn')?.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', (e) => { if ($('.me-menu') && !e.target.closest('.me-menu, #me-btn')) closeMeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.me-menu')) { closeMeMenu(); $('#me-btn')?.focus(); } });
+window.addEventListener('hashchange', closeMeMenu);
+
 function renderShell(path) {
   const me = state.me;
   const nav = navFor(me);
@@ -280,21 +396,25 @@ function renderShell(path) {
     $('#app').innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
+        <button type="button" class="quick" id="quick1" data-quick><span>${icon('search')}<span>Go to…</span></span><kbd data-noi18n>Ctrl K</kbd></button>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
           <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a><a href="#/help">User manual</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
       </aside>
       <div>
         <header class="topbar"><img src="/logo.png" alt="SpicyMeal"><b>SpicyMeal</b>
-          <div class="who">${esc(me.branch_name || roleLabel(me))}</div>${langSwitch()}<button id="logout2">Sign out</button></header>
+          <button type="button" class="who" id="me-btn" aria-haspopup="menu" aria-expanded="false"><span>${esc(me.branch_name || roleLabel(me))}</span>${icon('chevD')}</button>${langSwitch()}</header>
         <main class="main" id="main"></main>
       </div>
       <nav class="tabbar" id="tabbar"></nav>
     </div>`;
     const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; location.hash = ''; renderLogin(); };
-    $('#logout').onclick = out; $('#logout2').onclick = out;
+    $('#logout').onclick = out;
+    $('#me-btn').onclick = (e) => { e.stopPropagation(); meMenu(); };
     commsShell();
     helpButtons();
+    $('.brand-tools')?.insertAdjacentHTML('beforeend', '<button type="button" class="bell" data-theme-btn></button>');
+    $$('[data-theme-btn]').forEach(themeIcon);
   }
   const links = nav.map(([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`).join('');
   if (cm.last) applyCounts(cm.last);
@@ -598,7 +718,7 @@ async function BranchHome(main) {
       ${h.to_receive.map((r) => `<a class="btn primary" href="#/receive/${r.id}">Receive ${esc(srcLabel(r.source_code, r.source_name))} · ${fmtDate(r.order_date)}</a>`).join('')}</div>` : ''}
     <div class="grid2">${h.today_orders.map(card).join('')}</div>
     <div class="card"><div class="card-h"><h2>Last accepted order</h2>${la ? badge(la.status, la.discrepancies) : ''}</div>
-      ${la ? `<div class="card-b"><div class="row">${srcTag(la.source_code, la.source_name)}<b>${fmtDate(la.order_date)}</b><span class="muted">${la.lines.filter((l) => l.accepted_quantity).length} items · ${n0(la.totals.accepted)} units accepted</span><span class="grow"></span><a class="btn sm" href="#/orders/${la.id}">Open</a></div></div>
+      ${la ? `<div class="card-b"><div class="row">${srcTag(la.source_code, la.source_name)}<b>${fmtDate(la.order_date)}</b><span class="muted">${la.lines.filter((l) => l.accepted_quantity).length} items · ${n0(la.totals.accepted)} units accepted</span><span class="grow"></span><a class="btn sm" href="#/orders/${la.id}">View</a></div></div>
       <div class="tbl-wrap"><table class="t"><thead><tr><th>Item</th><th class="num">Requested</th><th class="num">Accepted</th><th class="num">Received</th></tr></thead><tbody>
       ${la.lines.slice(0, 8).map((l) => `<tr><td>${esc(l.item_name)}</td><td class="num">${n0(l.requested_quantity)}</td><td class="num"><b>${n0(l.accepted_quantity)}</b></td><td class="num">${n0(l.received_quantity)}</td></tr>`).join('')}
       ${la.lines.length > 8 ? `<tr><td colspan="4" class="muted">+ ${la.lines.length - 8} more</td></tr>` : ''}</tbody></table></div>` : '<div class="empty">No accepted orders yet.</div>'}
@@ -964,7 +1084,7 @@ async function Picking(main, _p, query) {
   const stop = (o) => `<div class="stop"><div class="stop-h">
       ${o.driver_id ? `<span class="seq">${o.sequence}</span>` : ''}<b>${esc(o.branch_name)}</b> ${badge(o.status, o.discrepancies)}<span class="grow"></span>
       ${locked(o) ? '' : `<span class="no-print row" style="gap:6px">${o.driver_id ? `<input class="mini-num" type="number" min="1" value="${o.sequence}" data-seq="${o.id}" title="Stop number">` : ''}${driverSel(o.driver_id, o.id)}</span>`}
-      <a class="btn sm ghost no-print" href="#/orders/${o.id}">Open</a></div>
+      <a class="btn sm ghost no-print" href="#/orders/${o.id}">View</a></div>
     <ul>${o.lines.map((l) => `<li><span><span class="code">${esc(l.item_code)}</span> ${esc(l.item_name)}</span><b>${l.quantity}</b></li>`).join('')}</ul></div>`;
 
   main.innerHTML = head('Drivers & Picking', `Accepted orders for ${fmtDate(date)} · Driver → Branch → Items`,

@@ -1,4 +1,31 @@
 'use strict';
+/* Light or dark colours. Until someone presses the moon / sun button, the system follows the phone or
+   computer setting; the choice is kept on this device only. Printing is always light. */
+const THEME_KEY = 'wms_theme';
+function savedTheme() { try { return localStorage.getItem(THEME_KEY); } catch { return null; } }
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() { document.documentElement.dataset.theme = savedTheme() || (systemDark.matches ? 'dark' : 'light'); }
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* private window: this visit only */ }
+  document.documentElement.classList.add('theme-anim');
+  document.documentElement.dataset.theme = next;
+  setTimeout(() => document.documentElement.classList.remove('theme-anim'), 400);
+  document.querySelectorAll('[data-theme-btn]').forEach(themeIcon);
+}
+function themeIcon(b) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  b.innerHTML = icon(dark ? 'sun' : 'moon');
+  b.title = dark ? 'Light colours' : 'Dark colours';
+  b.setAttribute('aria-label', b.title);
+}
+applyTheme();
+systemDark.addEventListener?.('change', () => { if (!savedTheme()) { applyTheme(); document.querySelectorAll('[data-theme-btn]').forEach(themeIcon); } });
+let themeBeforePrint = null;
+addEventListener('beforeprint', () => { themeBeforePrint = document.documentElement.dataset.theme; document.documentElement.dataset.theme = 'light'; });
+addEventListener('afterprint', () => { if (themeBeforePrint) document.documentElement.dataset.theme = themeBeforePrint; themeBeforePrint = null; });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-btn]')) toggleTheme(); });
+
 /* Shared pop-up window used by every screen.
    - It stays open while saving: if the server says no, the message shows inside the window and
      nothing typed is lost (it only closes when the save worked).

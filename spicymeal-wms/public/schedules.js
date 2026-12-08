@@ -30,7 +30,7 @@ async function ScheduleImport(main) {
   let plan = null, file = '', choices = {}, agents = {};
   main.innerHTML = head('Load a schedule file', 'Brings in a schedule exactly as it is in the file. Nothing is worked out, filled in or corrected.', '<a class="btn" href="#/staff/schedules">Back</a>') + stNav('#/staff/schedules') + `<div class="stack">
     <div class="card card-b"><label class="f">Schedule file (.json)<input class="input" type="file" id="scf" accept=".json,application/json"></label>
-      <div class="muted" style="margin-top:8px">Either the cashier and support services plan, or the call center plan. The file stays on this computer until you press Load.</div></div><div id="scprev"></div></div>`;
+      <div class="muted" style="margin-top:8px">Either the cashier and support services plan, or the call center plan. The file is checked first; nothing is saved until you press Load.</div></div><div id="scprev"></div></div>`;
   const box = $('#scprev', main);
   const preview = async () => {
     let ev;
@@ -192,7 +192,7 @@ async function ScheduleView(main, { id }, query) {
   }
 
   main.innerHTML = head(`<span data-noi18n>${esc(s.name)}</span>`, `${SC_FOR[s.kind]} · <span data-noi18n>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span> · ${live ? '<span class="badge b-RECEIVED">In use</span>' : '<span class="badge b-DRAFT">Put away</span>'}`,
-    `<a class="btn" href="#/staff/schedules">All schedules</a><a class="btn" href="#/staff/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}`) + stNav('#/staff/schedules') + `<div class="stack">
+    `<a class="btn" href="#/staff/schedules">All schedules</a><a class="btn" href="#/staff/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put it away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}`) + stNav('#/staff/schedules') + `<div class="stack">
     ${live ? '' : '<div class="note warn">This schedule was put away. It is kept as it was and can no longer be changed.</div>'}
     ${s.kind === 'BRANCH' ? `<div class="tiles no-print">${tile(L.gaps.length, 'Shifts with no cashier', true)}${tile(L.support_places ? `${L.support_open.length} / ${L.support_places * d.days.length}` : '—', 'Support nights open', false)}${tile(L.kitchen_nights.length, 'Kitchen worker nights with no support', true)}${tile(L.left.length, 'Shifts for people who left', true)}</div>` : L.left.length ? `<div class="tiles no-print">${tile(L.left.length, 'Shifts for people who left', true)}</div>` : ''}
     <div class="row no-print" style="gap:12px;flex-wrap:wrap"><div class="seg" style="flex-wrap:wrap">${tab('people', 'By person')}${s.kind === 'BRANCH' ? tab('places', 'By branch') : ''}${tab('person', 'One person')}${tab('look', 'To look at')}${tab('log', 'Change log')}</div>${jobSeg}${weekSel}</div>
@@ -255,7 +255,7 @@ async function ScheduleView(main, { id }, query) {
     if (v) { toast('Saved'); router(); }
   });
   on('#scarch', async () => {
-    const v = await formModal({ title: 'Put this schedule away?', ok: 'Put away', note: '<div class="muted" style="margin-bottom:10px">It is kept exactly as it is, with its change log, and can no longer be changed. Nothing is deleted. You can bring it back later.</div>', fields: [{ name: 'reason', label: 'Reason (optional)', full: true }], save: (v) => { return api('POST', `/api/schedules/${s.id}/archive`, { archived: true, reason: v.reason }); } });
+    const v = await formModal({ title: 'Put this schedule away?', ok: 'Put it away', note: '<div class="muted" style="margin-bottom:10px">It is kept exactly as it is, with its change log, and can no longer be changed. Nothing is deleted. You can bring it back later.</div>', fields: [{ name: 'reason', label: 'Reason (optional)', full: true }], save: (v) => { return api('POST', `/api/schedules/${s.id}/archive`, { archived: true, reason: v.reason }); } });
     if (!v) return;
     toast('Saved'); router();
   });

@@ -1,19 +1,774 @@
 /* SpicyMeal ERP — how-to guides for the screens of this role (generated: do not edit by hand; English and Arabic).
    H(screen, roles, { title, what, steps: [[English, Arabic, element to point at]], tips: [[English, Arabic]] }) */
+H("inbox", "*", {
+  title: ["Messages & requests","الرسائل والطلبات"],
+  what: ["Your conversations. A request stays open until it is marked done; a message just tells or asks.","محادثاتك. الطلب يبقى مفتوحًا حتى يُعلَّم كمنجَز، أما الرسالة فللإخبار أو السؤال فقط."],
+  steps: [
+    ["Press **New request** or **New message**. On a computer, the **+** beside the bell also starts a request.","اضغط **طلب جديد** أو **رسالة جديدة**. على الكمبيوتر، زر **+** بجانب الجرس يبدأ طلبًا أيضًا."],
+    ["Pick a tab: **For me to do**, **Asked by me**, **All**, **Messages**, **Finished** or **Put away**.","اختر تبويبًا: **مطلوب مني**، **طلبتُها**، **الكل**، **الرسائل**، **منتهي**، **محفوظ جانبًا**.",".ib-bar .seg"],
+    ["Type in **Search** and press Enter; **Show all** clears it.","اكتب في **بحث** واضغط Enter؛ و**عرض الكل** يلغي البحث.",".ib-search"],
+    ["Badges show **Urgent**, **Due today** or **Late**, and who has a request: **With you** or **Anyone can take it**.","الشارات تبيّن **عاجل** أو **مستحق اليوم** أو **متأخر**، ومع من الطلب: **لديك** أو **يمكن لأي شخص استلامه**."],
+    ["Tap a line to open it; a number on it means new replies.","اضغط على السطر لفتحه؛ والرقم عليه يعني وجود ردود جديدة."]
+  ],
+  tips: [
+    ["Only the people in a conversation can read it — not even the administrator can.","لا يقرأ المحادثة إلا المشاركون فيها — ولا حتى مدير النظام."],
+    ["The bell lists your notifications. The number on **Messages** counts unread conversations, or, in gold, requests waiting for you.","الجرس يعرض إشعاراتك. والرقم على **الرسائل** يعدّ المحادثات غير المقروءة، أو باللون الذهبي الطلبات التي تنتظرك."]
+  ],
+});
+H("inbox/new", "*", {
+  title: ["New message or request","رسالة أو طلب جديد"],
+  what: ["Write to a person, to everyone with a job, or to a team.","اكتب إلى شخص، أو إلى كل من يعمل بوظيفة معيّنة، أو إلى فريق."],
+  steps: [
+    ["Choose **Request** (stays open until done) or **Message**.","اختر **الطلب** (يبقى مفتوحًا حتى يُنجَز) أو **رسالة**.",".choose"],
+    ["In **To**, type a name, job or team and pick it, or tap a **Quick:** choice; × removes one.","في **إلى** اكتب اسمًا أو وظيفة أو فريقًا واختره، أو اضغط أحد اختيارات **سريع:**؛ و× يحذف الاختيار.","#pk"],
+    ["Write the **Subject** and the **Message** — both are required.","اكتب **الموضوع** و**الرسالة** — كلاهما مطلوب."],
+    ["For a request, set **Needed by** (or tap a quick date) and **How urgent**: **Normal** or **Urgent**.","في الطلب حدّد **مطلوب قبل** (أو اضغط تاريخًا سريعًا) و**مدى الاستعجال**: **عادية** أو **عاجل**.",".req-only"],
+    ["From the Help panel, **About the page** links the screen you are asking about.","عند القدوم من لوحة المساعدة، يربط **بخصوص الصفحة** الشاشة التي تسأل عنها."],
+    ["Press **Send** (or Ctrl+Enter); the people you chose are notified.","اضغط **إرسال** (أو Ctrl+Enter)؛ ويصل إشعار لمن اخترتهم.","#nf button.primary"]
+  ],
+  tips: [
+    ["A request to one person is with them; sent to a job or team, anyone there can take it.","الطلب المرسل إلى شخص واحد يكون لديه؛ وإذا أُرسل إلى وظيفة أو فريق يمكن لأي شخص فيها أن يتولاه."],
+    ["You cannot send only to yourself or to a team with nobody in it.","لا يمكنك الإرسال إلى نفسك فقط أو إلى فريق ليس فيه أحد."]
+  ],
+});
+H("inbox/:id", "*", {
+  title: ["Conversation","المحادثة"],
+  what: ["One message or request, everything written in it, and who is in it.","رسالة أو طلب واحد، وكل ما كُتب فيه، ومن يشارك فيه."],
+  steps: [
+    ["Type a reply and press **Send** (or Ctrl+Enter); new replies appear by themselves.","اكتب ردك واضغط **إرسال** (أو Ctrl+Enter)؛ والردود الجديدة تظهر تلقائيًا.","#composer"],
+    ["A request sent to a group: press **I’ll do it** so everyone knows it is with you.","طلب مرسل إلى مجموعة: اضغط **سأتولاه** ليعرف الجميع أنه لديك.",".rp-actions"],
+    ["**Mark done** closes it (optional note); **Pass on** hands it to another person or team.","**تم الإنجاز** يغلقه (مع ملاحظة اختيارية)؛ و**تحويل** يسلّمه إلى شخص أو فريق آخر."],
+    ["**Cancel request** is for the one who asked; **Open again** reopens a closed request.","**إلغاء الطلب** متاح لصاحب الطلب؛ و**إعادة فتح** يعيد فتح طلب مغلق."],
+    ["In a message, **Add people** brings others in; they see everything written so far.","في الرسالة، **إضافة أشخاص** يُدخل آخرين؛ ويرون كل ما كُتب من قبل.","[data-act=\"add\"]"],
+    ["**Put it away** hides it until someone writes again; **Bring back** returns it.","**ضعه جانبًا** يخفيها حتى يكتب أحد مجددًا؛ و**إعادة** يرجعها.","#ib-arch"],
+    ["**Open the page this is about** opens the linked screen.","**فتح الصفحة المعنية** يفتح الشاشة المرتبطة."]
+  ],
+  tips: [
+    ["Only the person who has a request, or who asked, can mark it done or pass it on.","لا يعلّم الطلب كمنجَز أو يحوّله إلا من لديه الطلب أو صاحبه."],
+    ["A request with a due date sends a daily reminder from that date.","الطلب الذي له موعد يرسل تذكيرًا يوميًا ابتداءً من موعده."]
+  ],
+});
+H("calendar", "*", {
+  title: ["Calendar","التقويم"],
+  what: ["Your entries, entries shared with you, company dates, and requests with a due date.","إدخالاتك، وما يُشارَك معك، ومواعيد الشركة، والطلبات التي لها موعد."],
+  steps: [
+    ["Move with the arrows and **Today**; switch between **Month**, **Week** and **List**.","تنقّل بالأسهم و**اليوم**؛ وبدّل بين **الشهر** و**الأسبوع** و**قائمة**.",".cal-bar"],
+    ["Show **Everything I can see**, **Only mine**, or one person.","اعرض **كل ما يمكنني رؤيته** أو **الخاص بي فقط** أو شخصًا معيّنًا.","#cal-who"],
+    ["Tap a day to list it at the side, or an entry to open it; **Request due** opens the request.","اضغط على يوم لعرضه على الجانب، أو على إدخال لفتحه؛ و**موعد طلب** يفتح الطلب.","#dp"],
+    ["Press **New entry** (or + on a day) and fill **Title**, the times or **All day**, **Where (optional)**, **Repeats**, **Reminder**, **Colour** and **Notes (optional)**.","اضغط **إدخال جديد** (أو + على يوم) واملأ **العنوان**، والأوقات أو **طوال اليوم**، و**المكان (اختياري)**، و**التكرار**، و**تذكير**، و**اللون**، و**ملاحظات (اختياري)**.","#cal-new"],
+    ["In **Who can see it** pick **Only me**, **Chosen people** (they are invited) or **Everyone**, then press **Save**.","في **من يمكنه رؤيته** اختر **أنا فقط** أو **أشخاص محددون** (تصلهم دعوة) أو **الجميع**، ثم اضغط **حفظ**."],
+    ["In an entry: answer **Going**, **Maybe** or **Not going** if invited; **Change** or **Remove** your own; **Message** writes to its maker.","في الإدخال: أجب **سأحضر** أو **ربما** أو **لن أحضر** إن دُعيت؛ و**تغيير** أو **إزالة** لإدخالك؛ و**رسالة** تكتب لمن أنشأه."]
+  ],
+  tips: [
+    ["Invited people are told when the time or place changes or the entry is removed.","يُبلَّغ المدعوون عند تغيير الوقت أو المكان أو حذف الإدخال."]
+  ],
+});
+H("notifications", "*", {
+  title: ["My notifications","إشعاراتي"],
+  what: ["How you hear about messages, requests and calendar reminders. Only you can change this.","كيف تصلك أخبار الرسائل والطلبات وتذكيرات التقويم. أنت فقط من يغيّر هذا."],
+  steps: [
+    ["The WhatsApp card says **Connected** or **Not connected yet**.","بطاقة واتساب تقول **متصل** أو **غير متصل بعد**.","#waf"],
+    ["Type **My mobile number**, switch on **Send me notifications on WhatsApp**, tick **What to send**, and press **Save**.","اكتب **رقم جوالي**، وفعّل **أرسل لي الإشعارات على واتساب**، واختر **ما يُرسَل**، ثم اضغط **حفظ**."],
+    ["**In the app** lists every notification, newest first; tap one to open it.","**داخل النظام** يعرض كل الإشعارات، الأحدث أولًا؛ اضغط أي إشعار لفتحه.",".nt-list"],
+    ["**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.","**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.","#allread"]
+  ],
+  tips: [
+    ["Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.","إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن."],
+    ["Others cannot see your number; the administrator sees only its first and last digits.","لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره."],
+    ["Reply to a WhatsApp message to answer the conversation it came from.","ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها."]
+  ],
+});
+H("account", "*", {
+  title: ["Change password","تغيير كلمة المرور"],
+  what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
+  steps: [
+    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
+    ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
+    ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
+  ],
+  tips: [
+    ["The new password must differ from the current one, must not be easy to guess, and must not be your username.","يجب أن تختلف كلمة المرور الجديدة عن الحالية، وألا تكون سهلة التخمين، وألا تكون اسم المستخدم."],
+    ["After a change you are signed out on your other devices.","بعد التغيير يُسجَّل خروجك من أجهزتك الأخرى."]
+  ],
+});
+H("orders/:id", "ACCOUNTANT CFO", {
+  title: ["Order details","تفاصيل الطلب"],
+  what: ["A read-only view of one branch order: its steps, its quantities and any receiving differences.","عرض للقراءة فقط لطلب فرع واحد: مراحله وكمياته وأي فروقات في الاستلام."],
+  steps: [
+    ["The top card shows when it was **Requested**, **Accepted**, **Loaded**, **Delivered (driver)** and **Received**, and which driver took it.","تعرض البطاقة العلوية متى كان **المطلوب** و**مقبول** و**تم التحميل** و**تم التوصيل (السائق)** و**مُستلم**، وأي سائق نقله.",".summary"],
+    ["The **Items** table compares **Requested**, **Accepted**, **Received** and **Difference** for each item.","جدول **الأصناف** يقارن **المطلوب** و**مقبول** و**مُستلم** و**الفرق** لكل صنف.","#lines"],
+    ["A note at the top counts the receiving differences and shows the branch’s note; photos from the branch appear below.","ملاحظة في الأعلى تعدّ فروقات الاستلام وتعرض ملاحظة الفرع؛ وتظهر صور الفرع في الأسفل."],
+    ["Press **Back** to return to the screen you came from.","اضغط **رجوع** للعودة إلى الشاشة التي جئت منها."]
+  ],
+  tips: [
+    ["Nothing can be changed here; the warehouse or factory manager changes accepted quantities before dispatch.","لا يمكن تغيير شيء هنا؛ مدير المستودع أو المصنع هو من يعدّل الكميات المقبولة قبل الإرسال."],
+    ["A receiving difference does not change accepted quantities or stock.","فرق الاستلام لا يغيّر الكميات المقبولة ولا المخزون."]
+  ],
+});
+H("po", "ACCOUNTANT CFO", {
+  title: ["Purchase Orders","أوامر الشراء"],
+  what: ["A read-only list of the warehouse and factory orders to suppliers.","قائمة للاطلاع فقط على طلبات المستودع والمصنع من الموردين."],
+  steps: [
+    ["Switch between the tabs **Open**, **Delivered** and **Rejected / cancelled**.","تنقّل بين التبويبات **مفتوح** و**تم التوصيل** و**مرفوض / ملغى**.",".seg"],
+    ["Each number shows whether the order is for the warehouse or the factory.","يظهر بجانب كل رقم إن كان الطلب للمستودع أو للمصنع."],
+    ["Tap an order to see its lines, deliveries and supplier receipts.","اضغط على الطلب لرؤية بنوده وتوريداته واستلاماته."]
+  ],
+  tips: [
+    ["The managers create the orders and the administrator approves the large ones. Drafts are not shown.","المدراء ينشئون الطلبات ومدير النظام يوافق على الكبيرة منها. المسودات لا تظهر."]
+  ],
+});
+H("po/:id", "ACCOUNTANT CFO", {
+  title: ["Purchase order","أمر شراء"],
+  what: ["A read-only view of one purchase order and its deliveries.","عرض للاطلاع فقط على أمر شراء واحد وتوريداته."],
+  steps: [
+    ["Check the lines: ordered, unit price, amount, delivered and still to come.","راجع البنود: المطلوب، وسعر الوحدة، والمبلغ، والمسلَّم، والمتبقي."],
+    ["In **Supplier deliveries**, tap a receipt to open its supplier invoice.","في **التوريدات** اضغط على الاستلام لفتح فاتورة المورد الخاصة به."],
+    ["Tap **Print / PDF** to print the order.","اضغط **طباعة / PDF** لطباعة الطلب.","[data-a=\"print\"]"]
+  ],
+  tips: [
+    ["The supplier invoice shows where the order, the delivery and the invoice differ.","تُظهر فاتورة المورد مواضع الاختلاف بين الطلب والتوريد والفاتورة."]
+  ],
+});
+H("losses", "ACCOUNTANT CFO ADMIN", {
+  title: ["Losses","الفاقد"],
+  what: ["Stock written off by the warehouse and the factory, valued at cost, with returns shown for comparison. Read-only.","المخزون المُتلف في المستودع والمصنع بسعر التكلفة، مع المرتجعات للمقارنة. للاطلاع فقط."],
+  steps: [
+    ["Choose **From** and **To**, then tap **Show**. This month is shown at first.","اختر **من** و**إلى** ثم اضغط **عرض**. يظهر الشهر الحالي في البداية.","#lf"],
+    ["The tiles show the value and units written off, and the value returned to suppliers and from branches.","تعرض المربعات قيمة ووحدات المُتلف، وقيمة المرتجعات للموردين ومن الفروع."],
+    ["**By reason** and **By item** show where the losses come from.","**حسب السبب** و**حسب الصنف** يوضحان مصدر الفاقد."],
+    ["**Every entry** shows each line, whether it was the warehouse or the factory, and who recorded it.","**كل القيود** تعرض كل بند، وهل هو من المستودع أو المصنع، ومن سجّله."],
+    ["Tap **Excel** to download the list, or **Print / PDF**.","اضغط **إكسل** لتنزيل القائمة، أو **طباعة / PDF**.","[data-xlsx]"]
+  ],
+  tips: [
+    ["Lines without a cost price count as zero; the accountant can set them under **Item Costs**.","البنود التي ليس لها سعر تكلفة تُحسب صفرًا؛ ويمكن للمحاسب تحديدها في **تكاليف الأصناف**."],
+    ["Only the warehouse and factory managers record write-offs and returns.","مدير المستودع ومدير المصنع فقط يسجّلان الإتلاف والمرتجعات."]
+  ],
+});
+H("branch-stock", "FACTORY WAREHOUSE_MANAGER ACCOUNTANT CFO ADMIN", {
+  title: ["Branch Stock","مخزون الفروع"],
+  what: ["What branches waste, use and pass to each other, from what they record. Read-only.","ما تهدره الفروع وتستهلكه وتتبادله، بحسب ما تسجّله. للاطلاع فقط."],
+  steps: [
+    ["On **Branch waste**, choose **From** and **To** and tap **Show**; the total value appears beside it.","في **هدر الفروع** اختر **من** و**إلى** واضغط **عرض**؛ يظهر إجمالي القيمة بجانبها.","#wf"],
+    ["Read the waste **By branch**, **By reason** and **By item**; **Every entry** shows each line with its photos.","اقرأ الهدر **حسب الفرع** و**حسب السبب** و**حسب الصنف**؛ و**كل القيود** تعرض كل بند مع صوره."],
+    ["On **Branch usage**, choose the branch and tap **Show** to see what it used between its last two stock counts.","في **استهلاك الفروع** اختر الفرع واضغط **عرض** لترى ما استهلكه بين آخر جردين.","#uf"],
+    ["For an earlier period, choose a count in **Up to the count of**.","لفترة سابقة اختر جردًا من **حتى جرد يوم**."],
+    ["On **Transfers**, see stock sent between branches and whether it was received, refused or cancelled.","في **التحويلات** ترى المخزون المرسل بين الفروع وهل استُلم أو رُفض أو أُلغي."]
+  ],
+  tips: [
+    ["Usage needs two saved counts and covers only items counted both times. A negative figure usually means a wrong count or receipt.","الاستهلاك يحتاج جردين محفوظين ويشمل فقط الأصناف المجرودة في المرتين. والرقم السالب يعني غالبًا خطأ في الجرد أو الاستلام."],
+    ["Values are at cost.","القيم بسعر التكلفة."]
+  ],
+});
+H("recipes", "ACCOUNTANT CFO ADMIN", {
+  title: ["Recipes","الوصفات"],
+  what: ["What one unit of each factory product should take. Read-only: only the factory manager changes recipes.","ما تحتاجه الوحدة الواحدة من كل منتج في المصنع. للاطلاع فقط: مدير المصنع وحده يغيّر الوصفات."],
+  steps: [
+    ["Each product shows what one unit takes, or **No recipe yet**.","يظهر لكل منتج ما تحتاجه الوحدة الواحدة، أو **لا توجد وصفة بعد**."],
+    ["A warning at the top counts the products without a recipe.","يظهر تنبيه في الأعلى بعدد المنتجات التي ليس لها وصفة."],
+    ["Compare batches with these recipes in **Yield Check**.","قارن الدفعات بهذه الوصفات في **فحص الإنتاجية**."]
+  ],
+  tips: [
+    ["Batches of products without a recipe cannot be checked.","لا يمكن فحص دفعات المنتجات التي ليس لها وصفة."]
+  ],
+});
+H("yield-check", "FACTORY ACCOUNTANT CFO ADMIN", {
+  title: ["Yield Check","فحص الإنتاجية"],
+  what: ["Each production batch compared with its recipes, to spot batches that used too much raw material.","مقارنة كل دفعة إنتاج بوصفاتها، لاكتشاف الدفعات التي استهلكت مواد خام أكثر من اللازم."],
+  steps: [
+    ["Choose **From** and **To** and tap **Show**. The last 30 days are shown at first.","اختر **من** و**إلى** واضغط **عرض**. تظهر آخر 30 يومًا في البداية.","#yf"],
+    ["The badge beside it says how many batches used more than 5% over the recipe.","تبيّن الشارة بجانبها عدد الدفعات التي استهلكت أكثر من الوصفة بنسبة تزيد على 5%."],
+    ["**Raw material: used against recipe** totals each raw item: used, expected, difference and %.","**المواد الخام: المستخدم مقابل الوصفة** يجمع لكل مادة: المستخدم، والمتوقع، والفرق، والنسبة."],
+    ["**Batches** lists each batch with what it produced, what it used against the recipe, **Yield by weight** and the **Check** result.","**الدفعات** تعرض كل دفعة مع ما أنتجته، وما استهلكته مقابل الوصفة، و**الإنتاجية بالوزن**، ونتيجة **التدقيق**."],
+    ["Tap **Print / PDF** to print.","اضغط **طباعة / PDF** للطباعة.","[data-print]"]
+  ],
+  tips: [
+    ["Yield by weight = kg produced ÷ kg of raw material, when both were entered.","الإنتاجية بالوزن = الكيلوغرامات المنتجة ÷ كيلوغرامات المواد الخام، عند إدخال الوزنين."],
+    ["Batches of products without a recipe show **No recipe** and cannot be checked.","دفعات المنتجات التي بلا وصفة يظهر عليها **بدون وصفة** ولا يمكن فحصها."]
+  ],
+});
+H("report", "ACCOUNTANT CFO", {
+  title: ["Accepted Quantities","الكميات المقبولة"],
+  what: ["The quantities accepted and issued to one branch over a period, with their value at cost.","الكميات المقبولة والمصروفة لفرع واحد خلال فترة، مع قيمتها بسعر التكلفة."],
+  steps: [
+    ["Choose the **Branch**, the **Source** (**Warehouse + Factory**, or one of them only), the **From** and **To** dates, then tap **Search**.","اختر **الفرع** و**المصدر** (**المستودع + المصنع** أو أحدهما فقط) والتاريخين **من** و**إلى**، ثم اضغط **بحث**.","#rf"],
+    ["The summary shows orders, items, total accepted and the value at cost.","يعرض الملخص الطلبات والأصناف وإجمالي المقبول والقيمة بسعر التكلفة."],
+    ["**Accepted by item** shows each item’s quantity, **Avg unit cost** and value, with a subtotal per source.","**المقبول حسب الصنف** يعرض كمية كل صنف و**متوسط تكلفة الوحدة** والقيمة، مع مجموع فرعي لكل مصدر."],
+    ["**Orders in this period** lists the orders; tap one to open it.","**الطلبات في هذه الفترة** تعرض الطلبات؛ اضغط على أحدها لفتحه."],
+    ["Tap **Monthly statement** for the branch’s statement, **Excel** to download, or **Print / PDF**.","اضغط **الكشف الشهري** لكشف الفرع، أو **إكسل** للتنزيل، أو **طباعة / PDF**.","[data-xlsx]"]
+  ],
+  tips: [
+    ["Items with no cost price for some dates count as zero and are marked; the accountant sets costs under **Item Costs**.","الأصناف التي ليس لها سعر تكلفة في بعض التواريخ تُحسب صفرًا وتُعلَّم؛ ويحدد المحاسب التكاليف في **تكاليف الأصناف**."],
+    ["The monthly statement is for the month of the **From** date.","الكشف الشهري يخص شهر تاريخ **من**."]
+  ],
+});
+H("_intro", "ACCOUNTANT", {
+  title: ["Accountant — how your day works","المحاسب — كيف يسير يومك"],
+  what: ["You check invoices, prepare payments for the CFO and keep the bank matched.","تدقق الفواتير، وتجهّز الدفعات للمدير المالي، وتُبقي البنك مطابقًا."],
+  steps: [
+    ["Start on **Home** to see what is waiting for you.","ابدأ من **الرئيسية** لترى ما ينتظرك."],
+    ["In **Supplier Invoices**, check each invoice and mark it as checked.","في **فواتير الموردين**، دقّق كل فاتورة وحدّدها كمُدققة."],
+    ["In **Payment Requests**, send the checked invoices of one supplier to the CFO.","في **طلبات الدفع**، أرسل الفواتير المُدققة لمورد واحد إلى المدير المالي."],
+    ["Check **Payables Calendar** and **Due Payments**, and record recurring payments as you pay them.","راجع **تقويم المستحقات** و**المدفوعات المستحقة**، وسجّل المدفوعات المتكررة عند دفعها."],
+    ["Import the bank file in **Bank Statement** and match each line to its payment.","استورد ملف البنك في **كشف الحساب البنكي** وطابق كل حركة مع دفعتها."],
+    ["Each week, check **Payment Reports** and compare supplier statements in **Statement Check**.","كل أسبوع، راجع **تقارير المدفوعات** وقارن كشوف الموردين في **مطابقة كشف الحساب**."],
+    ["At month end, update **Item Costs**, then close the month in **Month-End**.","في نهاية الشهر، حدّث **تكاليف الأصناف**، ثم أقفل الشهر من **إقفال الشهر**."]
+  ],
+  tips: [
+    ["The CFO approves and pays. To adjust an amount, cancel a due payment or reverse a payment, you ask the CFO.","المدير المالي يوافق ويدفع. لتعديل مبلغ أو إلغاء دفعة مستحقة أو عكس دفعة، تطلب ذلك من المدير المالي."]
+  ],
+});
+H("home", "ACCOUNTANT", {
+  title: ["Accounts","الحسابات"],
+  what: ["Your starting page: what is waiting for you, what is owed to suppliers and how the month is going.","صفحة البداية: ما ينتظرك، وما هو مستحق للموردين، وكيف يسير الشهر."],
+  steps: [
+    ["Press **New payment request** to start a payment to a supplier.","اضغط **طلب دفع جديد** لبدء دفعة لمورد."],
+    ["Check your work tiles: **Supplier invoices to check (90 days)**, **Checked — ready for a payment request**, **Maintenance bills to check** and **Requests waiting for CFO**.","راجع بطاقات عملك: **فواتير موردين للتدقيق (90 يوم)** و**مُدققة — جاهزة لطلب دفع** و**فواتير صيانة للتدقيق** و**طلبات بانتظار المدير المالي**."],
+    ["Watch the money tiles, such as **Overdue to suppliers (SAR)**; tap any tile to open its list.","تابع بطاقات المبالغ مثل **متأخرات للموردين (ريال)**؛ واضغط أي بطاقة لفتح قائمتها."],
+    ["Some tiles appear only when something needs attention, such as **Bank lines still to match**.","تظهر بعض البطاقات فقط عند وجود ما يحتاج متابعة، مثل **حركات بنكية بانتظار المطابقة**."],
+    ["In **Top branches this month**, tap a branch to open its statement, or press **All branches**.","في **أعلى الفروع هذا الشهر**، اضغط فرعًا لفتح كشفه، أو اضغط **كل الفروع**."]
+  ],
+  tips: [
+    ["**Items without a cost price** and **Last closed month** remind you of month-end work.","**أصناف بدون سعر تكلفة** و**آخر شهر مُقفل** تذكّرك بأعمال نهاية الشهر."]
+  ],
+});
+H("summary", "ACCOUNTANT CFO", {
+  title: ["All Branches","كل الفروع"],
+  what: ["The value of accepted quantities for each branch over a period, at cost.","قيمة الكميات المقبولة لكل فرع خلال فترة، بسعر التكلفة."],
+  steps: [
+    ["Choose **From** and **To**, or press **This month** or **Last month**, then press **Show**.","اختر **من** و**إلى**، أو اضغط **هذا الشهر** أو **الشهر الماضي**، ثم اضغط **عرض**.","#sf"],
+    ["Tap a branch to open its statement for the month.","اضغط فرعًا لفتح كشفه للشهر."],
+    ["If a warning says some lines have no cost price, press **Set item costs** to fix them.","إذا ظهر تنبيه بأن بعض البنود بلا سعر تكلفة، اضغط **تحديد تكاليف الأصناف** لإصلاحها."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("statement", "ACCOUNTANT CFO", {
+  title: ["Branch Statement","كشف الفرع"],
+  what: ["What one branch received in a month and its value at cost, with receiving differences and returns.","ما استلمه فرع واحد خلال شهر وقيمته بسعر التكلفة، مع فروقات الاستلام والمرتجعات."],
+  steps: [
+    ["Choose the **Branch** and the **Month**, then press **Show**.","اختر **الفرع** و**الشهر**، ثم اضغط **عرض**.","#stf"],
+    ["Read the statement: what was received, the differences found at receiving and what was returned.","اقرأ الكشف: ما تم استلامه، والفروقات عند الاستلام، وما تم إرجاعه.","#res"],
+    ["Check whether the month is closed; an open month says **Month open — figures may still change**.","تحقق إن كان الشهر مُقفلًا؛ الشهر المفتوح يظهر **الشهر مفتوح — قد تتغير الأرقام**."],
+    ["Press **Excel** or **Print / PDF**; they appear once a branch is chosen.","اضغط **إكسل** أو **طباعة / PDF**؛ يظهران بعد اختيار الفرع."]
+  ],
+  tips: [],
+});
+H("stock-value", "ACCOUNTANT CFO", {
+  title: ["Stock Value","قيمة المخزون"],
+  what: ["The value of stock on hand on a chosen date, at cost.","قيمة المخزون الموجود في تاريخ تختاره، بسعر التكلفة."],
+  steps: [
+    ["Choose **On date** and the **Source**, and tick **Include zero stock** if you want empty items too.","اختر **في تاريخ** و**المصدر**، وفعّل **تضمين المخزون الصفري** إن أردت الأصناف الفارغة أيضًا.","#vf"],
+    ["Read the value per item and the total.","اقرأ القيمة لكل صنف والإجمالي."],
+    ["If a warning lists items with no cost price, set their cost in **Item Costs**.","إذا ظهر تنبيه بأصناف بلا سعر تكلفة، حدّد تكلفتها في **تكاليف الأصناف**."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("costs", "ACCOUNTANT", {
+  title: ["Item Costs","تكاليف الأصناف"],
+  what: ["Set the cost price of each item. Stock value, branch statements and yield all use it.","حدّد سعر التكلفة لكل صنف. تعتمد عليه قيمة المخزون وكشوف الفروع والإنتاجية."],
+  steps: [
+    ["Filter by **Source** or **Search**, or tick **Only items without a cost**.","صفِّ حسب **المصدر** أو **بحث**، أو اختر الأصناف التي بلا تكلفة فقط.","#cf"],
+    ["Choose **New prices start on** and add a **Note (optional)**.","اختر **الأسعار الجديدة تبدأ من** وأضف **ملاحظة (اختياري)**.","#eff"],
+    ["Type the **New cost**, or press **Fill blanks with last purchase price**.","اكتب **التكلفة الجديدة**، أو اضغط **املأ الفراغات بآخر سعر شراء**.","#fill"],
+    ["Press **Save new costs** and confirm.","اضغط **حفظ التكاليف الجديدة** وأكّد.","#csave"],
+    ["Press **History** on a row to see its past costs, or **Excel** for the list.","اضغط **السجل** في أي سطر لرؤية تكاليفه السابقة، أو **إكسل** للقائمة."]
+  ],
+  tips: [
+    ["A ≠ mark means the last purchase price is more than 5% away from the cost.","علامة ≠ تعني أن آخر سعر شراء يختلف عن التكلفة بأكثر من 5%."],
+    ["A new cost cannot start in a month that is already closed.","لا يمكن أن تبدأ تكلفة جديدة في شهر مُقفل."]
+  ],
+});
+H("invoices", "ACCOUNTANT CFO", {
+  title: ["Supplier Invoices","فواتير الموردين"],
+  what: ["Every supplier delivery as an invoice, so the accountant can check it and pay it.","كل استلام من مورد كفاتورة، ليدققها المحاسب ويدفعها."],
+  steps: [
+    ["Choose **From**, **To**, **Supplier**, **Source** and **Status**, then press **Show**.","اختر **من** و**إلى** و**المورد** و**المصدر** و**الحالة**، ثم اضغط **عرض**.","#if"],
+    ["Use **Status** to find what is left: **Needs checking**, **Checked**, **In payment request** or **Paid**.","استخدم **الحالة** لمعرفة المتبقي: **تحتاج تدقيق** أو **مُدققة** أو **في طلب دفع** أو **مدفوعة**."],
+    ["Tap an invoice to open and check it; tap the request link to open its payment request.","اضغط الفاتورة لفتحها وتدقيقها؛ واضغط رابط الطلب لفتح طلب الدفع."],
+    ["See **Totals by supplier and month** below the list.","اطّلع على **الإجماليات حسب المورد والشهر** أسفل القائمة."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [
+    ["The list shows the last 60 days unless you change the dates. Only the accountant can check invoices.","تعرض القائمة آخر 60 يومًا ما لم تغيّر التواريخ. المحاسب وحده يدقق الفواتير."]
+  ],
+});
+H("invoices/:id", "ACCOUNTANT", {
+  title: ["Supplier invoice","فاتورة مورد"],
+  what: ["Check one supplier invoice against the delivery and the purchase order before it is paid.","دقّق فاتورة مورد واحدة مقابل الاستلام وأمر الشراء قبل دفعها."],
+  steps: [
+    ["Type the **Invoice no.** and correct the unit prices if needed, then press **Save**.","اكتب **رقم الفاتورة** وصحّح أسعار الوحدات عند الحاجة، ثم اضغط **حفظ**.","#invno"],
+    ["Look at **Compared with purchase order** to see whether it matches the order.","راجع **مقارنة مع أمر الشراء** لمعرفة هل تطابق الطلب."],
+    ["Press **Save & mark as checked**; add a note, which is required when the invoice differs from the order.","اضغط **حفظ وتحديد كمُدققة**؛ أضف ملاحظة، وهي مطلوبة إذا اختلفت الفاتورة عن الطلب.","#icheck"],
+    ["Once checked, press **Add to payment request**, or **Remove check** to correct it.","بعد التدقيق، اضغط **إضافة لطلب دفع**، أو **إزالة التدقيق** لتصحيحها.","#iuncheck"],
+    ["Press **Back** to return to the list.","اضغط **رجوع** للعودة إلى القائمة."]
+  ],
+  tips: [
+    ["An invoice in a payment request is locked until that request is cancelled or returned.","الفاتورة الموجودة في طلب دفع مقفلة حتى يُلغى الطلب أو يُعاد."],
+    ["The same invoice number from the same supplier cannot be used on two deliveries.","لا يمكن استخدام رقم الفاتورة نفسه من المورد نفسه في استلامين."],
+    ["You cannot save changes in a closed month.","لا يمكن حفظ التغييرات في شهر مُقفل."]
+  ],
+});
+H("requests", "ACCOUNTANT", {
+  title: ["Payment Requests","طلبات الدفع"],
+  what: ["Combine checked supplier invoices into a payment request for the CFO, and follow each request until it is paid.","اجمع فواتير الموردين المُدققة في طلب دفع للمدير المالي، وتابع كل طلب حتى يُدفع."],
+  steps: [
+    ["Press **New payment request** to prepare a new one.","اضغط **طلب دفع جديد** لتجهيز طلب جديد."],
+    ["Use the tabs **All**, **Waiting for CFO**, **Approved**, **Paid** and **Returned**.","استخدم التبويبات **الكل** و**بانتظار المدير المالي** و**موافق عليه** و**مدفوعة** و**مُعاد**."],
+    ["Tap a request to open it.","اضغط الطلب لفتحه."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [
+    ["Overdue due dates are shown in red. **Waiting for administrator** means a large payment needs the administrator after the CFO.","تواريخ الاستحقاق المتأخرة تظهر بالأحمر. **بانتظار مدير النظام** تعني أن الدفعة الكبيرة تحتاج اعتماده بعد المدير المالي."]
+  ],
+});
+H("requests/new", "ACCOUNTANT", {
+  title: ["New Payment Request","طلب دفع جديد"],
+  what: ["Put checked invoices of one supplier into one payment request and send it to the CFO.","اجمع الفواتير المُدققة لمورد واحد في طلب دفع واحد وأرسله للمدير المالي."],
+  steps: [
+    ["Choose the **Supplier**.","اختر **المورد**.","#psup"],
+    ["If the supplier has no IBAN saved, press **Add bank details** first.","إذا لم يكن للمورد آيبان محفوظ، اضغط **إضافة البيانات البنكية** أولًا."],
+    ["Tick the invoices to pay, or press **Select all ready**; only checked invoices can be ticked.","حدّد الفواتير المراد دفعها، أو اضغط **تحديد كل الجاهز**؛ لا يمكن تحديد إلا الفواتير المُدققة.","#pall"],
+    ["For a contractor, tick the maintenance bills to pay.","للمقاول، حدّد فواتير الصيانة المراد دفعها."],
+    ["Tick **Add VAT** if needed and check the **Due date**.","فعّل **إضافة الضريبة** عند الحاجة وراجع **تاريخ الاستحقاق**.","#pdue"],
+    ["Write a **Note to CFO** if you want, then press **Send to CFO** and confirm.","اكتب **ملاحظة للمدير المالي** إن أردت، ثم اضغط **إرسال للمدير المالي** وأكّد.","#psend"]
+  ],
+  tips: [
+    ["The due date starts as today plus the supplier payment terms.","يبدأ تاريخ الاستحقاق باليوم مضافًا إليه شروط الدفع للمورد."],
+    ["The request keeps a copy of the supplier name and bank details as they were when sent.","يحتفظ الطلب بنسخة من اسم المورد وبياناته البنكية كما كانت عند الإرسال."]
+  ],
+});
+H("requests/:id", "ACCOUNTANT", {
+  title: ["Payment Request","طلب دفع"],
+  what: ["One payment request: the invoices in it, where it stands and its history.","طلب دفع واحد: الفواتير التي فيه، وحالته، وسجله."],
+  steps: [
+    ["Check the status, the invoices and the supplier bank details.","راجع الحالة والفواتير والبيانات البنكية للمورد."],
+    ["While it waits for the CFO, press **Cancel request** if it is wrong; its invoices become free again.","ما دام بانتظار المدير المالي، اضغط **إلغاء الطلب** إذا كان خاطئًا؛ وتعود فواتيره متاحة.","#cx"],
+    ["If it was returned, read the reason; its invoices can go into a new request.","إذا أُعيد، اقرأ السبب؛ ويمكن وضع فواتيره في طلب جديد."],
+    ["Read the history card to see who did what and when.","اقرأ بطاقة السجل لمعرفة من فعل ماذا ومتى."],
+    ["Press **Excel** or **Print / PDF**, or **All requests** to go back.","اضغط **إكسل** أو **طباعة / PDF**، أو **كل الطلبات** للعودة."]
+  ],
+  tips: [
+    ["A paid request cannot be cancelled or returned.","لا يمكن إلغاء الطلب المدفوع أو إعادته."]
+  ],
+});
+H("yield", "ACCOUNTANT CFO", {
+  title: ["Factory Yield","إنتاجية المصنع"],
+  what: ["How much the factory produced from the raw items it used, and at what cost.","كم أنتج المصنع من المواد الخام التي استخدمها، وبأي تكلفة."],
+  steps: [
+    ["Choose **From** and **To**, then press **Show**.","اختر **من** و**إلى**، ثم اضغط **عرض**.","#yf"],
+    ["Read the tiles: batches, raw used, produced, produced per raw unit, raw cost and output at cost.","اقرأ البطاقات: الدفعات، والخام المستخدم، والمُنتَج، والإنتاج لكل وحدة خام، وتكلفة الخام، والمنتج بسعر التكلفة."],
+    ["Look at the tables of what was used, what was produced and each batch.","راجع جداول ما استُخدم وما أُنتج وكل دفعة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["The dates start at the last 30 days.","تبدأ التواريخ بآخر 30 يومًا."]
+  ],
+});
+H("payables", "ACCOUNTANT CFO", {
+  title: ["Payables Calendar","تقويم المستحقات"],
+  what: ["Everything we owe suppliers and recurring payees, sorted by when it is due.","كل ما ندين به للموردين وللمدفوعات المتكررة، مرتبًا حسب تاريخ الاستحقاق."],
+  steps: [
+    ["Read **Total owed (SAR)** and the tiles: **Overdue**, due in the next 7 days, **Due the week after**, **Later** and **No due date**.","اقرأ **إجمالي المستحق (ريال)** والبطاقات: **متأخر**، والمستحق خلال 7 أيام، و**مستحق في الأسبوع التالي**، و**لاحقًا**، و**بدون تاريخ استحقاق**."],
+    ["Tap a tile to jump to its section.","اضغط بطاقة للانتقال إلى قسمها."],
+    ["Tap a row to open the invoice, request or due payment.","اضغط سطرًا لفتح الفاتورة أو الطلب أو الدفعة المستحقة."],
+    ["See the totals **By supplier**.","اطّلع على الإجماليات **حسب المورد**."],
+    ["Fix any warning, for example press **Add the number of days** for a supplier with no payment terms.","عالج أي تنبيه، مثل الضغط على **أضف عدد الأيام** لمورد بلا شروط دفع."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["The due date is the delivery date plus the supplier payment terms. Invoices not yet requested include VAT as an estimate.","تاريخ الاستحقاق هو تاريخ الاستلام مضافًا إليه شروط دفع المورد. الفواتير غير المطلوبة بعد تشمل الضريبة كتقدير."],
+    ["Recurring payments appear when overdue or due within 30 days.","تظهر المدفوعات المتكررة عندما تكون متأخرة أو مستحقة خلال 30 يومًا."]
+  ],
+});
+H("budgets", "ACCOUNTANT", {
+  title: ["Budgets","الميزانيات"],
+  what: ["See each monthly budget and how much was spent against it. Budgets are set by the CFO.","اطّلع على كل ميزانية شهرية وما صُرف مقابلها. يحدد المدير المالي الميزانيات."],
+  steps: [
+    ["Choose the **Month**.","اختر **الشهر**.","#bf"],
+    ["Read each area: **Warehouse purchases**, **Factory purchases** and **Maintenance**.","اقرأ كل بند: **مشتريات المستودع** و**مشتريات المصنع** و**الصيانة**."],
+    ["Compare spent and on order with the budget; a note shows any area over budget.","قارن المصروف وما هو قيد الطلب بالميزانية؛ وتظهر ملاحظة لأي بند تجاوزها."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("statement-check", "ACCOUNTANT CFO", {
+  title: ["Supplier Statement Check","مطابقة كشف حساب المورد"],
+  what: ["Compare a supplier statement with our own records to find differences.","قارن كشف حساب المورد بسجلاتنا لاكتشاف الفروقات."],
+  steps: [
+    ["Choose the **Supplier**, **From** and **To**.","اختر **المورد** و**من** و**إلى**.","#stf"],
+    ["Paste the statement lines from Excel, one per row: invoice number, then amount.","الصق بنود الكشف من إكسل، بندًا في كل سطر: رقم الفاتورة ثم المبلغ."],
+    ["Tick **The statement amounts include VAT** if they do, then press **Compare**.","فعّل **مبالغ الكشف تشمل الضريبة** إن كانت كذلك، ثم اضغط **قارن**."],
+    ["Read each line result, such as **Agrees**, **Amount differs**, **Not in our records** or **Listed twice**.","اقرأ نتيجة كل بند، مثل **مطابق** أو **المبلغ مختلف** أو **غير موجود في سجلاتنا** أو **مكرر**.","#stout"],
+    ["Check **In our records, not on the statement** and **Payments we made in these dates**.","راجع **في سجلاتنا وليس في الكشف** و**مدفوعاتنا خلال هذه الفترة**."],
+    ["Press **Excel** or **Print / PDF** to keep the result.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بالنتيجة."]
+  ],
+  tips: [
+    ["Nothing is saved; this is only a comparison. Tiny rounding differences count as agreeing.","لا يُحفظ شيء؛ هذه مقارنة فقط. فروقات التقريب الصغيرة جدًا تُعدّ مطابقة."]
+  ],
+});
+H("periods", "ACCOUNTANT", {
+  title: ["Month-End","إقفال الشهر"],
+  what: ["Close a month when its work is finished, so its figures cannot change.","أقفل الشهر عند انتهاء أعماله حتى لا تتغير أرقامه."],
+  steps: [
+    ["Look at the last 12 months and their **Before closing** warnings, or **All clear**.","راجع آخر 12 شهرًا وتنبيهات **قبل الإقفال**، أو **لا يوجد ما يقلق**."],
+    ["Clear the open items first: orders not accepted or received, and invoices not checked.","أنهِ البنود المفتوحة أولًا: الطلبات غير المقبولة أو غير المستلمة، والفواتير غير المُدققة."],
+    ["Press **Close month** and confirm.","اضغط **إقفال الشهر** وأكّد."],
+    ["To fix something in a closed month, press **Reopen** and write the reason.","لتصحيح شيء في شهر مُقفل، اضغط **إعادة فتح** واكتب السبب."]
+  ],
+  tips: [
+    ["A closed month blocks orders, receipts, counts, production, prices and costs dated in it.","الشهر المُقفل يمنع الطلبات والاستلامات والجرد والإنتاج والأسعار والتكاليف المؤرخة فيه."],
+    ["You cannot close a future month. The reopen reason is kept in the change log.","لا يمكن إقفال شهر مستقبلي. ويُحفظ سبب إعادة الفتح في سجل التغييرات."]
+  ],
+});
+H("audit", "ACCOUNTANT CFO", {
+  title: ["Change Log","سجل التغييرات"],
+  what: ["A record of who changed what and when, for checking and audits.","سجل بمن غيّر ماذا ومتى، للمراجعة والتدقيق."],
+  steps: [
+    ["Choose **From** and **To**, and filter by **Action**, **User** or **Contains**, then press **Show**.","اختر **من** و**إلى**، وصفِّ حسب **الإجراء** أو **المستخدم** أو **يحتوي على**، ثم اضغط **عرض**.","#af"],
+    ["Press **view** on a line to go to the order, request or receipt.","اضغط **عرض** في السطر للذهاب إلى الطلب أو طلب الدفع أو الاستلام."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [
+    ["Entries cannot be edited or deleted. The list shows the latest 1000 and starts at the last 7 days.","لا يمكن تعديل السجلات أو حذفها. تعرض القائمة آخر 1000 سجل وتبدأ بآخر 7 أيام."],
+    ["Changes to staff records are not shown here.","لا تظهر هنا تغييرات سجلات الموظفين."]
+  ],
+});
+H("settings", "ACCOUNTANT", {
+  title: ["Company & Suppliers","الشركة والموردون"],
+  what: ["Keep the company details, our bank accounts and the supplier list up to date.","حدّث بيانات الشركة وحساباتنا البنكية وقائمة الموردين."],
+  steps: [
+    ["Fill in the company name and VAT rate.","املأ اسم الشركة ونسبة الضريبة.","#cof"],
+    ["Press **+ Add bank account** for each company account, or **Remove** one no longer used.","اضغط **+ إضافة حساب بنكي** لكل حساب للشركة، أو **إزالة** لحساب لم يعد مستخدمًا.","#badd"],
+    ["Press **Save company details**.","اضغط **حفظ بيانات الشركة**."],
+    ["Press **Add supplier**, or **Edit** on a supplier, and fill in the contact, **Payment terms (days)**, tax and bank details.","اضغط **إضافة مورد**، أو **تعديل** على مورد، واملأ بيانات التواصل و**شروط الدفع (أيام)** والضريبة والبنك.","#sadd"]
+  ],
+  tips: [
+    ["The CFO picks one of the company bank accounts as **Paid from** when paying.","يختار المدير المالي أحد حسابات الشركة البنكية كحساب الدفع عند الدفع."],
+    ["The IBAN format is checked. A supplier bank details cannot change while one of their payment requests is waiting or approved.","يُتحقق من صيغة الآيبان. ولا يمكن تغيير البيانات البنكية للمورد ما دام له طلب دفع منتظر أو موافق عليه."]
+  ],
+});
+H("scorecard", "ACCOUNTANT CFO ADMIN", {
+  title: ["Branch Scorecard","تقييم الفروع"],
+  what: ["A score for each branch based on waste, delivery differences, stock counts and rejected orders.","درجة لكل فرع حسب الهدر وفروقات الاستلام والجرد والطلبات المرفوضة."],
+  steps: [
+    ["Choose **From** and **To**, then press **Show**.","اختر **من** و**إلى**، ثم اضغط **عرض**.","#scf"],
+    ["Read the tiles: **Average score**, what branches received and **Branch waste**.","اقرأ البطاقات: **متوسط التقييم**، وما استلمته الفروع، و**هدر الفروع**."],
+    ["Compare the branches in the table and look for low scores.","قارن الفروع في الجدول وابحث عن الدرجات المنخفضة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Each branch starts at 100. It loses points for waste above 2%, deliveries with a difference, no stock count in 30 days and rejected orders.","يبدأ كل فرع من 100. ويخسر نقاطًا للهدر فوق 2%، والاستلامات التي فيها فروقات، وعدم الجرد خلال 30 يومًا، والطلبات المرفوضة."]
+  ],
+});
+H("recurring", "ACCOUNTANT CFO", {
+  title: ["Recurring Payments","المدفوعات المتكررة"],
+  what: ["Bills that come back regularly, such as rent or utilities, and their next due dates.","الفواتير التي تتكرر بانتظام، مثل الإيجار أو الخدمات، ومواعيد استحقاقها القادمة."],
+  steps: [
+    ["Read the tiles: **Active recurring payments**, the expected amount per month and year, and active cost centers.","اقرأ البطاقات: **المدفوعات المتكررة النشطة**، والمبلغ المتوقع شهريًا وسنويًا، ومراكز التكلفة النشطة."],
+    ["Filter by **Status**, **Category** or **Search**.","صفِّ حسب **الحالة** أو **الفئة** أو **بحث**.","#rf"],
+    ["Press **Add recurring payment** to add a new one.","اضغط **إضافة دفعة متكررة** لإضافة دفعة جديدة."],
+    ["Tap a row to open the payment.","اضغط سطرًا لفتح الدفعة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Cost centers are imported by the administrator.","يستورد مدير النظام مراكز التكلفة."]
+  ],
+});
+H("recurring/new", "ACCOUNTANT CFO", {
+  title: ["Recurring payment","دفعة متكررة"],
+  what: ["Add a recurring payment or change its details.","أضف دفعة متكررة أو عدّل بياناتها."],
+  steps: [
+    ["Fill in the **Payment name**, **Category** and **Subcategory**.","املأ **اسم الدفعة** و**الفئة** و**الفئة الفرعية**.","#rpf"],
+    ["Choose who is paid: a supplier, or type a name; add the **Account / contract number**.","اختر المدفوع له: مورد، أو اكتب اسمًا؛ وأضف **رقم الحساب / العقد**."],
+    ["Choose the type, **Fixed** or **Variable**, and type the amount; for variable bills it is an estimate.","اختر النوع **ثابتة** أو **متغيرة**، واكتب المبلغ؛ وفي المتغيرة يكون تقديريًا."],
+    ["Choose **How often**, the **First due date** and, if needed, the **Last date (optional)**.","اختر **التكرار** و**أول تاريخ استحقاق**، وعند الحاجة **آخر تاريخ (اختياري)**."],
+    ["Choose the **Cost center** and **Payment method**, and add a **Description** or **Notes**.","اختر **مركز التكلفة** و**طريقة الدفع**، وأضف **الوصف** أو **ملاحظات**."],
+    ["Press **Add recurring payment** or **Save changes**, or **Cancel**.","اضغط **إضافة دفعة متكررة** أو **حفظ التغييرات**، أو **إلغاء**."]
+  ],
+  tips: [
+    ["If the first due date is in the past, you can tick the box to also create the past periods.","إذا كان أول تاريخ استحقاق في الماضي، يمكنك تفعيل الخيار لإنشاء الفترات السابقة أيضًا."],
+    ["Due payments are created ahead automatically. Once payments are recorded, the start date and frequency are locked.","تُنشأ الدفعات المستحقة مسبقًا تلقائيًا. وبعد تسجيل مدفوعات، يُقفل تاريخ البداية والتكرار."]
+  ],
+});
+H("recurring/:id/edit", "ACCOUNTANT CFO", {
+  title: ["Recurring payment","دفعة متكررة"],
+  what: ["Add a recurring payment or change its details.","أضف دفعة متكررة أو عدّل بياناتها."],
+  steps: [
+    ["Fill in the **Payment name**, **Category** and **Subcategory**.","املأ **اسم الدفعة** و**الفئة** و**الفئة الفرعية**.","#rpf"],
+    ["Choose who is paid: a supplier, or type a name; add the **Account / contract number**.","اختر المدفوع له: مورد، أو اكتب اسمًا؛ وأضف **رقم الحساب / العقد**."],
+    ["Choose the type, **Fixed** or **Variable**, and type the amount; for variable bills it is an estimate.","اختر النوع **ثابتة** أو **متغيرة**، واكتب المبلغ؛ وفي المتغيرة يكون تقديريًا."],
+    ["Choose **How often**, the **First due date** and, if needed, the **Last date (optional)**.","اختر **التكرار** و**أول تاريخ استحقاق**، وعند الحاجة **آخر تاريخ (اختياري)**."],
+    ["Choose the **Cost center** and **Payment method**, and add a **Description** or **Notes**.","اختر **مركز التكلفة** و**طريقة الدفع**، وأضف **الوصف** أو **ملاحظات**."],
+    ["Press **Add recurring payment** or **Save changes**, or **Cancel**.","اضغط **إضافة دفعة متكررة** أو **حفظ التغييرات**، أو **إلغاء**."]
+  ],
+  tips: [
+    ["If the first due date is in the past, you can tick the box to also create the past periods.","إذا كان أول تاريخ استحقاق في الماضي، يمكنك تفعيل الخيار لإنشاء الفترات السابقة أيضًا."],
+    ["Due payments are created ahead automatically. Once payments are recorded, the start date and frequency are locked.","تُنشأ الدفعات المستحقة مسبقًا تلقائيًا. وبعد تسجيل مدفوعات، يُقفل تاريخ البداية والتكرار."]
+  ],
+});
+H("recurring/:id", "ACCOUNTANT CFO", {
+  title: ["Recurring payment","دفعة متكررة"],
+  what: ["One recurring payment: its details, its due periods, its cost center split and its documents.","دفعة متكررة واحدة: بياناتها وفترات استحقاقها وتوزيعها على مراكز التكلفة ووثائقها."],
+  steps: [
+    ["Press **Edit** to change the details.","اضغط **تعديل** لتغيير البيانات."],
+    ["Press **Switch off** and give a reason to stop it, or **Switch on again**.","اضغط **إيقاف** واذكر السبب لإيقافها، أو **إعادة التشغيل**.","#tog"],
+    ["Press **Add a due payment by hand** for an extra period.","اضغط **إضافة دفعة مستحقة يدويًا** لفترة إضافية.","#addo"],
+    ["Press **Split across cost centers** or **Change the split**, set the shares to total 100%, then **Save the split**; or **Remove the split**.","اضغط **التوزيع على مراكز التكلفة** أو **تغيير التوزيع**، واجعل الحصص 100%، ثم **حفظ التوزيع**؛ أو **إزالة التوزيع**.","#aledit"],
+    ["Under **Documents**, press **Attach a file** for a contract.","في **الوثائق**، اضغط **إرفاق ملف** لإضافة العقد.","#fadd"],
+    ["Tap a due period to open it, or press **All recurring payments** to go back.","اضغط فترة استحقاق لفتحها، أو **كل المدفوعات المتكررة** للعودة."]
+  ],
+  tips: [
+    ["Switching off keeps the history and removes only future periods not yet touched.","الإيقاف يحفظ السجل ويحذف الفترات المستقبلية التي لم تُستخدم فقط."],
+    ["Files: PDF, JPEG or PNG up to 5 MB. A removed file stays on record.","الملفات: PDF أو JPEG أو PNG حتى 5 ميجابايت. والملف المُزال يبقى في السجل."]
+  ],
+});
+H("due-payments", "ACCOUNTANT CFO ADMIN", {
+  title: ["Due Payments","المدفوعات المستحقة"],
+  what: ["Each period of every recurring payment, so nothing is paid late.","كل فترة من كل دفعة متكررة، حتى لا يتأخر أي دفع."],
+  steps: [
+    ["Read the tiles: **Overdue**, due in the next 7 and 30 days, and all open due payments.","اقرأ البطاقات: **متأخر**، والمستحق خلال 7 و30 يومًا، وكل الدفعات المستحقة المفتوحة."],
+    ["Choose **Show**, **Due from** and **Due to** to filter the list.","اختر **عرض** و**الاستحقاق من** و**الاستحقاق إلى** لتصفية القائمة.","#df"],
+    ["Tap a row to open the due payment.","اضغط سطرًا لفتح الدفعة المستحقة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Amounts of variable bills are estimates until the invoice is recorded.","مبالغ الفواتير المتغيرة تقديرية حتى تُسجّل الفاتورة."],
+    ["Only the accountant and the CFO record payments; the administrator can only view.","المحاسب والمدير المالي فقط يسجلان المدفوعات؛ ومدير النظام يطّلع فقط."]
+  ],
+});
+H("due-payments/:id", "ACCOUNTANT", {
+  title: ["Due payment","الدفعة المستحقة"],
+  what: ["One period of a recurring payment: its invoice, payments, cost centers and documents.","فترة واحدة من دفعة متكررة: فاتورتها ومدفوعاتها ومراكز التكلفة ووثائقها."],
+  steps: [
+    ["For a variable bill, first press **Record the invoice** (or **Change the invoice**).","للفاتورة المتغيرة، اضغط أولًا **تسجيل الفاتورة** (أو **تغيير الفاتورة**).","#inv"],
+    ["Press **Record a payment**; a smaller amount is saved as a part payment.","اضغط **تسجيل دفعة**؛ والمبلغ الأقل يُحفظ كدفعة جزئية.","#pay"],
+    ["Before anything is paid, use **Change amount or date**, **Change the due date** or **Remove the invoice**.","قبل أي دفع، استخدم **تغيير المبلغ أو التاريخ** أو **تغيير تاريخ الاستحقاق** أو **إزالة الفاتورة**.","#chg"],
+    ["Use **Ask to adjust the amount**, **Ask to cancel** or **Ask to reverse**; the CFO decides, and you can **Withdraw** while it waits.","استخدم **طلب تعديل المبلغ** أو **طلب الإلغاء** أو **طلب العكس**؛ ويقرر المدير المالي، ويمكنك **سحب** الطلب ما دام منتظرًا."],
+    ["Press **Allocate to cost centers** or **Change the split**, then **Save the split**.","اضغط **التوزيع على مراكز التكلفة** أو **تغيير التوزيع**، ثم **حفظ التوزيع**.","#aledit"],
+    ["Under **Documents**, press **Attach a file** for the invoice or payment proof.","في **الوثائق**، اضغط **إرفاق ملف** للفاتورة أو إثبات الدفع.","#fadd"]
+  ],
+  tips: [
+    ["A payment cannot exceed what is still to pay; a split by amount must match exactly.","لا يمكن أن تتجاوز الدفعة المتبقي للدفع؛ والتوزيع بالمبلغ يجب أن يطابق تمامًا."],
+    ["A possible duplicate is stopped; only the CFO can save it anyway.","التكرار المحتمل يُوقف؛ والمدير المالي وحده يمكنه الحفظ على أي حال."]
+  ],
+});
+H("change-requests", "ACCOUNTANT", {
+  title: ["Change Requests","طلبات التغيير"],
+  what: ["Your requests to the CFO to adjust an amount, cancel a due payment or reverse a payment.","طلباتك للمدير المالي لتعديل مبلغ أو إلغاء دفعة مستحقة أو عكس دفعة."],
+  steps: [
+    ["Choose **Show** to see requests **Waiting for CFO**, **Approved**, **Rejected**, **Withdrawn** or **All**.","اختر **عرض** لرؤية الطلبات **بانتظار المدير المالي** أو **موافق عليه** أو **مرفوض** أو **مسحوب** أو **الكل**.","#qf"],
+    ["Open the due payment from a request to see it.","افتح الدفعة المستحقة من الطلب لرؤيتها."],
+    ["Press **Withdraw** on a request you no longer need while it is waiting.","اضغط **سحب** على طلب لم تعد تحتاجه ما دام منتظرًا."]
+  ],
+  tips: [
+    ["You make new requests from the due payment screen.","تنشئ الطلبات الجديدة من شاشة الدفعة المستحقة."]
+  ],
+});
+H("cost-centers", "ACCOUNTANT CFO", {
+  title: ["Cost Centers","مراكز التكلفة"],
+  what: ["See the cost centers that payments are charged to. The administrator imports and edits them.","اطّلع على مراكز التكلفة التي تُحمّل عليها المدفوعات. يستوردها مدير النظام ويعدّلها."],
+  steps: [
+    ["Filter by **Search** or **Status**.","صفِّ حسب **بحث** أو **الحالة**.","#cf"],
+    ["Press **Import history** to see past imports.","اضغط **سجل الاستيراد** لرؤية عمليات الاستيراد السابقة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["If the list is empty, setup is pending until the administrator imports the file.","إذا كانت القائمة فارغة، فالإعداد معلّق حتى يستورد مدير النظام الملف."]
+  ],
+});
+H("cost-centers/imports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past cost center imports and what each one changed.","عمليات استيراد مراكز التكلفة السابقة وما غيّرته كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the rows to see what was added, updated or skipped.","اقرأ البطاقات والأسطر لمعرفة ما أُضيف أو حُدّث أو تم تجاوزه."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."],
+    ["Press **Back to cost centers** to return.","اضغط **العودة إلى مراكز التكلفة** للرجوع."]
+  ],
+  tips: [],
+});
+H("cost-centers/imports/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past cost center imports and what each one changed.","عمليات استيراد مراكز التكلفة السابقة وما غيّرته كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the rows to see what was added, updated or skipped.","اقرأ البطاقات والأسطر لمعرفة ما أُضيف أو حُدّث أو تم تجاوزه."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."],
+    ["Press **Back to cost centers** to return.","اضغط **العودة إلى مراكز التكلفة** للرجوع."]
+  ],
+  tips: [],
+});
+H("expense-categories", "ACCOUNTANT CFO", {
+  title: ["Expense Categories","فئات المصروفات"],
+  what: ["See the categories used for recurring payments. Categories are managed by the administrator.","اطّلع على فئات المدفوعات المتكررة. يدير مدير النظام الفئات."],
+  steps: [
+    ["Look through the categories and their subcategories.","راجع الفئات والفئات الفرعية."],
+    ["Use them when you add a recurring payment.","استخدمها عند إضافة دفعة متكررة."],
+    ["Ask the administrator if a category is missing.","اطلب من مدير النظام إضافة أي فئة ناقصة."]
+  ],
+  tips: [],
+});
+H("bank", "ACCOUNTANT CFO", {
+  title: ["Bank Statement","كشف الحساب البنكي"],
+  what: ["The lines from our bank statements; match each one to a payment or set it aside.","حركات كشوف البنك؛ طابق كل حركة مع دفعة أو نحّها جانبًا."],
+  steps: [
+    ["Press **Import a statement** to load the bank file.","اضغط **استيراد كشف** لتحميل ملف البنك."],
+    ["Or press **Type in one line** to add one line by hand.","أو اضغط **إدخال حركة يدويًا** لإضافة حركة واحدة.","#bladd"],
+    ["Use the tiles and the filter (**Show**, **From**, **To**, **Search**) to find lines.","استخدم البطاقات والتصفية (**عرض** و**من** و**إلى** و**بحث**) للعثور على الحركات.","#bf"],
+    ["Tap a line to open and match it.","اضغط حركة لفتحها ومطابقتها."],
+    ["Use **Reconciliation**, **Import history** and **Bank accounts** for the month check, past imports and accounts.","استخدم **المطابقة** و**سجل الاستيراد** و**الحسابات البنكية** لفحص الشهر والاستيرادات السابقة والحسابات."],
+    ["Press **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة."]
+  ],
+  tips: [
+    ["If no bank account is set up yet, the CFO must first press **Add the bank account**.","إذا لم يُضف حساب بنكي بعد، يجب أن يضغط المدير المالي أولًا **إضافة الحساب البنكي**."],
+    ["A typed line that looks like a duplicate is stopped; only the CFO can save it anyway.","الحركة المُدخلة يدويًا التي تبدو مكررة تُوقف؛ والمدير المالي وحده يمكنه حفظها على أي حال."]
+  ],
+});
+H("bank/import", "ACCOUNTANT CFO", {
+  title: ["Import a Bank Statement","استيراد كشف حساب بنكي"],
+  what: ["Load a bank statement file so its lines can be matched to payments.","حمّل ملف كشف البنك لتتم مطابقة حركاته مع المدفوعات."],
+  steps: [
+    ["Choose the bank account and the file; press **Download a blank template** if needed.","اختر الحساب البنكي والملف؛ واضغط **تنزيل قالب فارغ** عند الحاجة.","#bkfile"],
+    ["Choose the sheet, the headings row, how amounts and dates are shown, and match the columns.","اختر الورقة وسطر العناوين وطريقة عرض المبالغ والتواريخ، وطابق الأعمدة."],
+    ["Press **Check the file** and read the tiles and the balance check.","اضغط **فحص الملف** واقرأ البطاقات وفحص الرصيد.","#bkcheck"],
+    ["Skip rows you do not want, or tick **Import anyway** for a duplicate you are sure about, then press **Check again**.","تجاوز الأسطر غير المطلوبة، أو اختر **استيراد على أي حال** للمكرر المؤكد، ثم اضغط **فحص مرة أخرى**.","#bkagain"],
+    ["Press **Import** and confirm.","اضغط **استيراد** وأكّد.","#bkgo"]
+  ],
+  tips: [
+    ["Duplicates, lines already in the account or repeated in the file, are left out unless you choose otherwise.","المكررات، أي الحركات الموجودة في الحساب أو المكررة في الملف، تُستبعد ما لم تختر غير ذلك."],
+    ["Only the CFO can import lines already in the account again, with a reason.","المدير المالي وحده يمكنه استيراد حركات موجودة في الحساب مرة أخرى، مع ذكر السبب."],
+    ["Importing makes no payment and matches nothing.","الاستيراد لا يسجل أي دفعة ولا يطابق شيئًا."]
+  ],
+});
+H("bank/imports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past bank statement imports and the lines each one brought in.","عمليات استيراد كشوف البنك السابقة والحركات التي أضافتها كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the lines that were imported.","اقرأ البطاقات والحركات المستوردة."],
+    ["Press **Go and match** to match the new lines.","اضغط **اذهب للمطابقة** لمطابقة الحركات الجديدة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/imports/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Import history","سجل الاستيراد"],
+  what: ["Past bank statement imports and the lines each one brought in.","عمليات استيراد كشوف البنك السابقة والحركات التي أضافتها كل منها."],
+  steps: [
+    ["Tap an import in the list to open it.","اضغط عملية استيراد في القائمة لفتحها."],
+    ["Read the tiles and the lines that were imported.","اقرأ البطاقات والحركات المستوردة."],
+    ["Press **Go and match** to match the new lines.","اضغط **اذهب للمطابقة** لمطابقة الحركات الجديدة."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/reconciliation", "ACCOUNTANT ADMIN", {
+  title: ["Bank Reconciliation","مطابقة البنك"],
+  what: ["See how a month of the bank statement agrees with our records. Only the CFO closes or reopens a month.","اطّلع على مطابقة شهر من كشف البنك مع سجلاتنا. المدير المالي وحده يغلق الشهر أو يعيد فتحه."],
+  steps: [
+    ["Choose the bank account and the **Month**.","اختر الحساب البنكي و**الشهر**.","#rf"],
+    ["Read **On the statement, still to match** and **Recorded as paid, not on a statement**.","اقرأ **في الكشف وبانتظار المطابقة** و**مسجل كمدفوع وغير موجود في كشف**."],
+    ["See the months closed before.","اطّلع على الأشهر المُغلقة سابقًا."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [],
+});
+H("bank/accounts", "ACCOUNTANT ADMIN", {
+  title: ["Bank Accounts","الحسابات البنكية"],
+  what: ["See the company bank accounts used for statements. Only the CFO adds or changes them.","اطّلع على حسابات الشركة البنكية المستخدمة للكشوف. المدير المالي وحده يضيفها أو يعدّلها."],
+  steps: [
+    ["Look through the accounts and their status.","راجع الحسابات وحالتها."],
+    ["Check the last 4 digits to know which account is which.","راجع آخر 4 أرقام لتمييز كل حساب."],
+    ["Ask the CFO to add an account that is missing.","اطلب من المدير المالي إضافة أي حساب ناقص."]
+  ],
+  tips: [],
+});
+H("bank/lines/:id", "ACCOUNTANT", {
+  title: ["Bank line","حركة بنكية"],
+  what: ["Match one bank statement line to the payments it covers, or set it aside.","طابق حركة بنكية مع المدفوعات التي تغطيها، أو نحّها جانبًا."],
+  steps: [
+    ["Look at the suggested matches and press **Match** on the right one.","راجع المطابقات المقترحة واضغط **مطابقة** على الصحيحة.","#sug"],
+    ["For a due payment, enter the amount; the payment is recorded on the bank line date.","للدفعة المستحقة، أدخل المبلغ؛ وتُسجّل الدفعة بتاريخ الحركة البنكية."],
+    ["For an estimate, press **Record the invoice** first.","للمبلغ التقديري، اضغط **تسجيل الفاتورة** أولًا."],
+    ["If it is not suggested, search for it, then press **Back to suggestions**.","إذا لم تظهر في المقترحات، ابحث عنها، ثم اضغط **العودة إلى الاقتراحات**.","#sf"],
+    ["Press **Set it aside** or **Set the rest aside** with what it was for; **Bring back for matching** undoes it.","اضغط **ضعه جانبًا** أو **تنحية الباقي جانبًا** مع ذكر الغرض؛ و**إعادة للمطابقة** تتراجع عنها.","#aside"],
+    ["Press **Undo the match** with a reason; only the link is removed and the payment stays.","اضغط **إلغاء المطابقة** مع السبب؛ يُزال الربط فقط وتبقى الدفعة."]
+  ],
+  tips: [
+    ["Matches cannot exceed the line amount. In a closed month, the line cannot change.","لا يمكن أن تتجاوز المطابقات مبلغ الحركة. وفي الشهر المُغلق لا يمكن تغيير الحركة."],
+    ["Only the CFO can void a line.","المدير المالي وحده يمكنه إلغاء حركة."]
+  ],
+});
+H("pay-dashboard", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payments Dashboard","لوحة المدفوعات"],
+  what: ["The overall picture of recurring payments: what is coming up, what is overdue and where the money goes.","الصورة العامة للمدفوعات المتكررة: القادم والمتأخر وأين تذهب الأموال."],
+  steps: [
+    ["Filter by **From**, **To**, **Category**, **Cost center** or who is paid.","صفِّ حسب **من** و**إلى** و**الفئة** و**مركز التكلفة** أو المدفوع له.","#pdf"],
+    ["Read the tiles and tap one to open its list.","اقرأ البطاقات واضغط إحداها لفتح قائمتها."],
+    ["Check **Coming up** and **Expected and actual**.","راجع **القادم** و**المتوقع والفعلي**."],
+    ["Look at the tables by category, cost center, who is paid, fixed or variable, month and week.","راجع الجداول حسب الفئة ومركز التكلفة والمدفوع له والثابت أو المتغير والشهر والأسبوع."],
+    ["Check the overdue list and what is due in the next 30 days.","راجع قائمة المتأخر والمستحق خلال 30 يومًا."],
+    ["Press **Reports**, **Calendar** or **Alerts**, or **Excel** or **Print / PDF**.","اضغط **التقارير** أو **التقويم** أو **التنبيهات**، أو **إكسل** أو **طباعة / PDF**."]
+  ],
+  tips: [],
+});
+H("pay-reports", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payment Reports","تقارير المدفوعات"],
+  what: ["Weekly and monthly reports of recurring payments, and a comparison between two periods.","تقارير أسبوعية وشهرية للمدفوعات المتكررة، ومقارنة بين فترتين."],
+  steps: [
+    ["Open **Weekly**, choose **Any day of the week**, or press **The week before** or **The week after**.","افتح **أسبوعي**، واختر **أي يوم من الأسبوع**، أو اضغط **الأسبوع السابق** أو **الأسبوع التالي**."],
+    ["Open **Monthly** and choose the **Month**.","افتح **شهري** واختر **الشهر**."],
+    ["Open **Compare periods**, choose the two periods or a preset, then **Group by** and the cost centers.","افتح **مقارنة الفترات**، واختر الفترتين أو خيارًا جاهزًا، ثم **تجميع حسب** ومراكز التكلفة.","#prc"],
+    ["Press **Show** to see the report.","اضغط **عرض** لرؤية التقرير."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["The administrator sets the first day of the week in **Settings**.","يحدد مدير النظام أول يوم في الأسبوع من **الإعدادات**."]
+  ],
+});
+H("pay-calendar", "ACCOUNTANT CFO ADMIN", {
+  title: ["Payment Calendar","تقويم المدفوعات"],
+  what: ["A month calendar of recurring payment due dates, with reminders.","تقويم شهري لمواعيد استحقاق المدفوعات المتكررة، مع التذكيرات."],
+  steps: [
+    ["Read the **Reminders** and press **Seen** on each, or **Mark all as seen**.","اقرأ **التذكيرات** واضغط **تمت المشاهدة** على كل منها، أو **تعليم الكل كمُشاهَد**.","#rem"],
+    ["Move with **The month before**, **This month** and **The month after**.","تنقّل بين **الشهر السابق** و**هذا الشهر** و**الشهر التالي**."],
+    ["Tap a payment in the calendar to open it.","اضغط دفعة في التقويم لفتحها."],
+    ["Press **Calendar file** to add the next 6 months to your own calendar.","اضغط **ملف التقويم** لإضافة الأشهر الستة القادمة إلى تقويمك.","#ics"],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["Seen is saved for each person. Reminders show here and on the home page only; nothing is sent by e-mail, SMS or WhatsApp.","المشاهدة تُحفظ لكل شخص. وتظهر التذكيرات هنا وفي الصفحة الرئيسية فقط؛ ولا يُرسل شيء بالبريد أو الرسائل أو واتساب."]
+  ],
+});
+H("pay-alerts", "ACCOUNTANT CFO ADMIN", {
+  title: ["Expense Alerts","تنبيهات المصروفات"],
+  what: ["Recurring payments that need a check: late, missing invoices, or unusual amounts.","المدفوعات المتكررة التي تحتاج مراجعة: متأخرة، أو بلا فاتورة، أو بمبالغ غير معتادة."],
+  steps: [
+    ["Read the two tiles: **From the records** and **Worth a look**.","اقرأ البطاقتين: **من السجلات** و**يستحق المراجعة**."],
+    ["Go through each alert, such as **Overdue and not paid**, **Invoice not recorded** or **Higher than usual**.","راجع كل تنبيه، مثل **متأخر وغير مدفوع** أو **الفاتورة غير مسجلة** أو **أعلى من المعتاد**."],
+    ["Tap a row to open the due payment and fix it.","اضغط سطرًا لفتح الدفعة المستحقة ومعالجتها."],
+    ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
+  ],
+  tips: [
+    ["From the records means something certain, like a late payment. Worth a look means unusual next to its own history, not wrong.","من السجلات تعني أمرًا مؤكدًا مثل دفعة متأخرة. ويستحق المراجعة تعني أمرًا غير معتاد مقارنة بتاريخه، وليس خطأ بالضرورة."]
+  ],
+});
 H("maintenance/:id", "ACCOUNTANT", {
   title: ["Maintenance job","عمل الصيانة"],
-  what: ["Check the cost and contractor bill of a maintenance job before it is paid.","دقّق تكلفة عمل الصيانة وفاتورة المقاول قبل الدفع."],
+  what: ["Check the cost and contractor bill of a job before it is paid.","دقّق تكلفة العمل وفاتورة المقاول قبل الدفع."],
   steps: [
-    ["Read the job, the **Contractor** and **Work done:** to see what the bill is for.","اقرأ العمل و**المقاول** و**العمل المنجز:** لتعرف سبب الفاتورة."],
-    ["In **Cost**, fill in or correct the cost and the **Contractor invoice no.**, then tap **Save cost**.","في **التكلفة** أدخل أو صحّح التكلفة و**رقم فاتورة المقاول**، ثم اضغط **حفظ التكلفة**.","#cf"],
-    ["When the work is done and the bill has a cost and invoice number, tap **Mark bill as checked**.","عندما يكون العمل منجزًا وللفاتورة تكلفة ورقم فاتورة، اضغط **تحديد الفاتورة كمُدققة**.","[data-a=\"check\"]"],
-    ["Then tap **Add to payment request** to start a payment request for this contractor, or **Remove check** to undo.","ثم اضغط **إضافة لطلب دفع** لبدء طلب دفع لهذا المقاول، أو **إزالة التدقيق** للتراجع.","[data-a=\"uncheck\"]"],
-    ["Once the bill is in a payment request, its number shows under **Payment request**; tap it to open the request.","عندما تدخل الفاتورة في طلب دفع يظهر رقمه تحت **طلب دفع**، اضغطه لفتح الطلب."],
-    ["Tap **Back** to return to the screen you came from.","اضغط **رجوع** للعودة إلى الشاشة التي جئت منها."]
+    ["Read the **Contractor** and **Work done:** to see what the bill is for.","اقرأ **المقاول** و**العمل المنجز:** لتعرف سبب الفاتورة."],
+    ["In **Cost**, fill in or correct the cost and **Contractor invoice no.**, then tap **Save cost**.","في **التكلفة** أدخل أو صحّح التكلفة و**رقم فاتورة المقاول**، ثم اضغط **حفظ التكلفة**.","#cf"],
+    ["When the work is done and both are filled in, tap **Mark bill as checked**.","عندما يكون العمل منجزًا والحقلان معبأين، اضغط **تحديد الفاتورة كمُدققة**.","[data-a=\"check\"]"],
+    ["Then tap **Add to payment request**, or **Remove check** to undo.","ثم اضغط **إضافة لطلب دفع**، أو **إزالة التدقيق** للتراجع.","[data-a=\"uncheck\"]"],
+    ["When the bill is in a payment request, its number shows under **Payment request**.","عندما تدخل الفاتورة في طلب دفع يظهر رقمه تحت **طلب دفع**."],
+    ["Tap **Back** to return to where you came from.","اضغط **رجوع** للعودة إلى حيث كنت."]
   ],
   tips: [
     ["Only contractor jobs have a bill to check.","فقط أعمال المقاولين لها فاتورة تحتاج تدقيق."],
-    ["A checked bill cannot be changed until you remove the check; a bill in a payment request cannot be changed at all.","لا يمكن تعديل الفاتورة المدققة حتى تزيل التدقيق، ولا يمكن تعديل فاتورة دخلت في طلب دفع إطلاقًا."],
+    ["A checked bill is locked until you remove the check; a bill in a payment request cannot be changed.","الفاتورة المدققة مقفلة حتى تزيل التدقيق، والفاتورة الموجودة في طلب دفع لا يمكن تعديلها."],
     ["Costs cannot be changed for a month closed at **Month-End**.","لا يمكن تعديل التكلفة في شهر مُقفل في **إقفال الشهر**."]
   ],
 });
@@ -34,19 +789,18 @@ H("maint-costs", "CFO ACCOUNTANT", {
 });
 H("maint-bills", "ACCOUNTANT", {
   title: ["Maintenance Bills","فواتير الصيانة"],
-  what: ["Contractor bills from maintenance jobs. Check each one, then add it to a payment request for the contractor.","فواتير المقاولين من أعمال الصيانة. دقّق كل فاتورة ثم أضفها إلى طلب دفع للمقاول."],
+  what: ["Contractor bills from maintenance jobs: check each one, then add it to a payment request.","فواتير المقاولين من أعمال الصيانة: دقّق كل فاتورة ثم أضفها إلى طلب دفع."],
   steps: [
-    ["Start with **Needs checking**: bills marked **Needs invoice no.** or **To check**.","ابدأ بـ **تحتاج تدقيق**: الفواتير المعلّمة **تحتاج رقم فاتورة** أو **للتدقيق**.",".seg"],
-    ["Tap a row to open the job; add a missing invoice number or correct the cost, then **Save cost**.","اضغط على السطر لفتح العمل، وأضف رقم الفاتورة الناقص أو صحّح التكلفة، ثم **حفظ التكلفة**."],
-    ["Compare it with the contractor invoice and tap **Mark bill as checked**.","قارنها بفاتورة المقاول ثم اضغط **تحديد الفاتورة كمُدققة**."],
-    ["Tap **Add to payment request** on the job, or start a new payment request for the contractor and tick the checked bills.","اضغط **إضافة لطلب دفع** في العمل، أو ابدأ طلب دفع جديدًا للمقاول وحدّد الفواتير المدققة."],
-    ["Follow the bills under **Checked**, **In payment request** and **Paid**; **All** shows every bill.","تابع الفواتير في **مُدققة** و**في طلب دفع** و**مدفوعة**، ويعرض **الكل** جميع الفواتير."],
-    ["Tap **Excel** to download the list you see.","اضغط **إكسل** لتنزيل القائمة المعروضة.","[data-xlsx]"]
+    ["Start with **Needs checking**, which holds bills marked **Needs invoice no.** or **To check**.","ابدأ بـ **تحتاج تدقيق**، وفيها الفواتير المعلّمة **تحتاج رقم فاتورة** أو **للتدقيق**.",".seg"],
+    ["Tap a row to open the job, add a missing invoice number or correct the cost, and tap **Mark bill as checked**.","اضغط على السطر لفتح العمل، وأضف رقم الفاتورة الناقص أو صحّح التكلفة، ثم اضغط **تحديد الفاتورة كمُدققة**."],
+    ["Then tap **Add to payment request**, or start a new payment request for the contractor and tick the checked bills.","ثم اضغط **إضافة لطلب دفع**، أو ابدأ طلب دفع جديدًا للمقاول وحدّد الفواتير المدققة."],
+    ["Follow bills under **Checked**, **In payment request** and **Paid**; **All** shows every bill.","تابع الفواتير في **مُدققة** و**في طلب دفع** و**مدفوعة**، ويعرض **الكل** جميع الفواتير."],
+    ["Tap **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة.","[data-xlsx]"]
   ],
   tips: [
-    ["A bill appears here once a cost is entered on a job with a contractor.","تظهر الفاتورة هنا بمجرد إدخال تكلفة على عمل له مقاول."],
+    ["A bill appears once a cost is entered on a contractor job.","تظهر الفاتورة بمجرد إدخال تكلفة على عمل له مقاول."],
     ["It stays **Needs invoice no.** until it has an invoice number and the work is done.","تبقى **تحتاج رقم فاتورة** حتى يُدخل رقم الفاتورة ويُنجز العمل."],
-    ["Only checked bills can be added to a payment request.","لا يمكن إضافة إلا الفواتير المدققة إلى طلب الدفع."]
+    ["Only checked bills can go into a payment request.","لا يدخل طلب الدفع إلا الفواتير المدققة."]
   ],
 });
 H("help", "*", {

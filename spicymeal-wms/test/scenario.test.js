@@ -368,6 +368,7 @@ test('drivers: route, pickup, delivery, tasks, tracking', () => {
   const nd = S.addDriver(db, mgr, { name: 'Driver 4', phone: '0550000000', email: 'driver4', password: 'Secret123' });
   assert.equal(user('driver4').driver_id, nd.id);
   assert.throws(() => S.addDriver(db, mgr, { name: 'Driver 5', email: 'driver4', password: 'Secret123' }), /already used/);
+  assert.throws(() => S.addDriver(db, mgr, { name: 'Driver 6', email: 'driver6', password: 'abc12' }), /at least 8/); // the same minimum as every other password
   S.updateDriver(db, mgr, nd.id, { name: 'Faisal', phone: '0551111111' });
   assert.equal(user('driver4').name, 'Faisal');
 });

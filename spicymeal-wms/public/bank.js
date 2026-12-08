@@ -59,7 +59,7 @@ async function BankLine(main, { id }, query) {
   const live = l.matches.filter((m) => !m.undone_at), undone = l.matches.filter((m) => m.undone_at);
   const out = l.direction === 'DEBIT';
   const acts = [];
-  if (l.can_edit && out && !l.aside_at && l.available_h > 0) acts.push(`<button class="btn" id="aside">${l.matched_h ? 'Set the rest aside' : 'Set aside'}</button>`);
+  if (l.can_edit && out && !l.aside_at && l.available_h > 0) acts.push(`<button class="btn" id="aside">${l.matched_h ? 'Set the rest aside' : 'Set it aside'}</button>`);
   if (l.can_edit && l.aside_at) acts.push('<button class="btn" id="back">Bring back for matching</button>');
   if (l.can_void) acts.push('<button class="btn danger" id="void">Void this line</button>');
   main.innerHTML = head(`<span>Bank line</span> <span data-noi18n>${esc(l.code)}</span>`, `<span data-noi18n>${esc(l.account_name)}</span> · ${fmtDate(l.txn_date)} · ${bkBadge(l)}`, `<a class="btn" href="#/bank?account_id=${l.account_id}">All bank lines</a>`) + `<div class="stack">

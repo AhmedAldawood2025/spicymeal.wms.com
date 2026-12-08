@@ -1,0 +1,445 @@
+// Help content: messages, calendar, notifications, teams, WhatsApp, account (everyone / administrator),
+// and the branch and driver screens. Loaded by help.js through H(pattern, roles, entry).
+
+// ───────────────────────── everyone: messages, requests, calendar, notifications, password ─────────────────────────
+
+H('inbox', '*', {
+  title: ['Messages & requests', 'الرسائل والطلبات'],
+  what: [
+    'Your conversations. A request stays open until it is marked done; a message just tells or asks.',
+    'محادثاتك. الطلب يبقى مفتوحًا حتى يُعلَّم كمنجَز، أما الرسالة فللإخبار أو السؤال فقط.',
+  ],
+  steps: [
+    ['Press **New request** or **New message**. On a computer, the **+** beside the bell also starts a request.', 'اضغط **طلب جديد** أو **رسالة جديدة**. على الكمبيوتر، زر **+** بجانب الجرس يبدأ طلبًا أيضًا.'],
+    ['Pick a tab: **For me to do**, **Asked by me**, **All**, **Messages**, **Finished** or **Put away**.', 'اختر تبويبًا: **مطلوب مني**، **طلبتُها**، **الكل**، **الرسائل**، **منتهي**، **محفوظ جانبًا**.', '.ib-bar .seg'],
+    ['Type in **Search** and press Enter; **Show all** clears it.', 'اكتب في **بحث** واضغط Enter؛ و**عرض الكل** يلغي البحث.', '.ib-search'],
+    ['Badges show **Urgent**, **Due today** or **Late**, and who has a request: **With you** or **Anyone can take it**.', 'الشارات تبيّن **عاجل** أو **مستحق اليوم** أو **متأخر**، ومع من الطلب: **لديك** أو **يمكن لأي شخص استلامه**.'],
+    ['Tap a line to open it; a number on it means new replies.', 'اضغط على السطر لفتحه؛ والرقم عليه يعني وجود ردود جديدة.'],
+  ],
+  tips: [
+    ['Only the people in a conversation can read it — not even the administrator can.', 'لا يقرأ المحادثة إلا المشاركون فيها — ولا حتى مدير النظام.'],
+    ['The bell lists your notifications. The number on **Messages** counts unread conversations, or, in gold, requests waiting for you.', 'الجرس يعرض إشعاراتك. والرقم على **الرسائل** يعدّ المحادثات غير المقروءة، أو باللون الذهبي الطلبات التي تنتظرك.'],
+  ],
+});
+
+H('inbox/new', '*', {
+  title: ['New message or request', 'رسالة أو طلب جديد'],
+  what: [
+    'Write to a person, to everyone with a job, or to a team.',
+    'اكتب إلى شخص، أو إلى كل من يعمل بوظيفة معيّنة، أو إلى فريق.',
+  ],
+  steps: [
+    ['Choose **Request** (stays open until done) or **Message**.', 'اختر **الطلب** (يبقى مفتوحًا حتى يُنجَز) أو **رسالة**.', '.choose'],
+    ['In **To**, type a name, job or team and pick it, or tap a **Quick:** choice; × removes one.', 'في **إلى** اكتب اسمًا أو وظيفة أو فريقًا واختره، أو اضغط أحد اختيارات **سريع:**؛ و× يحذف الاختيار.', '#pk'],
+    ['Write the **Subject** and the **Message** — both are required.', 'اكتب **الموضوع** و**الرسالة** — كلاهما مطلوب.'],
+    ['For a request, set **Needed by** (or tap a quick date) and **How urgent**: **Normal** or **Urgent**.', 'في الطلب حدّد **مطلوب قبل** (أو اضغط تاريخًا سريعًا) و**مدى الاستعجال**: **عادية** أو **عاجل**.', '.req-only'],
+    ['From the Help panel, **About the page** links the screen you are asking about.', 'عند القدوم من لوحة المساعدة، يربط **بخصوص الصفحة** الشاشة التي تسأل عنها.'],
+    ['Press **Send** (or Ctrl+Enter); the people you chose are notified.', 'اضغط **إرسال** (أو Ctrl+Enter)؛ ويصل إشعار لمن اخترتهم.', '#nf button.primary'],
+  ],
+  tips: [
+    ['A request to one person is with them; sent to a job or team, anyone there can take it.', 'الطلب المرسل إلى شخص واحد يكون لديه؛ وإذا أُرسل إلى وظيفة أو فريق يمكن لأي شخص فيها أن يتولاه.'],
+    ['You cannot send only to yourself or to a team with nobody in it.', 'لا يمكنك الإرسال إلى نفسك فقط أو إلى فريق ليس فيه أحد.'],
+  ],
+});
+
+H('inbox/:id', '*', {
+  title: ['Conversation', 'المحادثة'],
+  what: [
+    'One message or request, everything written in it, and who is in it.',
+    'رسالة أو طلب واحد، وكل ما كُتب فيه، ومن يشارك فيه.',
+  ],
+  steps: [
+    ['Type a reply and press **Send** (or Ctrl+Enter); new replies appear by themselves.', 'اكتب ردك واضغط **إرسال** (أو Ctrl+Enter)؛ والردود الجديدة تظهر تلقائيًا.', '#composer'],
+    ['A request sent to a group: press **I’ll do it** so everyone knows it is with you.', 'طلب مرسل إلى مجموعة: اضغط **سأتولاه** ليعرف الجميع أنه لديك.', '.rp-actions'],
+    ['**Mark done** closes it (optional note); **Pass on** hands it to another person or team.', '**تم الإنجاز** يغلقه (مع ملاحظة اختيارية)؛ و**تحويل** يسلّمه إلى شخص أو فريق آخر.'],
+    ['**Cancel request** is for the one who asked; **Open again** reopens a closed request.', '**إلغاء الطلب** متاح لصاحب الطلب؛ و**إعادة فتح** يعيد فتح طلب مغلق.'],
+    ['In a message, **Add people** brings others in; they see everything written so far.', 'في الرسالة، **إضافة أشخاص** يُدخل آخرين؛ ويرون كل ما كُتب من قبل.', '[data-act="add"]'],
+    ['**Put it away** hides it until someone writes again; **Bring back** returns it.', '**ضعه جانبًا** يخفيها حتى يكتب أحد مجددًا؛ و**إعادة** يرجعها.', '#ib-arch'],
+    ['**Open the page this is about** opens the linked screen.', '**فتح الصفحة المعنية** يفتح الشاشة المرتبطة.'],
+  ],
+  tips: [
+    ['Only the person who has a request, or who asked, can mark it done or pass it on.', 'لا يعلّم الطلب كمنجَز أو يحوّله إلا من لديه الطلب أو صاحبه.'],
+    ['A request with a due date sends a daily reminder from that date.', 'الطلب الذي له موعد يرسل تذكيرًا يوميًا ابتداءً من موعده.'],
+  ],
+});
+
+H('calendar', '*', {
+  title: ['Calendar', 'التقويم'],
+  what: [
+    'Your entries, entries shared with you, company dates, and requests with a due date.',
+    'إدخالاتك، وما يُشارَك معك، ومواعيد الشركة، والطلبات التي لها موعد.',
+  ],
+  steps: [
+    ['Move with the arrows and **Today**; switch between **Month**, **Week** and **List**.', 'تنقّل بالأسهم و**اليوم**؛ وبدّل بين **الشهر** و**الأسبوع** و**قائمة**.', '.cal-bar'],
+    ['Show **Everything I can see**, **Only mine**, or one person.', 'اعرض **كل ما يمكنني رؤيته** أو **الخاص بي فقط** أو شخصًا معيّنًا.', '#cal-who'],
+    ['Tap a day to list it at the side, or an entry to open it; **Request due** opens the request.', 'اضغط على يوم لعرضه على الجانب، أو على إدخال لفتحه؛ و**موعد طلب** يفتح الطلب.', '#dp'],
+    ['Press **New entry** (or + on a day) and fill **Title**, the times or **All day**, **Where (optional)**, **Repeats**, **Reminder**, **Colour** and **Notes (optional)**.', 'اضغط **إدخال جديد** (أو + على يوم) واملأ **العنوان**، والأوقات أو **طوال اليوم**، و**المكان (اختياري)**، و**التكرار**، و**تذكير**، و**اللون**، و**ملاحظات (اختياري)**.', '#cal-new'],
+    ['In **Who can see it** pick **Only me**, **Chosen people** (they are invited) or **Everyone**, then press **Save**.', 'في **من يمكنه رؤيته** اختر **أنا فقط** أو **أشخاص محددون** (تصلهم دعوة) أو **الجميع**، ثم اضغط **حفظ**.'],
+    ['In an entry: answer **Going**, **Maybe** or **Not going** if invited; **Change** or **Remove** your own; **Message** writes to its maker.', 'في الإدخال: أجب **سأحضر** أو **ربما** أو **لن أحضر** إن دُعيت؛ و**تغيير** أو **إزالة** لإدخالك؛ و**رسالة** تكتب لمن أنشأه.'],
+  ],
+  tips: [
+    ['Invited people are told when the time or place changes or the entry is removed.', 'يُبلَّغ المدعوون عند تغيير الوقت أو المكان أو حذف الإدخال.'],
+  ],
+});
+
+H('notifications', '*', {
+  title: ['My notifications', 'إشعاراتي'],
+  what: [
+    'How you hear about messages, requests and calendar reminders. Only you can change this.',
+    'كيف تصلك أخبار الرسائل والطلبات وتذكيرات التقويم. أنت فقط من يغيّر هذا.',
+  ],
+  steps: [
+    ['The WhatsApp card says **Connected** or **Not connected yet**.', 'بطاقة واتساب تقول **متصل** أو **غير متصل بعد**.', '#waf'],
+    ['Type **My mobile number**, switch on **Send me notifications on WhatsApp**, tick **What to send**, and press **Save**.', 'اكتب **رقم جوالي**، وفعّل **أرسل لي الإشعارات على واتساب**، واختر **ما يُرسَل**، ثم اضغط **حفظ**.'],
+    ['**In the app** lists every notification, newest first; tap one to open it.', '**داخل النظام** يعرض كل الإشعارات، الأحدث أولًا؛ اضغط أي إشعار لفتحه.', '.nt-list'],
+    ['**Mark all as read** clears the count on the bell. The gear button under the bell opens this screen.', '**تحديد الكل كمقروء** يمسح العدد على الجرس. وزر الترس في لوحة الجرس يفتح هذه الشاشة.', '#allread'],
+  ],
+  tips: [
+    ['Until the company’s WhatsApp Business number is connected, nothing is sent there — everything still shows under the bell. You can save your number now.', 'إلى أن يُربط رقم واتساب الأعمال للشركة لا يُرسل إليه شيء — ويظهر كل شيء تحت الجرس. يمكنك حفظ رقمك الآن.'],
+    ['Others cannot see your number; the administrator sees only its first and last digits.', 'لا يرى الآخرون رقمك؛ ولا يرى مدير النظام إلا أوله وآخره.'],
+    ['Reply to a WhatsApp message to answer the conversation it came from.', 'ردّ على رسالة واتساب لتجيب في المحادثة التي جاءت منها.'],
+  ],
+});
+
+H('account', '*', {
+  title: ['Change password', 'تغيير كلمة المرور'],
+  what: [
+    'Change your own password, and put SpicyMeal on your phone’s home screen.',
+    'غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك.',
+  ],
+  steps: [
+    ['On a computer, open this screen with **Password** at the bottom of the side menu.', 'على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية.'],
+    ['Type your **Current password**.', 'اكتب **كلمة المرور الحالية**.', '#pf'],
+    ['Type the new one in **New password (min 8 characters)** and press **Update password**.', 'اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**.'],
+    ['Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.', 'تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».', '#install-card'],
+  ],
+  tips: [
+    ['The new password must differ from the current one, must not be easy to guess, and must not be your username.', 'يجب أن تختلف كلمة المرور الجديدة عن الحالية، وألا تكون سهلة التخمين، وألا تكون اسم المستخدم.'],
+    ['After a change you are signed out on your other devices.', 'بعد التغيير يُسجَّل خروجك من أجهزتك الأخرى.'],
+  ],
+});
+
+// ───────────────────────── administrator: teams and WhatsApp ─────────────────────────
+
+H('teams', 'ADMIN', {
+  title: ['Teams', 'الفرق'],
+  what: [
+    'Groups people can send requests to, for example Procurement. Anyone in the team can take a request, and everyone in it sees it.',
+    'مجموعات يمكن إرسال الطلبات إليها، مثل المشتريات. يستطيع أي عضو في الفريق أن يتولى الطلب، ويراه جميع الأعضاء.',
+  ],
+  steps: [
+    ['Press **New team**.', 'اضغط **فريق جديد**.', '#tnew'],
+    ['Type the **Team name** and, if you like, **What they do (optional)**.', 'اكتب **اسم الفريق** وإن شئت **ما الذي يقومون به (اختياري)**.'],
+    ['Under **People in the team**, tick each person; use **Find a person** to search.', 'تحت **أعضاء الفريق** اختر كل شخص؛ واستخدم **ابحث عن شخص** للبحث.'],
+    ['Press **Save**. The team can now be chosen when sending a message or request.', 'اضغط **حفظ**. يمكن الآن اختيار الفريق عند إرسال رسالة أو طلب.'],
+    ['To edit a team, press **Change** on its card. Untick **In use** to stop people sending to it.', 'لتعديل فريق اضغط **تغيير** على بطاقته. وأزل علامة **مستخدم** لإيقاف الإرسال إليه.', '.team-grid'],
+  ],
+  tips: [
+    ['Two teams cannot have the same name, and a team with nobody in it cannot receive requests.', 'لا يمكن أن يحمل فريقان الاسم نفسه، ولا يستقبل الفريق الفارغ أي طلبات.'],
+    ['Changing a team does not change who is in conversations already sent.', 'تعديل الفريق لا يغيّر المشاركين في المحادثات المرسلة من قبل.'],
+  ],
+});
+
+H('whatsapp', 'ADMIN', {
+  title: ['WhatsApp', 'واتساب'],
+  what: [
+    'Sends notifications on WhatsApp and brings replies back into the conversation. It only works after the owner connects a WhatsApp Business number.',
+    'يرسل الإشعارات على واتساب ويعيد الردود إلى المحادثة. لا يعمل إلا بعد أن يربط المالك رقم واتساب للأعمال.',
+  ],
+  steps: [
+    ['Until then the note at the top says **WhatsApp is not working yet. Below is what is missing.** and nothing is sent.', 'قبل ذلك تقول الملاحظة في الأعلى **واتساب لا يعمل بعد. ما ينقص موضح أدناه.** ولا يُرسل شيء.'],
+    ['**1. Keys on the server** ticks each key that is set; the person who looks after the server adds them, never here.', '**1. المفاتيح على الخادم** تضع علامة صح على كل مفتاح موجود؛ ويضيفها المسؤول عن الخادم، وليس هنا أبدًا.', '.checklist'],
+    ['In **2. Settings** set **Switched on**, **Message template name**, **Template language** and **Morning summary at**, then press **Save**.', 'في **2. الإعدادات** حدّد **تم التشغيل** و**اسم قالب الرسالة** و**لغة القالب** و**الملخص الصباحي الساعة**، ثم اضغط **حفظ**.', '#waset'],
+    ['Follow **How to connect it (done once)** to set it up with Meta.', 'اتبع **طريقة الربط (مرة واحدة فقط)** لإعداده مع Meta.', 'ol.steps'],
+    ['When ready, press **Send me a test message** (add your number under **My notifications** first).', 'عندما يصبح جاهزًا اضغط **أرسل لي رسالة تجريبية** (أضف رقمك أولًا في **إشعاراتي**).', '#watest'],
+    ['Check the counts, **People who switched it on** and **Last messages**.', 'راجع الأعداد و**من فعّلوه** و**آخر الرسائل**.', '.tiles'],
+  ],
+  tips: [
+    ['Only people who switched it on under **My notifications** get messages; Meta charges per conversation.', 'لا تصل الرسائل إلا لمن فعّله في **إشعاراتي**؛ وتحاسب Meta على كل محادثة.'],
+  ],
+});
+
+// ───────────────────────── branch ─────────────────────────
+
+H('_intro', 'BRANCH', {
+  title: ['Branch user — how your day works', 'مستخدم الفرع — كيف يسير يومك'],
+  what: [
+    'You order from the warehouse and the factory, receive deliveries, and keep track of your branch’s stock.',
+    'تطلب من المستودع والمصنع، وتستلم التوريدات، وتتابع مخزون فرعك.',
+  ],
+  steps: [
+    ['Start on **Home**: today’s orders and any delivery on the way.', 'ابدأ من **الرئيسية**: طلبات اليوم وأي توصيلة في الطريق.'],
+    ['In **Daily Order**, prepare the warehouse and factory orders and **Submit order** before ordering closes.', 'في **الطلب اليومي** جهّز طلبي المستودع والمصنع واضغط **إرسال الطلب** قبل إغلاق الطلب.'],
+    ['When the driver arrives, open **Receiving**, count the goods and **Confirm receiving**.', 'عند وصول السائق افتح **الاستلام**، واعدد البضاعة، واضغط **تأكيد الاستلام**.'],
+    ['Check **My Orders** for accepted quantities and any differences.', 'راجع **طلباتي** لمعرفة الكميات المقبولة وأي فروقات.'],
+    ['Record waste and transfers in **Stock & Waste** during the day, and do the stock count there at closing.', 'سجّل الهدر والتحويلات في **المخزون والهدر** خلال اليوم، وقم بالجرد هناك عند الإغلاق.'],
+    ['Report broken equipment in **Maintenance**.', 'أبلغ عن الأعطال في **الصيانة**.'],
+    ['Watch the bell and **Messages** for requests, and **Calendar** for dates.', 'تابع الجرس و**الرسائل** للطلبات، و**التقويم** للمواعيد.'],
+  ],
+  tips: [
+    ['Press the ? button on any screen to see how it works.', 'اضغط زر ? في أي شاشة لمعرفة طريقة استخدامها.'],
+  ],
+});
+
+H('home', 'BRANCH', {
+  title: ['Home', 'الرئيسية'],
+  what: [
+    'Today’s warehouse and factory orders, deliveries to receive, and your last accepted order.',
+    'طلبا المستودع والمصنع لليوم، والتوريدات التي تنتظر الاستلام، وآخر طلب مقبول.',
+  ],
+  steps: [
+    ['If a bar at the top says deliveries are on the way, press **Receive …** to count and confirm what arrived.', 'إذا ظهر شريط في الأعلى بأن هناك توصيلات في الطريق، اضغط **استلام …** لعدّ ما وصل وتأكيده.'],
+    ['Each source has a card for today’s order: **Order from Warehouse** or **Order from Factory** starts it; **Continue & submit** opens a draft not sent yet.', 'لكل مصدر بطاقة لطلب اليوم: **الطلب من المستودع** أو **الطلب من المصنع** يبدأه؛ و**متابعة وإرسال** يفتح مسودة لم تُرسل بعد.', '.grid2'],
+    ['Once sent, the card shows the quantities. Press **View details**, or **Edit order** while it waits for approval.', 'بعد الإرسال تعرض البطاقة الكميات. اضغط **عرض التفاصيل**، أو **تعديل الطلب** ما دام بانتظار الموافقة.'],
+    ['A rejected order shows its reason on the card.', 'الطلب المرفوض يظهر سببه على البطاقة.'],
+    ['**Last accepted order** shows requested, accepted and received quantities; open it for the whole order.', '**آخر طلب مقبول** يعرض الكميات المطلوبة والمقبولة والمستلمة؛ افتحه لرؤية الطلب كاملًا.'],
+  ],
+  tips: [
+    ['A draft reaches nobody until you submit it.', 'المسودة لا تصل إلى أحد حتى ترسلها.'],
+    ['This screen refreshes itself when something changes.', 'تتحدّث هذه الشاشة تلقائيًا عند حدوث أي تغيير.'],
+  ],
+});
+
+H('order', 'BRANCH', {
+  title: ['Daily Order', 'الطلب اليومي'],
+  what: [
+    'Your orders that can still be changed, and where to start a new one.',
+    'طلباتك التي لا يزال بإمكانك تعديلها، ومكان بدء طلب جديد.',
+  ],
+  steps: [
+    ['Press **+ Start new order**. If both sources are free, choose Warehouse or Factory under **Order from?**.', 'اضغط **+ بدء طلب جديد**. إذا كان المصدران متاحين، اختر المستودع أو المصنع في **الطلب من؟**.', '#start'],
+    ['Each open order shows its day and either **Draft — not sent yet** or **Sent — waiting for approval. You can still change it.**', 'يعرض كل طلب مفتوح يومه مع **مسودة — لم تُرسل بعد** أو **تم الإرسال — بانتظار الموافقة. لا يزال بإمكانك تعديله.**'],
+    ['Press **Continue** on a draft, or **Edit order** on a sent order.', 'اضغط **متابعة** على المسودة، أو **تعديل الطلب** على الطلب المرسل.'],
+    ['Once accepted, an order moves to **My Orders** and can no longer be changed.', 'بعد القبول ينتقل الطلب إلى **طلباتي** ولا يمكن تعديله بعد ذلك.'],
+  ],
+  tips: [
+    ['You can have one open order per source at a time.', 'يمكنك أن يكون لديك طلب مفتوح واحد لكل مصدر في نفس الوقت.'],
+    ['The warehouse sends frozen, dry, drinks, packaging and cleaning items; the factory sends chicken, meat, sauces and vegetables.', 'المستودع يرسل المجمدات والجافة والمشروبات والتغليف والتنظيف؛ والمصنع يرسل الدجاج واللحوم والصوصات والخضار.'],
+  ],
+});
+
+H('order/new', 'BRANCH', {
+  title: ['New order', 'طلب جديد'],
+  what: [
+    'Order from the warehouse or the factory: choose the day, enter quantities, then save or submit.',
+    'اطلب من المستودع أو المصنع: اختر اليوم، وأدخل الكميات، ثم احفظ أو أرسل.',
+  ],
+  steps: [
+    ['Choose the **Order date**: today or up to 7 days ahead, on a day without an order. The closing time for ordering shows below it, if there is one.', 'اختر **تاريخ الطلب**: اليوم أو حتى 7 أيام مقدمًا، في يوم ليس له طلب. ويظهر تحته موعد إغلاق الطلب إن وُجد.', '#odate'],
+    ['**Quick fill** copies **Same as last order** or **Usual for this weekday**; check the numbers after.', '**تعبئة سريعة** تنسخ **مثل آخر طلب** أو **المعتاد لهذا اليوم من الأسبوع**؛ ثم راجع الأرقام.', '[data-fill]'],
+    ['Find items with **Search item or code…**; tick **Only items I entered** to see only your lines.', 'ابحث عن الأصناف في **ابحث بالصنف أو الرمز…**؛ واختر **الأصناف التي أدخلتها فقط** لرؤية بنودك وحدها.', '#search'],
+    ['Type each quantity or use − and +; whole numbers only.', 'اكتب كل كمية أو استخدم − و+؛ أرقام صحيحة فقط.', '.order-list'],
+    ['**Save draft** keeps it without sending; **Submit order** sends it after you confirm the list.', '**حفظ كمسودة** يحتفظ به دون إرسال؛ و**إرسال الطلب** يرسله بعد تأكيد القائمة.', '#submit'],
+  ],
+  tips: [
+    ['Submit before ordering for that day closes.', 'أرسل الطلب قبل إغلاق الطلب لذلك اليوم.'],
+    ['If this source already has an open order, that order opens instead.', 'إذا كان لهذا المصدر طلب مفتوح، يُفتح ذلك الطلب بدلًا من طلب جديد.'],
+  ],
+});
+
+H('order/:id', 'BRANCH', {
+  title: ['Edit order', 'تعديل الطلب'],
+  what: [
+    'Change a draft or a sent order until the warehouse or factory accepts it.',
+    'عدّل مسودة أو طلبًا مرسلًا حتى يقبله المستودع أو المصنع.',
+  ],
+  steps: [
+    ['The **Order date** and **Status** are at the top; the date cannot be changed here.', '**تاريخ الطلب** و**الحالة** في الأعلى؛ ولا يمكن تغيير التاريخ هنا.'],
+    ['On a draft, **Quick fill** can copy **Same as last order** or **Usual for this weekday**.', 'في المسودة، يمكن لـ **تعبئة سريعة** نسخ **مثل آخر طلب** أو **المعتاد لهذا اليوم من الأسبوع**.', '[data-fill]'],
+    ['Find lines with **Search item or code…** or **Only items I entered**; change quantities by typing or with − and +.', 'ابحث عن البنود في **ابحث بالصنف أو الرمز…** أو **الأصناف التي أدخلتها فقط**؛ وغيّر الكميات بالكتابة أو بـ − و+.', '#search'],
+    ['A draft: **Save draft** keeps it, **Submit order** sends it.', 'المسودة: **حفظ كمسودة** يحتفظ بها، و**إرسال الطلب** يرسلها.', '#submit'],
+    ['A sent order: **Save changes** replaces the quantities the warehouse or factory sees.', 'الطلب المرسل: **حفظ التغييرات** يستبدل الكميات التي يراها المستودع أو المصنع.'],
+  ],
+  tips: [
+    ['Once accepted, the order cannot be changed; its details open instead.', 'بعد القبول لا يمكن تعديل الطلب؛ وتُفتح تفاصيله بدلًا من ذلك.'],
+    ['After ordering for that day closes, changes are refused — call the warehouse.', 'بعد إغلاق الطلب لذلك اليوم تُرفض التغييرات — اتصل بالمستودع.'],
+  ],
+});
+
+H('orders', 'BRANCH', {
+  title: ['My Orders', 'طلباتي'],
+  what: [
+    'All your branch’s orders, with requested, accepted and received quantities.',
+    'كل طلبات فرعك، مع الكميات المطلوبة والمقبولة والمستلمة.',
+  ],
+  steps: [
+    ['Each line shows the **Date**, where it comes **From** (warehouse or factory) and its **Status**.', 'يعرض كل سطر **التاريخ** والمصدر في **من** (المستودع أو المصنع) و**الحالة**.', 'table.t'],
+    ['Compare **Requested**, **Accepted** and **Received**. Accepted shows only after the order is accepted.', 'قارن **المطلوب** و**مقبول** و**مُستلم**. تظهر الكمية المقبولة فقط بعد قبول الطلب.'],
+    ['A status like **Received · 2 differences** means what arrived was not what was sent.', 'حالة مثل **مُستلم · 2 فروقات** تعني أن ما وصل يختلف عمّا أُرسل.'],
+    ['When an order is **Dispatched**, press **Receive** on its line to confirm the delivery.', 'عندما يكون الطلب **مُرسل للتوصيل** اضغط **استلام** على سطره لتأكيد التوريد.'],
+    ['Tap any line to open the order details.', 'اضغط أي سطر لفتح تفاصيل الطلب.'],
+  ],
+  tips: [
+    ['This screen refreshes itself when something changes.', 'تتحدّث هذه الشاشة تلقائيًا عند حدوث أي تغيير.'],
+  ],
+});
+
+H('orders/:id', 'BRANCH', {
+  title: ['Order details', 'تفاصيل الطلب'],
+  what: [
+    'One order from start to finish: when it was requested, accepted, loaded, delivered and received, and the quantities at each step.',
+    'طلب واحد من البداية إلى النهاية: متى طُلب وقُبل وحُمّل ووُصّل واستُلم، والكميات في كل مرحلة.',
+  ],
+  steps: [
+    ['The top card shows the time of each step — **Requested**, **Accepted**, **Loaded**, **Delivered (driver)**, **Received** — and the driver and stop number.', 'تعرض البطاقة العلوية وقت كل مرحلة — **المطلوب**، **مقبول**، **تم التحميل**، **تم التوصيل (السائق)**، **مُستلم** — والسائق ورقم التوقف.', '.summary'],
+    ['The **Items** table shows **Requested**; **Accepted** appears once accepted, and **Received** and **Difference** after you confirm receiving.', 'جدول **الأصناف** يعرض **المطلوب**؛ ويظهر **مقبول** بعد القبول، و**مُستلم** و**الفرق** بعد تأكيد الاستلام.', '#lines'],
+    ['A draft has **Continue editing**; an order waiting for approval has **Edit order**.', 'المسودة فيها **متابعة التعديل**؛ والطلب بانتظار الموافقة فيه **تعديل الطلب**.'],
+    ['When the order is on its way, press **Confirm receiving**.', 'عندما يكون الطلب في الطريق اضغط **تأكيد الاستلام**.', 'a[href^="#/receive/"]'],
+    ['If the order was rejected, the reason shows at the top. Press **Back** to return to My Orders.', 'إذا رُفض الطلب يظهر السبب في الأعلى. اضغط **رجوع** للعودة إلى طلباتي.'],
+  ],
+  tips: [
+    ['Receiving differences are reported to the warehouse; your receiving note and photos are shown here too.', 'تُبلَّغ فروقات الاستلام إلى المستودع؛ وتظهر هنا أيضًا ملاحظة الاستلام وصورك.'],
+  ],
+});
+
+H('orders/:id', 'WAREHOUSE_MANAGER', {
+  title: ['Order details', 'تفاصيل الطلب'],
+  what: [
+    'Accept or reject a branch order, change it before dispatch, and see what the branch received.',
+    'اقبل طلب الفرع أو ارفضه، وعدّله قبل الإرسال، واطّلع على ما استلمه الفرع.',
+  ],
+  steps: [
+    ['For a **Submitted** order, check **Available** and **Stock after**, and type the quantity to send in **Accepted**.', 'في الطلب **مُرسل** راجع **المتوفر** و**المخزون بعد**، واكتب الكمية التي ستُرسل في **مقبول**.'],
+    ['**Set all to requested** copies the requested quantities; **Remove** sends none of that item.', '**اجعل الكل مثل المطلوب** ينسخ الكميات المطلوبة؛ و**إزالة** لا يرسل شيئًا من ذلك الصنف.', '#all-req'],
+    ['**Accept & finalize** takes the accepted quantities from your stock and makes the order ready for picking.', '**قبول واعتماد** يخصم الكميات المقبولة من مخزونك ويجعل الطلب جاهزًا للتجهيز.', '#accept'],
+    ['**Reject order** needs a reason; no stock moves and the branch sees the reason.', '**رفض الطلب** يحتاج سببًا؛ لا يتحرك المخزون ويرى الفرع السبب.', '#reject'],
+    ['Until the driver loads it, change the quantities and press **Save changes**; only the difference goes to stock.', 'إلى أن يحمّله السائق عدّل الكميات واضغط **حفظ التغييرات**؛ ولا يُسجَّل في المخزون إلا الفرق.', '#save'],
+    ['After dispatch it is read-only, showing **Received**, **Difference** and the branch’s note and photos.', 'بعد الإرسال يصبح للقراءة فقط، ويعرض **مُستلم** و**الفرق** وملاحظة الفرع وصوره.'],
+  ],
+  tips: [
+    ['Lines that take stock below zero are flagged but allowed.', 'البنود التي تُنزل المخزون تحت الصفر تُميَّز لكنها مسموحة.'],
+    ['If the branch changed the order meanwhile, accepting is refused — reload the page.', 'إذا عدّل الفرع الطلب في الأثناء يُرفض القبول — أعد تحميل الصفحة.'],
+    ['A receiving difference does not change accepted quantities or stock.', 'فرق الاستلام لا يغيّر الكميات المقبولة ولا المخزون.'],
+  ],
+});
+
+H('orders/:id', 'ACCOUNTANT CFO', {
+  title: ['Order details', 'تفاصيل الطلب'],
+  what: [
+    'A read-only view of one branch order: its steps, its quantities and any receiving differences.',
+    'عرض للقراءة فقط لطلب فرع واحد: مراحله وكمياته وأي فروقات في الاستلام.',
+  ],
+  steps: [
+    ['The top card shows when it was **Requested**, **Accepted**, **Loaded**, **Delivered (driver)** and **Received**, and which driver took it.', 'تعرض البطاقة العلوية متى كان **المطلوب** و**مقبول** و**تم التحميل** و**تم التوصيل (السائق)** و**مُستلم**، وأي سائق نقله.', '.summary'],
+    ['The **Items** table compares **Requested**, **Accepted**, **Received** and **Difference** for each item.', 'جدول **الأصناف** يقارن **المطلوب** و**مقبول** و**مُستلم** و**الفرق** لكل صنف.', '#lines'],
+    ['A note at the top counts the receiving differences and shows the branch’s note; photos from the branch appear below.', 'ملاحظة في الأعلى تعدّ فروقات الاستلام وتعرض ملاحظة الفرع؛ وتظهر صور الفرع في الأسفل.'],
+    ['Press **Back** to return to the screen you came from.', 'اضغط **رجوع** للعودة إلى الشاشة التي جئت منها.'],
+  ],
+  tips: [
+    ['Nothing can be changed here; the warehouse or factory manager changes accepted quantities before dispatch.', 'لا يمكن تغيير شيء هنا؛ مدير المستودع أو المصنع هو من يعدّل الكميات المقبولة قبل الإرسال.'],
+    ['A receiving difference does not change accepted quantities or stock.', 'فرق الاستلام لا يغيّر الكميات المقبولة ولا المخزون.'],
+  ],
+});
+
+H('receiving', 'BRANCH', {
+  title: ['Receiving', 'الاستلام'],
+  what: [
+    'Deliveries on their way to your branch, and the ones you received recently.',
+    'التوريدات التي في طريقها إلى فرعك، وما استلمته مؤخرًا.',
+  ],
+  steps: [
+    ['Under **On the way**, find the delivery by date and source; the driver and the number of units are shown.', 'تحت **في الطريق** ابحث عن التوصيلة حسب التاريخ والمصدر؛ ويظهر السائق وعدد الوحدات.'],
+    ['Press **Receive** to count it and confirm what arrived.', 'اضغط **استلام** لعدّها وتأكيد ما وصل.'],
+    ['Under **Recently received**, tap a line to open the order and see any differences.', 'تحت **المستلم مؤخرًا** اضغط على سطر لفتح الطلب ورؤية أي فروقات.'],
+  ],
+  tips: [
+    ['If only one delivery is on the way, this screen opens it straight away.', 'إذا كانت هناك توصيلة واحدة فقط في الطريق، تفتحها هذه الشاشة مباشرة.'],
+    ['A delivery shows here once the driver has loaded it.', 'تظهر التوصيلة هنا بمجرد أن يحمّلها السائق.'],
+  ],
+});
+
+H('receive/:id', 'BRANCH', {
+  title: ['Receive delivery', 'استلام التوريد'],
+  what: [
+    'Count a delivery and confirm what you physically received. Differences are reported to the warehouse.',
+    'اعدد التوصيلة وأكّد ما استلمته فعليًا. تُبلَّغ الفروقات إلى المستودع.',
+  ],
+  steps: [
+    ['**Received** is already filled with what was **Sent**. Count each item and change only what is different.', 'خانة **مُستلم** معبأة مسبقًا بما **تم الإرسال**. اعدد كل صنف وغيّر فقط ما يختلف.'],
+    ['The **Diff** column and the bar at the bottom show the differences, or **Everything matches**.', 'عمود **الفرق** والشريط في الأسفل يعرضان الفروقات، أو **كل شيء مطابق**.', '#sum'],
+    ['Write a **Note (optional)**, for example what was damaged.', 'اكتب **ملاحظة (اختياري)**، مثلًا ما الذي وصل تالفًا.', '#notes'],
+    ['Press **Add photo** to attach up to 3 photos of damaged or missing goods.', 'اضغط **إضافة صورة** لإرفاق حتى 3 صور للبضاعة التالفة أو الناقصة.', '.photos'],
+    ['Press **Confirm receiving**, check the list of differences, and press **Confirm**.', 'اضغط **تأكيد الاستلام**، وراجع قائمة الفروقات، ثم اضغط **تأكيد**.', '#confirm'],
+  ],
+  tips: [
+    ['Confirming cannot be undone — count before you confirm.', 'لا يمكن التراجع عن التأكيد — اعدد قبل أن تؤكد.'],
+    ['Every item needs a whole number; enter 0 for an item that did not arrive.', 'كل صنف يحتاج رقمًا صحيحًا؛ أدخل 0 للصنف الذي لم يصل.'],
+  ],
+});
+
+H('stock', 'BRANCH', {
+  title: ['Stock & Waste', 'المخزون والهدر'],
+  what: [
+    'Count your branch’s stock, record waste, move stock between branches, and see what was used.',
+    'اجرد مخزون فرعك، وسجّل الهدر، وانقل المخزون بين الفروع، واعرف ما استُهلك.',
+  ],
+  steps: [
+    ['Choose a tab: **Stock count**, **Waste**, **Transfers** or **Usage**.', 'اختر تبويبًا: **جرد المخزون**، **الهدر**، **التحويلات**، **الاستهلاك**.', '.seg'],
+    ['**Stock count**: at closing time, enter only the items you counted and press **Save today’s count**.', '**جرد المخزون**: عند الإغلاق أدخل الأصناف التي جردتها فقط واضغط **حفظ جرد اليوم**.', '#csave'],
+    ['**Waste**: fill in the item, **Quantity**, **Reason**, **Date** and an optional **Note** or photo; press **Save waste**.', '**الهدر**: أدخل الصنف و**الكمية** و**السبب** و**التاريخ** و**ملاحظة** أو صورة اختيارية؛ ثم اضغط **حفظ الهدر**.', '#wf'],
+    ['**Transfers**: for stock **Coming to you**, press **Received** or **Refuse**.', '**التحويلات**: للمخزون **قادم إليك** اضغط **مُستلم** أو **رفض**.'],
+    ['To send stock, choose **To branch**, add lines with **+ Add line**, press **Send transfer**; **Cancel** works while it is on its way.', 'لإرسال مخزون اختر **إلى الفرع**، وأضف البنود بـ **+ إضافة بند**، واضغط **إرسال التحويل**؛ ويمكن **إلغاء** التحويل ما دام في الطريق.', '#tsend'],
+    ['**Usage** shows what the branch used between its last two counts.', '**الاستهلاك** يعرض ما استهلكه الفرع بين آخر جردين.'],
+  ],
+  tips: [
+    ['Saving a count again on the same day replaces it. Usage needs at least two counts.', 'حفظ الجرد مرة أخرى في اليوم نفسه يستبدله. والاستهلاك يحتاج جردين على الأقل.'],
+    ['Waste can be dated up to 7 days back; the reason **Other** needs a note. Refusing a transfer needs a reason.', 'يمكن تسجيل الهدر بتاريخ حتى 7 أيام سابقة؛ والسبب **أخرى** يحتاج ملاحظة. ورفض التحويل يحتاج سببًا.'],
+  ],
+});
+
+// ───────────────────────── driver ─────────────────────────
+
+H('_intro', 'DRIVER', {
+  title: ['Driver — how your day works', 'السائق — كيف يسير يومك'],
+  what: [
+    'You load orders at the warehouse and the factory and deliver them to the branches, in order.',
+    'تحمّل الطلبات من المستودع والمصنع وتوصلها إلى الفروع بالترتيب.',
+  ],
+  steps: [
+    ['Open **Today** at the start of your shift to see what to load and where to go.', 'افتح **اليوم** في بداية نوبتك لترى ما تحمّله وإلى أين تذهب.'],
+    ['At each pickup, load the goods and press **✓ Loaded**.', 'عند كل نقطة تحميل، حمّل البضاعة واضغط **✓ تم التحميل**.'],
+    ['Drive to the stops in their numbered order; at each branch press **Delivered to …**.', 'اذهب إلى نقاط التوقف بترتيب أرقامها؛ وعند كل فرع اضغط **تم التوصيل إلى …**.'],
+    ['Check **My Tasks** for other jobs and press **✓ Mark done** when each is finished.', 'راجع **مهامي** للأعمال الأخرى واضغط **✓ تم الإنجاز** عند إنهاء كل منها.'],
+    ['Report a problem in **Maintenance** with **Report a problem**.', 'أبلغ عن أي مشكلة في **الصيانة** عبر **الإبلاغ عن مشكلة**.'],
+    ['Watch the bell and **Messages** for requests.', 'تابع الجرس و**الرسائل** لمعرفة الطلبات.'],
+  ],
+  tips: [
+    ['Press the ? button on any screen to see how it works.', 'اضغط زر ? في أي شاشة لمعرفة طريقة استخدامها.'],
+  ],
+});
+
+H('home', 'DRIVER', {
+  title: ["Today's route", 'مسار اليوم'],
+  what: [
+    'What to load at the warehouse or factory today, and the branches to deliver to, in order.',
+    'ما تحمّله اليوم من المستودع أو المصنع، والفروع التي توصل إليها بالترتيب.',
+  ],
+  steps: [
+    ['If a bar at the top says you have open tasks, press **View tasks**.', 'إذا ظهر شريط في الأعلى بأن لديك مهام مفتوحة، اضغط **عرض المهام**.'],
+    ['**Pick up** cards list the branches and the total of each item to load.', 'بطاقات **التحميل** تعرض الفروع وإجمالي كل صنف للتحميل.'],
+    ['When everything is loaded, press **✓ Loaded**, then **Yes, loaded**; those orders are now on the way.', 'عندما يكتمل التحميل اضغط **✓ تم التحميل** ثم **نعم، تم التحميل**؛ فتصبح هذه الطلبات في الطريق.', '[data-load]'],
+    ['Under **Deliveries**, go to the stops in their numbered order; open a stop to see its items.', 'تحت **التوصيلات** اذهب إلى نقاط التوقف بترتيب أرقامها؛ وافتح التوقف لرؤية أصنافه.'],
+    ['At each branch, press **Delivered to …**, then **Yes, delivered**.', 'عند كل فرع اضغط **تم التوصيل إلى …** ثم **نعم، تم التوصيل**.', '[data-deliver]'],
+    ['Finished stops move to **Delivered today**. Press **Refresh** to see new work.', 'تنتقل النقاط المنتهية إلى **وُصّل اليوم**. اضغط **تحديث** لرؤية عمل جديد.', '#refresh'],
+  ],
+  tips: [
+    ['A stop marked **To load** cannot be delivered before it is loaded at the pickup.', 'التوقف المعلَّم **للتحميل** لا يمكن توصيله قبل تحميله من نقطة الاستلام.'],
+    ['This cannot be undone here. The branch then counts the goods and reports any differences.', 'لا يمكن التراجع عن ذلك هنا. بعدها يعدّ الفرع البضاعة ويبلّغ عن أي فروقات.'],
+  ],
+});
+
+H('tasks', 'DRIVER', {
+  title: ['My Tasks', 'مهامي'],
+  what: [
+    'Jobs the warehouse manager gives you besides deliveries, for example picking something up.',
+    'أعمال يكلّفك بها مدير المستودع إلى جانب التوصيل، مثل إحضار شيء ما.',
+  ],
+  steps: [
+    ['Read each open task: its details, who gave it and when, and its due date (**Overdue** when late).', 'اقرأ كل مهمة مفتوحة: تفاصيلها، ومن كلّفك بها ومتى، وموعدها (**متأخر** عند التأخر).'],
+    ['When it is done, press **✓ Mark done**, add a **Note (optional)**, and press **Mark done**.', 'عند إنجازها اضغط **✓ تم الإنجاز**، وأضف **ملاحظة (اختياري)**، ثم اضغط **تم الإنجاز**.', '[data-done]'],
+    ['**Recently finished** shows your last done or cancelled tasks.', '**المنتهية مؤخرًا** تعرض آخر مهامك المنجزة أو الملغاة.'],
+  ],
+  tips: [
+    ['Only the warehouse manager can give or cancel tasks; they see when you finished each one and your note.', 'مدير المستودع فقط يستطيع إسناد المهام أو إلغاءها؛ ويرى متى أنهيت كل مهمة وملاحظتك.'],
+  ],
+});

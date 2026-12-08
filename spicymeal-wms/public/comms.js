@@ -333,7 +333,7 @@ async function InboxThread(main, { id }) {
     ? `<span>Request from</span> ${plain(t.created_by_name)} · <span>to</span> ${plain(t.to_label)} · <span data-noi18n>${fmtTime(t.created_at)}</span>`
     : `<span>Message from</span> ${plain(t.created_by_name)} · <span>to</span> ${plain(t.to_label)}`;
   main.innerHTML = head(`${subj(t.subject)} ${t.priority === 'URGENT' && t.status === 'OPEN' ? '<span class="badge b-URGENT">Urgent</span>' : ''}`, sub,
-    `<a class="btn" href="#/inbox">${icon('inbox')}<span>All messages</span></a><button class="btn" id="ib-arch">${t.archived ? 'Bring back' : 'Put away'}</button>`)
+    `<a class="btn" href="#/inbox">${icon('inbox')}<span>All messages</span></a><button class="btn" id="ib-arch">${t.archived ? 'Bring back' : 'Put it away'}</button>`)
     + `<div class="ib-layout"><div class="card ib-conv"><div id="rp">${requestPanel(d)}</div>
         <div class="chat" id="chat" aria-live="polite">${chatHtml(d)}</div>
         <form class="composer" id="composer"><textarea class="input" name="body" rows="1" maxlength="4000" placeholder="Write a reply…" aria-label="Reply"></textarea>

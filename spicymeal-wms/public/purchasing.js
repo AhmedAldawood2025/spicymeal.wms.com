@@ -142,7 +142,7 @@ async function PODetail(main, { id }) {
         <td class="num no-print ${l.received > l.quantity ? 'neg' : ''}">${n0(l.received)}</td><td class="num no-print">${l.received >= l.quantity ? '<span class="muted">—</span>' : n0(l.quantity - l.received)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="5" class="num"><b>Total SAR (before VAT)</b></td><td class="num"><b>${sar(po.total_h)}</b></td><td class="no-print" colspan="2"></td></tr></tfoot></table></div>
       ${po.notes ? `<div class="note" style="margin-top:12px">Note: ${esc(po.notes)}</div>` : ''}</div>
-    ${po.receipts.length ? `<div class="card no-print"><div class="card-h"><h2>Deliveries</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Receipt</th><th>Date</th><th>Supplier invoice</th><th class="num">Units</th><th>Received by</th></tr></thead><tbody>
+    ${po.receipts.length ? `<div class="card no-print"><div class="card-h"><h2>Supplier deliveries</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Receipt</th><th>Date</th><th>Supplier invoice</th><th class="num">Units</th><th>Received by</th></tr></thead><tbody>
       ${po.receipts.map((r) => `<tr><td>${fin ? `<a href="#/invoices/${r.id}">Receipt #${r.id}</a>` : `Receipt #${r.id}`}</td><td>${fmtDate(r.received_date)}</td><td>${esc(r.invoice_no || '—')}</td><td class="num">${n0(r.units)}</td><td class="muted">${esc(r.received_by_name)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   </div>`;
   main.addEventListener('click', async (e) => {

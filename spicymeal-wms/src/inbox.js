@@ -114,7 +114,7 @@ function getThread(db, user, tid) {
     thread: { id: t.id, kind: t.kind, subject: t.subject, status: t.status, priority: t.priority, due_date: t.due_date, link: t.link, to_label: t.to_label, created_by: t.created_by, created_by_name: nameOf(db, t.created_by),
       assignee_id: t.assignee_id, assignee_name: nameOf(db, t.assignee_id), created_at: t.created_at, closed_at: t.closed_at, closed_by_name: nameOf(db, t.closed_by), late: isReq && open && t.due_date && t.due_date < today(), archived: !!m.archived },
     members, posts, last_read: m.last_read,
-    can: { reply: true, take: isReq && open && !assigned && !mine, pass: isReq && open && (assigned || mine || !t.assignee_id), done: isReq && open && (assigned || mine || !t.assignee_id), reopen: isReq && !open && (mine || t.closed_by === user.id), cancel: isReq && open && mine, add: true },
+    can: { reply: true, take: isReq && open && !assigned && !mine && !t.assignee_id, /* someone else already on it: the server would refuse */ pass: isReq && open && (assigned || mine || !t.assignee_id), done: isReq && open && (assigned || mine || !t.assignee_id), reopen: isReq && !open && (mine || t.closed_by === user.id), cancel: isReq && open && mine, add: true },
     ...N.counts(db, user),
   };
 }

@@ -491,7 +491,7 @@ The features of the separate "Repay" application are being rebuilt inside the sy
 - **Reminders** are derived on request from due dates and the enabled thresholds (7/3/1 days, due date, overdue); there is no background job and no outbound message. `reminder_reads` only remembers who has seen what.
 - **Alerts** are labelled FACT (not settled, missing invoice, repeated invoice number, differs from fixed amount) or POSSIBLE (≥25% and ≥SAR 100 above the average of earlier invoiced periods; cost center ≥50% and ≥SAR 500 above its three-month average). The screen never calls a POSSIBLE alert an error.
 - **Calendar file** is built in the browser from the same data the page shows.
-- **Not built:** e-mail/SMS/WhatsApp delivery (no authorised integration); a General Manager role (would need a rebuild of the users table; the administrator login reads these screens).
+- **Not built:** e-mail/SMS delivery; WhatsApp came later (§31) and stays off until the owner connects a WhatsApp Business account; a General Manager role (would need a rebuild of the users table; the administrator login reads these screens).
 
 ## 27. Staff list — v16.0 (staff stage 1 of 4)
 
@@ -519,6 +519,25 @@ The workforce-planning work done in a separate application (Python / React / Pos
 - **To look at** is computed from what is stored each time: cashier gaps (evening always; day where the plan says two shifts), open support nights at places with a support priority, kitchen-worker cashier nights with no support (kitchen = the person's recorded jobs include Kitchen), shifts after a leaving date.
 - **Printing** is a browser print of a sheet rendered in the chosen language, independent of the screen language.
 - **Limits:** one day at a time (no swap or bulk edit); notes and the file's own change-log text stay in the language they were written in; the server messages listing problems in a file are English only apart from the common ones.
+
+## 31. Messages, calendar, WhatsApp, the how-to manual and the new look — v19.0
+
+- **Messages and requests** (`src/inbox.js`, `public/comms.js`): conversations between people, teams or everyone in a job.
+  A request has a due date and one owner (the first to press *I'll do it*); only the owner, the asker or — while nobody
+  has taken it — a member can mark it done. Every change is a line in the conversation, so the history stays.
+- **Calendar** (`src/calendar.js`): private, shared-with-people/teams, or everyone. Invitations with Yes / Maybe / No,
+  repeats, reminders through the bell. Requests with a due date appear on the calendar of the people they are for.
+- **WhatsApp** (`src/whatsapp.js`): Meta's official Cloud API only, off by default. Keys live in the server's environment,
+  never in the code or the database. People opt in with their own number. Company-started messages use one approved
+  template; replies are matched to the conversation they answer, and only signed webhook calls are accepted.
+- **How-to manual** (`public/help.js`, `help-src/`, `public/help/<role>.js`): a guide per screen and role in English and
+  Arabic, written from what the code does. `npm run build:help` checks the shape, the Arabic, and that each
+  *Show me* pointer exists in the screen's code. Each role downloads only its own file, and only when Help is opened.
+- **Look** (`public/ui.js`, `public/styles.css`): colour tokens with a dark set (`html[data-theme]`), following the
+  device setting until someone picks; print is always light. *Go to…* (Ctrl K), fade-in screens, loading
+  placeholders, numbers counting up on summary tiles; all motion is switched off for people who ask their device
+  for reduced motion. On phones, the name at the top opens a menu with Password, Notifications, User manual,
+  Go to…, colours and Sign out (before, phones had no link to these screens).
 
 ## 30. Recommendations — NOT built (flagged per brief)
 
