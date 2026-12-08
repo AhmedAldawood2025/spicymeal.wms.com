@@ -163,13 +163,13 @@ async function BankImport(main, _p, query) {
         ${s.date_from ? `<div class="muted"><span>Dates in the file:</span> <span data-noi18n>${fmtDate(s.date_from)} – ${fmtDate(s.date_to)}</span> · <span>${s.date_order === 'MDY' ? 'read as month first' : 'read as day first'}</span></div>` : ''}
         ${s.balance_check ? (s.balance_check.ok ? '<div class="note">The balance column agrees with the amounts on every row.</div>' : `<div class="note warn"><b>The balance column does not agree with the amounts on <span data-noi18n>${s.balance_check.breaks}</span> row(s).</b> <span>Check that money out and money in are not the wrong way round, and that no rows are missing.</span></div>`) : ''}
         ${s.rejected ? '<div class="note warn"><b>Some rows have a problem.</b> <span>They are never imported. Fix the file and upload it again, or go ahead without them.</span></div>' : ''}
-        ${s.duplicate ? '<div class="note"><b>Some rows look the same as a line that is already here, or as another row in this file.</b> <span>They are left out. Tick “Import anyway” only when the bank really made the same payment twice.</span></div>' : ''}
+        ${s.duplicate ? `<div class="note"><b>Some rows look the same as a line that is already here, or as another row in this file.</b> <span>They are left out. Tick “Import anyway” only when the bank really made the same payment twice.</span>${isCfo() ? ' <span>For a line that is already in this account you will be asked for the reason.</span>' : ' <span>A line that is already in this account can be imported again only by the CFO, with a reason.</span>'}</div>` : ''}
         <div class="tbl-wrap" style="max-height:480px;overflow:auto"><table class="t"><thead><tr><th>Row</th><th>Date</th><th>Description</th><th>Reference</th><th class="num">Out (SAR)</th><th class="num">In (SAR)</th><th>Result</th><th>Details</th><th>Skip</th></tr></thead><tbody>
           ${res.rows.map((r, i) => `<tr class="${r.outcome === 'REJECTED' ? 'row-bad' : ''}"><td class="muted">${r.row_number}</td><td>${r.txn_date ? fmtDate(r.txn_date) : `<span class="neg" data-noi18n>${esc(r.raw_date)}</span>`}</td>
             <td data-noi18n>${esc((r.description || '').slice(0, 70))}</td><td data-noi18n>${esc(r.reference || '')}</td><td class="num">${r.direction === 'DEBIT' ? sar(r.amount_h) : ''}</td><td class="num">${r.direction === 'CREDIT' ? sar(r.amount_h) : ''}</td>
             <td><span class="badge ${BK_OUTCOME[r.outcome][1]}">${BK_OUTCOME[r.outcome][0]}</span></td>
             <td>${r.errors.map((x) => `<div class="neg">${esc(x)}</div>`).join('')}${r.duplicate ? `<div class="muted">${r.duplicate.kind === 'EXISTING' ? `<span>Same as</span> <span data-noi18n>${esc(r.duplicate.code)}</span>` : `<span>Same as row</span> <span data-noi18n>${r.duplicate.row_number}</span>`}</div>
-              <label class="row" style="gap:6px"><input type="checkbox" class="bkkeep" data-i="${i}" ${st.rows[i].decision === 'keep' ? 'checked' : ''}><span>Import anyway</span></label>` : ''}</td>
+              ${r.duplicate.kind === 'EXISTING' && !isCfo() ? '<div class="muted">Only the CFO can import this line again.</div>' : `<label class="row" style="gap:6px"><input type="checkbox" class="bkkeep" data-i="${i}" ${st.rows[i].decision === 'keep' ? 'checked' : ''}><span>Import anyway</span></label>`}` : ''}</td>
             <td>${r.duplicate ? '' : `<input type="checkbox" class="bkskip" data-i="${i}" ${st.rows[i].decision === 'skip' ? 'checked' : ''} aria-label="Skip">`}</td></tr>`).join('')}</tbody></table></div>
         <div class="row"><div class="grow"></div><button class="btn" id="bkagain">Check again</button><button class="btn primary" id="bkgo" ${s.imported + s.duplicate_kept ? '' : 'disabled'}><span>Import</span> <span data-noi18n>${s.imported + s.duplicate_kept}</span> <span>bank line(s)</span></button></div></div>` : ''}</div>`;
     $('#tpl', main).onclick = template;
@@ -186,8 +186,8 @@ async function BankImport(main, _p, query) {
     sel('#bkneg', (v) => { st.negative = v; });
     sel('#bkorder', (v) => { st.order = v; });
     $$('.bkmap', main).forEach((e) => { e.onchange = () => { st.map[e.dataset.k] = e.value; }; });
-    const check = (btn, confirm) => busy(btn, async () => {
-      const r = await api('POST', '/api/bank/import', { account_id: Number(st.account), file_name: st.file, sheet_name: st.sheets[st.sheet].name, options: { amount_mode: st.mode, negative_is: st.negative, date_order: st.order }, rows: st.rows, confirm });
+    const check = (btn, confirm, override_reason) => busy(btn, async () => {
+      const r = await api('POST', '/api/bank/import', { account_id: Number(st.account), file_name: st.file, sheet_name: st.sheets[st.sheet].name, options: { amount_mode: st.mode, negative_is: st.negative, date_order: st.order }, rows: st.rows, confirm, override_reason });
       if (r.saved) { toast('Bank statement imported'); location.hash = `#/bank/imports/${r.import_id}`; return; }
       st.result = r; draw(); $('#bkres', main)?.scrollIntoView({ behavior: 'smooth' });
     });
@@ -213,7 +213,12 @@ async function BankImport(main, _p, query) {
     const go = $('#bkgo', main);
     if (go) go.onclick = async () => {
       if (!await modal({ title: 'Import this statement?', body: `<div>${[['Will be imported', s.imported + s.duplicate_kept], ['Left out', s.duplicate + s.skipped + s.rejected]].map(([lab, n]) => `<span>${lab}</span>: <b data-noi18n>${n}</b>`).join(' · ')}</div><div class="muted" style="margin-top:8px">Importing only records what the bank already did. No payment is made and nothing is matched yet.</div>`, ok: 'Import' })) return;
-      check(go, true);
+      let reason;
+      if (s.kept_existing) {
+        reason = await modal({ title: 'Import lines that are already here?', body: `<div><b data-noi18n>${s.kept_existing}</b> <span>line(s) in this file are already in this account. Importing them again records the same bank movement twice.</span></div><div class="muted" style="margin-top:8px">Do this only when the bank really made the same payment twice. The reason is kept with the lines.</div>`, ok: 'Import anyway', okClass: 'danger', input: 'Reason' });
+        if (!reason) return;
+      }
+      check(go, true, reason);
     };
   };
   draw();

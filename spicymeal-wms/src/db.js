@@ -1293,7 +1293,8 @@ const LATE_COLUMNS = {
   payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT'],
   users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
   payment_occurrences: ['alloc_mode TEXT', 'alloc_by INTEGER REFERENCES users(id)', 'alloc_at TEXT', 'invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
-    'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)'],
+    'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)',
+    'alloc_snapshot TEXT', 'alloc_snapshot_at TEXT'],   // the cost-center split kept when the period was first paid (JSON: [{cost_center_id, percent_bp}])
   occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
 };
 function ensureLateColumns(db) {

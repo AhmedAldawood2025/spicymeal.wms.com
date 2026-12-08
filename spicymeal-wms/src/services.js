@@ -29,7 +29,7 @@ function grams(v, field = 'weight') {
   return g;
 }
 
-function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)); }
+function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; } // 2026-02-30 is not a date
 function reqDate(s, field = 'date') { if (!isDate(s)) throw bad(`Invalid ${field}`); return s; }
 function qty(v, field = 'quantity') {
   if (v === '' || v === null || v === undefined) return 0;
