@@ -315,7 +315,7 @@ H("change-requests", "ADMIN", {
   steps: [
     ["Choose **Show** to see requests **Waiting for CFO**, **Approved**, **Rejected**, **Withdrawn** or **All**.","اختر **عرض** لرؤية الطلبات **بانتظار المدير المالي** أو **موافق عليه** أو **مرفوض** أو **مسحوب** أو **الكل**.","#qf"],
     ["Read each request and its reason.","اقرأ كل طلب وسببه."],
-    ["Open the due payment from a request to see it.","افتح الدفعة المستحقة من الطلب لرؤيتها."]
+    ["Open the payment from a request to see it.","افتح الدفعة من الطلب لرؤيتها."]
   ],
   tips: [],
 });

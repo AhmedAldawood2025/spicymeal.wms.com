@@ -490,34 +490,36 @@ H("recurring/new", "ACCOUNTANT CFO", {
     ["Due payments are created ahead automatically. Once payments are recorded, the start date and frequency are locked.","تُنشأ الدفعات المستحقة مسبقًا تلقائيًا. وبعد تسجيل مدفوعات، يُقفل تاريخ البداية والتكرار."]
   ],
 });
-H("recurring/:id/edit", "ACCOUNTANT CFO", {
+H("recurring/:id/edit", "CFO", {
   title: ["Recurring payment","دفعة متكررة"],
-  what: ["Add a recurring payment or change its details.","أضف دفعة متكررة أو عدّل بياناتها."],
+  what: ["Change the details of a recurring payment. Your own changes are made straight away.","عدّل بيانات دفعة متكررة. تغييراتك أنت تُطبَّق فورًا."],
   steps: [
     ["Fill in the **Payment name**, **Category** and **Subcategory**.","املأ **اسم الدفعة** و**الفئة** و**الفئة الفرعية**.","#rpf"],
     ["Choose who is paid: a supplier, or type a name; add the **Account / contract number**.","اختر المدفوع له: مورد، أو اكتب اسمًا؛ وأضف **رقم الحساب / العقد**."],
     ["Choose the type, **Fixed** or **Variable**, and type the amount; for variable bills it is an estimate.","اختر النوع **ثابتة** أو **متغيرة**، واكتب المبلغ؛ وفي المتغيرة يكون تقديريًا."],
     ["Choose **How often**, the **First due date** and, if needed, the **Last date (optional)**.","اختر **التكرار** و**أول تاريخ استحقاق**، وعند الحاجة **آخر تاريخ (اختياري)**."],
     ["Choose the **Cost center** and **Payment method**, and add a **Description** or **Notes**.","اختر **مركز التكلفة** و**طريقة الدفع**، وأضف **الوصف** أو **ملاحظات**."],
-    ["Press **Add recurring payment** or **Save changes**, or **Cancel**.","اضغط **إضافة دفعة متكررة** أو **حفظ التغييرات**، أو **إلغاء**."]
+    ["Press **Save changes**, or **Cancel**.","اضغط **حفظ التغييرات**، أو **إلغاء**."]
   ],
   tips: [
-    ["If the first due date is in the past, you can tick the box to also create the past periods.","إذا كان أول تاريخ استحقاق في الماضي، يمكنك تفعيل الخيار لإنشاء الفترات السابقة أيضًا."],
+    ["Changes the accountant asks for wait for you on **Change Requests** and at the top of the payment's page.","التغييرات التي يطلبها المحاسب تنتظرك في **طلبات التغيير** وأعلى صفحة الدفعة."],
     ["Due payments are created ahead automatically. Once payments are recorded, the start date and frequency are locked.","تُنشأ الدفعات المستحقة مسبقًا تلقائيًا. وبعد تسجيل مدفوعات، يُقفل تاريخ البداية والتكرار."]
   ],
 });
-H("recurring/:id", "ACCOUNTANT CFO", {
+H("recurring/:id", "CFO", {
   title: ["Recurring payment","دفعة متكررة"],
-  what: ["One recurring payment: its details, its due periods, its cost center split and its documents.","دفعة متكررة واحدة: بياناتها وفترات استحقاقها وتوزيعها على مراكز التكلفة ووثائقها."],
+  what: ["One recurring payment: its details, its due periods, its cost center split and its documents — and the changes the accountant asked for.","دفعة متكررة واحدة: بياناتها وفترات استحقاقها وتوزيعها على مراكز التكلفة ووثائقها — والتغييرات التي طلبها المحاسب."],
   steps: [
-    ["Press **Edit** to change the details.","اضغط **تعديل** لتغيير البيانات."],
+    ["A change the accountant asked for shows at the top with what it changes: press **Approve**, or **Reject** with a reason.","يظهر التغيير الذي طلبه المحاسب في الأعلى مع ما سيغيّره: اضغط **موافقة**، أو **رفض** مع السبب."],
+    ["Press **Edit** to change the details yourself; it is saved straight away.","اضغط **تعديل** لتغيير البيانات بنفسك؛ ويُحفظ فورًا."],
     ["Press **Switch off** and give a reason to stop it, or **Switch on again**.","اضغط **إيقاف** واذكر السبب لإيقافها، أو **إعادة التشغيل**.","#tog"],
-    ["Press **Add a due payment by hand** for an extra period.","اضغط **إضافة دفعة مستحقة يدويًا** لفترة إضافية.","#addo"],
     ["Press **Split across cost centers** or **Change the split**, set the shares to total 100%, then **Save the split**; or **Remove the split**.","اضغط **التوزيع على مراكز التكلفة** أو **تغيير التوزيع**، واجعل الحصص 100%، ثم **حفظ التوزيع**؛ أو **إزالة التوزيع**.","#aledit"],
+    ["Press **Add a due payment by hand** for an extra period.","اضغط **إضافة دفعة مستحقة يدويًا** لفترة إضافية.","#addo"],
     ["Under **Documents**, press **Attach a file** for a contract.","في **الوثائق**، اضغط **إرفاق ملف** لإضافة العقد.","#fadd"],
     ["Tap a due period to open it, or press **All recurring payments** to go back.","اضغط فترة استحقاق لفتحها، أو **كل المدفوعات المتكررة** للعودة."]
   ],
   tips: [
+    ["Approving checks everything again. If the payment changed since the request was sent, approving is refused — reject it, and the accountant sends a new one.","الموافقة تتحقق من كل شيء من جديد. وإذا تغيّرت الدفعة بعد إرسال الطلب، تُرفض الموافقة — ارفض الطلب ويرسل المحاسب طلبًا جديدًا."],
     ["Switching off keeps the history and removes only future periods not yet touched.","الإيقاف يحفظ السجل ويحذف الفترات المستقبلية التي لم تُستخدم فقط."],
     ["Files: PDF, JPEG or PNG up to 5 MB. A removed file stays on record.","الملفات: PDF أو JPEG أو PNG حتى 5 ميجابايت. والملف المُزال يبقى في السجل."]
   ],
@@ -555,14 +557,18 @@ H("due-payments/:id", "CFO", {
 });
 H("change-requests", "CFO", {
   title: ["Change Requests","طلبات التغيير"],
-  what: ["Requests from the accountant to adjust an amount, cancel a due payment or reverse a payment.","طلبات المحاسب لتعديل مبلغ أو إلغاء دفعة مستحقة أو عكس دفعة."],
+  what: ["Requests from the accountant: to change a recurring payment (its details, switching it off or on, its cost-center split), or to adjust, cancel or reverse a due payment.","طلبات المحاسب: لتغيير دفعة متكررة (بياناتها أو إيقافها أو تشغيلها أو توزيعها على مراكز التكلفة)، أو لتعديل دفعة مستحقة أو إلغائها أو عكسها."],
   steps: [
     ["Choose **Show** to see requests **Waiting for CFO**, **Approved**, **Rejected**, **Withdrawn** or **All**.","اختر **عرض** لرؤية الطلبات **بانتظار المدير المالي** أو **موافق عليه** أو **مرفوض** أو **مسحوب** أو **الكل**.","#qf"],
-    ["Read the request and open the due payment if needed.","اقرأ الطلب وافتح الدفعة المستحقة عند الحاجة."],
+    ["Read the request: a change to the details shows each field as it is now → as asked.","اقرأ الطلب: تغيير البيانات يعرض كل حقل كما هو الآن ← كما طُلب."],
+    ["Open the payment from the request if you need to see more.","افتح الدفعة من الطلب إذا احتجت إلى رؤية المزيد."],
     ["Press **Approve**; the change is made straight away.","اضغط **موافقة**؛ ويتم التغيير فورًا."],
     ["Or press **Reject** and write the reason.","أو اضغط **رفض** واكتب السبب."]
   ],
-  tips: [],
+  tips: [
+    ["You are told about each new request in your notifications (and on WhatsApp if you switched it on).","تُبلَّغ بكل طلب جديد في إشعاراتك (وعلى واتساب إذا فعّلته)."],
+    ["Approving checks everything again. A request that no longer fits — the payment changed, or a cost center was switched off — can only be rejected.","الموافقة تتحقق من كل شيء من جديد. والطلب الذي لم يعد مناسبًا — تغيّرت الدفعة أو أُوقف مركز تكلفة — لا يمكن إلا رفضه."]
+  ],
 });
 H("cost-centers", "ACCOUNTANT CFO", {
   title: ["Cost Centers","مراكز التكلفة"],

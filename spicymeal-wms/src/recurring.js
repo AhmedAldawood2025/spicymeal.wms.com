@@ -467,6 +467,9 @@ function getRecurring(db, user, rid) {
   d.schedule_locked = hasHistory(db, d.id);
   d.upcoming_dates = d.active ? scheduleBetween(d, t, addDays(t, 366 * 3), 6) : [];
   d.can_edit = [ACC, CFO].includes(user.role); d.can_reverse = user.role === CFO;
+  // changes to the whole payment that accounts asked for (the requests of one due period are on that period)
+  d.requests = crRows(db, 'WHERE q.recurring_payment_id=? AND q.occurrence_id IS NULL ORDER BY q.id DESC', d.id);
+  d.can_decide = user.role === CFO; d.needs_approval = user.role === ACC; d.me = user.id;
   d.files = filesOf(db, 'recurring_payment_id', d.id);
   d.today = t;
   return d;
@@ -488,64 +491,83 @@ function createRecurring(db, user, body) {
     return { id: rid, code, occurrences_created: made };
   });
 }
+const getRp = (db, rid) => { const d = db.prepare('SELECT * FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment')); if (!d) throw notFound('Recurring payment not found'); return d; };
+const differs = (f, cur) => DEF_FIELDS.filter((k) => (f[k] ?? null) !== (cur[k] ?? null));
+// Accounts send changes to a recurring payment to the CFO; the CFO's own changes are made straight away.
 function updateRecurring(db, user, rid, body) {
   finOnly(user);
   return db.tx(() => {
-    const cur = db.prepare('SELECT * FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
-    if (!cur) throw notFound('Recurring payment not found');
+    const cur = getRp(db, rid);
     const f = readDefinition(db, body, cur);
-    const changed = DEF_FIELDS.filter((k) => (f[k] ?? null) !== (cur[k] ?? null));
+    const changed = differs(f, cur);
     if (!changed.length) return { id: cur.id, changed: 0 };
-    const t = today();
-    let generate_from = cur.generate_from;
-    // past periods only where they were asked for: from the new start when history was entered, else from when it was set up
-    if (changed.includes('start_date')) generate_from = f.start_date >= t || cur.generate_from === cur.start_date || f.start_date > cur.generate_from ? f.start_date : cur.generate_from;
-    const d = { ...cur, ...f, generate_from };
-    // New dates re-plan every untouched period of an active payment, past ones included, so no period is ever there twice.
-    const newDates = changed.some((k) => SCHEDULE_FIELDS.includes(k));
-    const from = cur.active && (newDates || changed.includes('end_date')) && cur.start_date < t ? cur.start_date : t;
-    if (newDates) {
-      // a period that already has a payment, an invoice or another change is never removed, so it must still fit the new dates
-      const touched = db.prepare(`SELECT o.code, o.scheduled_date, o.cancelled, o.user_modified, o.actual_amount_h IS NOT NULL AS invoice, o.alloc_mode IS NOT NULL AS split,
-          EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id) AS paid, EXISTS (SELECT 1 FROM occurrence_adjustments a WHERE a.occurrence_id=o.id) AS adjusted
-        FROM payment_occurrences o WHERE o.recurring_payment_id=? AND o.origin='SCHEDULE' AND o.scheduled_date>=? AND NOT (${UNTOUCHED}) ORDER BY o.scheduled_date`).all(cur.id, from);
-      const fits = touched.length ? new Set(scheduleBetween({ ...d, end_date: null }, from, touched.at(-1).scheduled_date)) : new Set();
-      const out = touched.filter((o) => !fits.has(o.scheduled_date));
-      if (out.length) {
-        const why = (o) => (o.paid ? 'a payment is recorded' : o.invoice ? 'its invoice is recorded' : o.adjusted ? 'its amount was adjusted' : o.cancelled ? 'it was cancelled' : o.split ? 'it has its own cost-center split' : o.user_modified ? 'it was changed by hand' : 'a document or a request is attached to it');
-        throw conflict(`The start date and frequency cannot change this way. These due periods would no longer fit the new dates: ${out.slice(0, 5).map((o) => `${o.code} (${o.scheduled_date}: ${why(o)})`).join('; ')}${out.length > 5 ? ` and ${out.length - 5} more` : ''}. Keep the old dates, or switch this payment off and add a new recurring payment.`);
-      }
+    if (user.role === ACC) {
+      planEdit(db, cur, f, changed); // says now if the new dates cannot work, instead of when the CFO approves
+      const pick = (o) => Object.fromEntries(changed.map((k) => [k, o[k] ?? null]));
+      return { id: cur.id, changed: changed.length, request_id: askCfo(db, user, cur, 'RECURRING_EDIT', body.reason, { before: pick(cur), after: pick(f) }, changed) };
     }
-    db.prepare(`UPDATE recurring_payments SET ${DEF_FIELDS.map((k) => `${k}=?`).join(', ')}, generate_from=?, updated_at=? WHERE id=?`).run(...DEF_FIELDS.map((k) => f[k]), generate_from, now(), cur.id);
-    refreshFuture(db, d, from);
-    const show = (k, v) => (k === 'expected_amount_h' ? `SAR ${sar(v)}` : v ?? '—');
-    audit(db, user, 'RECURRING_CHANGED', 'recurring_payment', cur.id, `Recurring payment ${cur.code}: ${changed.map((k) => `${k.replace(/_h$|_id$/, '').replace(/_/g, ' ')} ${show(k, cur[k])} → ${show(k, f[k])}`).join('; ')}`,
-      { before: Object.fromEntries(changed.map((k) => [k, cur[k]])), after: Object.fromEntries(changed.map((k) => [k, f[k]])) });
+    applyEdit(db, user, cur, f, changed);
     return { id: cur.id, changed: changed.length };
   });
+}
+// The new values, checked against the periods already worked on: checked when accounts ask, and again when the CFO approves.
+function planEdit(db, cur, f, changed) {
+  const t = today();
+  let generate_from = cur.generate_from;
+  // past periods only where they were asked for: from the new start when history was entered, else from when it was set up
+  if (changed.includes('start_date')) generate_from = f.start_date >= t || cur.generate_from === cur.start_date || f.start_date > cur.generate_from ? f.start_date : cur.generate_from;
+  const d = { ...cur, ...f, generate_from };
+  // New dates re-plan every untouched period of an active payment, past ones included, so no period is ever there twice.
+  const newDates = changed.some((k) => SCHEDULE_FIELDS.includes(k));
+  const from = cur.active && (newDates || changed.includes('end_date')) && cur.start_date < t ? cur.start_date : t;
+  if (newDates) {
+    // a period that already has a payment, an invoice or another change is never removed, so it must still fit the new dates
+    const touched = db.prepare(`SELECT o.code, o.scheduled_date, o.cancelled, o.user_modified, o.actual_amount_h IS NOT NULL AS invoice, o.alloc_mode IS NOT NULL AS split,
+        EXISTS (SELECT 1 FROM occurrence_payments p WHERE p.occurrence_id=o.id) AS paid, EXISTS (SELECT 1 FROM occurrence_adjustments a WHERE a.occurrence_id=o.id) AS adjusted
+      FROM payment_occurrences o WHERE o.recurring_payment_id=? AND o.origin='SCHEDULE' AND o.scheduled_date>=? AND NOT (${UNTOUCHED}) ORDER BY o.scheduled_date`).all(cur.id, from);
+    const fits = touched.length ? new Set(scheduleBetween({ ...d, end_date: null }, from, touched.at(-1).scheduled_date)) : new Set();
+    const out = touched.filter((o) => !fits.has(o.scheduled_date));
+    if (out.length) {
+      const why = (o) => (o.paid ? 'a payment is recorded' : o.invoice ? 'its invoice is recorded' : o.adjusted ? 'its amount was adjusted' : o.cancelled ? 'it was cancelled' : o.split ? 'it has its own cost-center split' : o.user_modified ? 'it was changed by hand' : 'a document or a request is attached to it');
+      throw conflict(`The start date and frequency cannot change this way. These due periods would no longer fit the new dates: ${out.slice(0, 5).map((o) => `${o.code} (${o.scheduled_date}: ${why(o)})`).join('; ')}${out.length > 5 ? ` and ${out.length - 5} more` : ''}. Keep the old dates, or switch this payment off and add a new recurring payment.`);
+    }
+  }
+  return { d, from, generate_from };
+}
+const askedBy = (name) => (name ? ` (asked by ${name})` : '');
+function applyEdit(db, user, cur, f, changed, asker = null) {
+  const { d, from, generate_from } = planEdit(db, cur, f, changed);
+  db.prepare(`UPDATE recurring_payments SET ${DEF_FIELDS.map((k) => `${k}=?`).join(', ')}, generate_from=?, updated_at=? WHERE id=?`).run(...DEF_FIELDS.map((k) => f[k]), generate_from, now(), cur.id);
+  refreshFuture(db, d, from);
+  const show = (k, v) => (k === 'expected_amount_h' ? `SAR ${sar(v)}` : v ?? '—');
+  audit(db, user, 'RECURRING_CHANGED', 'recurring_payment', cur.id, `Recurring payment ${cur.code}: ${changed.map((k) => `${k.replace(/_h$|_id$/, '').replace(/_/g, ' ')} ${show(k, cur[k])} → ${show(k, f[k])}`).join('; ')}${askedBy(asker)}`,
+    { before: Object.fromEntries(changed.map((k) => [k, cur[k]])), after: Object.fromEntries(changed.map((k) => [k, f[k]])) });
 }
 // Switching off keeps every past period and payment; only future periods nobody touched are removed.
 function setRecurringActive(db, user, rid, body) {
   finOnly(user);
   return db.tx(() => {
-    const cur = db.prepare('SELECT * FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
-    if (!cur) throw notFound('Recurring payment not found');
+    const cur = getRp(db, rid);
     const active = body.active ? 1 : 0;
     if (active === cur.active) return { id: cur.id, active };
-    if (!active) {
-      const reason = text(body.reason, 'Reason', 300, true);
-      db.prepare('UPDATE recurring_payments SET active=0, deactivated_at=?, deactivated_by=?, deactivate_reason=?, updated_at=? WHERE id=?').run(now(), user.id, reason, now(), cur.id);
-      refreshFuture(db, { ...cur, active: 0 });
-      audit(db, user, 'RECURRING_OFF', 'recurring_payment', cur.id, `Recurring payment ${cur.code} ${cur.name} switched off: ${reason}`);
-    } else {
-      const t = today();
-      const generate_from = cur.generate_from > t ? cur.generate_from : t;
-      db.prepare('UPDATE recurring_payments SET active=1, deactivated_at=NULL, deactivated_by=NULL, deactivate_reason=NULL, generate_from=?, updated_at=? WHERE id=?').run(generate_from, now(), cur.id);
-      generateFor(db, { ...cur, active: 1, generate_from });
-      audit(db, user, 'RECURRING_ON', 'recurring_payment', cur.id, `Recurring payment ${cur.code} ${cur.name} switched on again`);
-    }
+    const reason = text(body.reason, 'Reason', 300, !active || user.role === ACC);
+    if (user.role === ACC) return { id: cur.id, active: cur.active, request_id: askCfo(db, user, cur, active ? 'RECURRING_ON' : 'RECURRING_OFF', reason) };
+    switchActive(db, user, cur, active, reason);
     return { id: cur.id, active };
   });
+}
+function switchActive(db, user, cur, active, reason, asker = null) {
+  if (!active) {
+    db.prepare('UPDATE recurring_payments SET active=0, deactivated_at=?, deactivated_by=?, deactivate_reason=?, updated_at=? WHERE id=?').run(now(), user.id, reason, now(), cur.id);
+    refreshFuture(db, { ...cur, active: 0 });
+    audit(db, user, 'RECURRING_OFF', 'recurring_payment', cur.id, `Recurring payment ${cur.code} ${cur.name} switched off: ${reason}${askedBy(asker)}`);
+  } else {
+    const t = today();
+    const generate_from = cur.generate_from > t ? cur.generate_from : t;
+    db.prepare('UPDATE recurring_payments SET active=1, deactivated_at=NULL, deactivated_by=NULL, deactivate_reason=NULL, generate_from=?, updated_at=? WHERE id=?').run(generate_from, now(), cur.id);
+    generateFor(db, { ...cur, active: 1, generate_from });
+    audit(db, user, 'RECURRING_ON', 'recurring_payment', cur.id, `Recurring payment ${cur.code} ${cur.name} switched on again${askedBy(asker)}`);
+  }
 }
 
 // ───────────────────────── occurrences: changes ─────────────────────────
@@ -768,15 +790,60 @@ function addAdjustment(db, user, occId, body) {
 }
 
 // ───────────────────────── change requests: accounts ask, the CFO decides ─────────────────────────
-const CR_SELECT = `SELECT q.*, r.name AS requested_by_name, u.name AS decided_by_name, o.code AS occ_code, o.due_date, rp.name AS payment_name, p.amount_h AS payment_amount_h, p.paid_date AS payment_date
-  FROM change_requests q JOIN users r ON r.id=q.requested_by LEFT JOIN users u ON u.id=q.decided_by JOIN payment_occurrences o ON o.id=q.occurrence_id
-  JOIN recurring_payments rp ON rp.id=o.recurring_payment_id LEFT JOIN occurrence_payments p ON p.id=q.payment_id`;
+// A request is for one due period (adjust its amount, reverse a payment, cancel it) or for a whole recurring payment
+// (change its details, switch it off or on, change its cost-center split). Nothing changes until the CFO approves,
+// and everything is checked again at that moment, because things may have changed since accounts asked.
+const CR_SELECT = `SELECT q.*, r.name AS requested_by_name, u.name AS decided_by_name, o.code AS occ_code, o.due_date, rp.id AS rp_id, rp.code AS rp_code, rp.name AS payment_name,
+    p.amount_h AS payment_amount_h, p.paid_date AS payment_date
+  FROM change_requests q JOIN users r ON r.id=q.requested_by LEFT JOIN users u ON u.id=q.decided_by LEFT JOIN payment_occurrences o ON o.id=q.occurrence_id
+  JOIN recurring_payments rp ON rp.id=COALESCE(q.recurring_payment_id, o.recurring_payment_id) LEFT JOIN occurrence_payments p ON p.id=q.payment_id`;
+const CR_ASK = { ADJUSTMENT: 'adjust the amount of', PAYMENT_REVERSAL: 'reverse a payment on', CANCEL: 'cancel', RECURRING_EDIT: 'change the details of',
+  RECURRING_OFF: 'switch off', RECURRING_ON: 'switch on again', RECURRING_SPLIT: 'change the cost-center split of' };
+const CR_SAY = { RECURRING_EDIT: 'change its details', RECURRING_OFF: 'switch it off', RECURRING_ON: 'switch it on again', RECURRING_SPLIT: 'change its cost-center split' };
+const fieldName = (k) => k.replace(/_h$|_id$/, '').replace(/_/g, ' ');
+const parseJson = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+// What a request for a whole recurring payment would change — with names instead of ids, for the screens.
+function crShow(db) {
+  const cat = db.prepare('SELECT name_en, name_ar FROM expense_categories WHERE id=?'), sup = db.prepare('SELECT supplier_name FROM suppliers WHERE id=?'), cc = db.prepare('SELECT code, name FROM cost_centers WHERE id=?');
+  const val = (k, v) => {
+    if (v == null || v === '') return null;
+    if (k === 'category_id' || k === 'subcategory_id') { const c = cat.get(v); return c ? { en: c.name_en, ar: c.name_ar } : String(v); }
+    if (k === 'supplier_id') return sup.get(v)?.supplier_name ?? String(v);
+    if (k === 'cost_center_id') { const c = cc.get(v); return c ? `${c.code} · ${c.name}` : String(v); }
+    return v;
+  };
+  const split = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ code: cc.get(r.cost_center_id)?.code || '?', percent_bp: r.percent_bp }));
+  return (q) => {
+    const det = parseJson(q.details);
+    delete q.details;
+    if (q.type === 'RECURRING_EDIT' && det?.after) q.changes = DEF_FIELDS.filter((k) => k in det.after).map((k) => ({ k, before: val(k, det.before?.[k]), after: val(k, det.after[k]) }));
+    if (q.type === 'RECURRING_SPLIT' && det) q.split = { before: split(det.before), after: split(det.after) };
+    return q;
+  };
+}
+const crRows = (db, tail, ...p) => db.prepare(`${CR_SELECT} ${tail}`).all(...p).map(crShow(db));
 const pendingChanges = (db) => db.prepare("SELECT COUNT(*) n FROM change_requests WHERE status='PENDING'").get().n;
 function listChanges(db, user, { status = 'PENDING' } = {}) {
   canSee(user);
   const st = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'].includes(status) ? status : null;
-  return { status: st || 'ALL', rows: db.prepare(`${CR_SELECT} ${st ? 'WHERE q.status=?' : ''} ORDER BY q.id DESC LIMIT 300`).all(...(st ? [st] : [])),
+  return { status: st || 'ALL', rows: crRows(db, `${st ? 'WHERE q.status=?' : ''} ORDER BY q.id DESC LIMIT 300`, ...(st ? [st] : [])),
     pending: pendingChanges(db), can_decide: user.role === CFO, me: user.id };
+}
+// The CFO hears about every request and the person who asked hears the answer — in the app, and on WhatsApp for whoever
+// switched that on. The notification names the payment's reference only: never an amount or a reason.
+const crLink = (q) => (q.occurrence_id ? `#/due-payments/${q.occurrence_id}` : `#/recurring/${q.recurring_payment_id}`);
+function tellCfo(db, user, q, code) {
+  const to = db.prepare("SELECT id FROM users WHERE role=? AND active=1").all(CFO).map((u) => u.id);
+  require('./notify').notify(db, to, { kind: 'REQUEST', title: `${user.name} asks for your approval: ${CR_ASK[q.type]} ${code}`, body: 'Open it to approve or reject.', link: crLink(q) }, user);
+}
+function askCfo(db, user, rp, type, reasonIn, details = null, fields = null) {
+  const reason = text(reasonIn, 'Reason', 300, true);
+  if (db.prepare("SELECT 1 FROM change_requests WHERE status='PENDING' AND type=? AND recurring_payment_id=? AND occurrence_id IS NULL").get(type, rp.id)) throw conflict('A request for this is already waiting for the CFO. Withdraw it first to send a different one.');
+  const qid = lastId(db.prepare('INSERT INTO change_requests (type, recurring_payment_id, details, reason, requested_by, requested_at) VALUES (?,?,?,?,?,?)')
+    .run(type, rp.id, details ? JSON.stringify(details) : null, reason, user.id, now()));
+  audit(db, user, 'CHANGE_REQUESTED', 'recurring_payment', rp.id, `Recurring payment ${rp.code} ${rp.name}: asked the CFO to ${CR_SAY[type]}${fields ? ` (${fields.map(fieldName).join(', ')})` : ''}: ${reason}`, details);
+  tellCfo(db, user, { type, recurring_payment_id: rp.id }, rp.code);
+  return qid;
 }
 function requestChange(db, user, body) {
   if (user.role !== ACC) throw new AppError(403, 'Requests are raised by accounts. The CFO makes the change directly.');
@@ -792,10 +859,25 @@ function requestChange(db, user, body) {
       if (o.paid_h > 0) throw conflict('Money is already paid against this period. Ask for the payment to be reversed first.');
     }
     if (type !== 'ADJUSTMENT' && db.prepare("SELECT 1 FROM change_requests WHERE status='PENDING' AND type=? AND occurrence_id=? AND COALESCE(payment_id,0)=?").get(type, o.id, payment?.id || 0)) throw conflict('A request for this is already waiting for the CFO');
-    const qid = lastId(db.prepare('INSERT INTO change_requests (type, occurrence_id, payment_id, amount_h, reason, requested_by, requested_at) VALUES (?,?,?,?,?,?,?)').run(type, o.id, payment?.id ?? null, amount, reason, user.id, now()));
+    const qid = lastId(db.prepare('INSERT INTO change_requests (type, occurrence_id, recurring_payment_id, payment_id, amount_h, reason, requested_by, requested_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(type, o.id, o.recurring_payment_id, payment?.id ?? null, amount, reason, user.id, now()));
     audit(db, user, 'CHANGE_REQUESTED', 'payment_occurrence', o.id, `${o.code} (${o.name}): ${{ ADJUSTMENT: `asked to ${amount < 0 ? 'reduce' : 'increase'} the amount by SAR ${sar(Math.abs(amount || 0))}`, PAYMENT_REVERSAL: `asked to reverse the payment of SAR ${sar(payment?.amount_h || 0)}`, CANCEL: 'asked to cancel this due payment' }[type]}: ${reason}`);
+    tellCfo(db, user, { type, occurrence_id: o.id }, o.code);
     return { id: qid };
   });
+}
+// A change to the details, approved: only if the fields it changes are still what they were when accounts asked,
+// and only if the new values still pass every check (a category or cost center may have been switched off since).
+function approveEdit(db, user, cur, det, asker) {
+  if (!det?.after || !det.before) throw conflict('This request cannot be read. Reject it; accounts can send it again.');
+  const keys = DEF_FIELDS.filter((k) => k in det.after);
+  const moved = keys.filter((k) => (cur[k] ?? null) !== (det.before[k] ?? null));
+  if (moved.length) throw conflict(`This recurring payment was changed after the request was sent (${moved.map(fieldName).join(', ')}). Reject this request; accounts can send a new one.`);
+  const merged = { ...Object.fromEntries(DEF_FIELDS.map((k) => [k, cur[k]])), ...Object.fromEntries(keys.map((k) => [k, det.after[k]])) };
+  const f = readDefinition(db, { ...merged, expected_amount: (merged.expected_amount_h / 100).toFixed(2) }, cur);
+  const changed = differs(f, cur);
+  if (!changed.length) throw conflict('The payment already has these details. Reject this request.');
+  applyEdit(db, user, cur, f, changed, asker);
 }
 function decideChange(db, user, reqId, body) {
   if (user.role !== CFO) throw new AppError(403, 'Only the CFO decides these requests');
@@ -807,9 +889,18 @@ function decideChange(db, user, reqId, body) {
     const approve = oneOf(body.decision, ['APPROVE', 'REJECT'], 'decision') === 'APPROVE';
     const note = text(body.note, 'Note', 300);
     if (!approve && !note) throw bad('Give a reason for rejecting the request');
-    const o = getOcc(db, q.occurrence_id);
+    const whole = q.type.startsWith('RECURRING_');
+    const o = whole ? null : getOcc(db, q.occurrence_id);
+    const rp = getRp(db, whole ? q.recurring_payment_id : o.recurring_payment_id);
     if (approve) { // checked again now: things may have changed since it was asked
-      if (q.type === 'ADJUSTMENT') {
+      const asker = db.prepare('SELECT name FROM users WHERE id=?').get(q.requested_by)?.name;
+      if (q.type === 'RECURRING_EDIT') approveEdit(db, user, rp, parseJson(q.details), asker);
+      else if (q.type === 'RECURRING_OFF' || q.type === 'RECURRING_ON') {
+        const on = q.type === 'RECURRING_ON' ? 1 : 0;
+        if (rp.active === on) throw conflict(on ? 'This recurring payment is already switched on' : 'This recurring payment is already switched off');
+        switchActive(db, user, rp, on, q.reason, asker);
+      } else if (q.type === 'RECURRING_SPLIT') require('./allocation').approveSplit(db, user, rp, parseJson(q.details), asker);
+      else if (q.type === 'ADJUSTMENT') {
         if (o.cancelled) throw conflict('This due payment is cancelled');
         if (o.estimated) throw conflict('Record the invoice first — this period has no invoice any more, so its amount is only an estimate and cannot be adjusted');
         if (o.payable_h + q.amount_h < 0 || o.payable_h + q.amount_h < o.paid_h) throw conflict('The adjusted amount cannot be lower than what is already paid');
@@ -822,7 +913,9 @@ function decideChange(db, user, reqId, body) {
       }
     }
     db.prepare('UPDATE change_requests SET status=?, decided_by=?, decided_at=?, decision_note=? WHERE id=?').run(approve ? 'APPROVED' : 'REJECTED', user.id, now(), note, q.id);
-    audit(db, user, approve ? 'CHANGE_APPROVED' : 'CHANGE_REJECTED', 'payment_occurrence', o.id, `${o.code} (${o.name}): request ${approve ? 'approved' : 'rejected'}${note ? `: ${note}` : ''}`);
+    audit(db, user, approve ? 'CHANGE_APPROVED' : 'CHANGE_REJECTED', whole ? 'recurring_payment' : 'payment_occurrence', whole ? rp.id : o.id,
+      `${whole ? rp.code : o.code} (${rp.name}): request to ${whole ? CR_SAY[q.type] : CR_ASK[q.type].replace(/ (of|on)$/, '')} ${approve ? 'approved' : 'rejected'}${note ? `: ${note}` : ''}`);
+    require('./notify').notify(db, [q.requested_by], { kind: 'REQUEST_UPDATE', title: `${user.name} ${approve ? 'approved' : 'rejected'} your request: ${CR_ASK[q.type]} ${whole ? rp.code : o.code}`, link: crLink(q) }, user);
     return { id: q.id, status: approve ? 'APPROVED' : 'REJECTED' };
   });
 }
@@ -833,7 +926,7 @@ function withdrawChange(db, user, reqId) {
   if (q.status !== 'PENDING') throw conflict('This request has already been decided');
   if (q.requested_by !== user.id) throw new AppError(403, 'Only the person who raised a request can withdraw it');
   db.prepare("UPDATE change_requests SET status='WITHDRAWN', decided_at=? WHERE id=?").run(now(), q.id);
-  audit(db, user, 'CHANGE_WITHDRAWN', 'payment_occurrence', q.occurrence_id, `Request withdrawn: ${q.reason}`);
+  audit(db, user, 'CHANGE_WITHDRAWN', q.occurrence_id ? 'payment_occurrence' : 'recurring_payment', q.occurrence_id || q.recurring_payment_id, `Request withdrawn: ${q.reason}`);
   return { id: q.id };
 }
 
@@ -891,5 +984,5 @@ module.exports = {
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
   saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,
-  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT, monthlyCommitment, weekStart, reminderSettings, REMINDER_KEYS, RP_SELECT, keepPaidSplits },
+  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT, monthlyCommitment, weekStart, reminderSettings, REMINDER_KEYS, RP_SELECT, keepPaidSplits, askCfo, getRp },
 };

@@ -939,6 +939,12 @@ kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; border
 }
 @media print { .quick, .quick-bg { display: none !important; } .main.enter > * { animation: none !important; } }
 [dir="rtl"] .out-btn svg, [dir="rtl"] .quick-opt small { transform: scaleX(-1); }
+/* "before → after" in a change request reads the other way in Arabic */
+.arr { display: inline-block; color: var(--ink-3); }
+[dir="rtl"] .arr { transform: scaleX(-1); }
+.cr-ch + .cr-ch { margin-top: 2px; }
+.cr-pend { flex-wrap: wrap; }
+.cr-pend > .grow { flex: 1 1 260px; min-width: 0; }
 
 /* the phone menu under the name */
 .topbar button.who { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; color: #ffe3e7; cursor: pointer; min-width: 0; }

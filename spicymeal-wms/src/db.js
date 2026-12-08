@@ -598,10 +598,12 @@ CREATE TABLE IF NOT EXISTS occurrence_adjustments (
 CREATE INDEX IF NOT EXISTS ix_occadj ON occurrence_adjustments(occurrence_id);
 CREATE TRIGGER IF NOT EXISTS occadj_no_delete BEFORE DELETE ON occurrence_adjustments
 BEGIN SELECT RAISE(ABORT, 'adjustments are never deleted'); END;
+-- Accounts ask, the CFO decides: a change to one due period (adjust, reverse a payment, cancel), or to a whole
+-- recurring payment (its details, switching it off or on, its cost-center split — the new values are kept in details).
 CREATE TABLE IF NOT EXISTS change_requests (
   id INTEGER PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL')),
-  occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+  type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL','RECURRING_EDIT','RECURRING_OFF','RECURRING_ON','RECURRING_SPLIT')),
+  occurrence_id INTEGER REFERENCES payment_occurrences(id),
   payment_id INTEGER REFERENCES occurrence_payments(id),
   amount_h INTEGER,
   reason TEXT NOT NULL,
@@ -610,7 +612,11 @@ CREATE TABLE IF NOT EXISTS change_requests (
   requested_at TEXT NOT NULL,
   decided_by INTEGER REFERENCES users(id),
   decided_at TEXT,
-  decision_note TEXT
+  decision_note TEXT,
+  recurring_payment_id INTEGER REFERENCES recurring_payments(id),
+  details TEXT,
+  CHECK (type LIKE 'RECURRING_%' OR occurrence_id IS NOT NULL),
+  CHECK (type NOT LIKE 'RECURRING_%' OR (recurring_payment_id IS NOT NULL AND occurrence_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS ix_chreq ON change_requests(status);
 CREATE TABLE IF NOT EXISTS finance_files (
@@ -1403,6 +1409,29 @@ function widenCalendarRepeat(db) {
   if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Database upgrade failed foreign key check');
 }
 
+// Change requests used to be for one due period only: rebuild the table so a request can be for a whole recurring
+// payment too, copying every row and filling in the recurring payment of the older ones.
+function widenChangeRequests(db) {
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name='change_requests'").get()?.sql || '';
+  if (sql && !sql.includes("'RECURRING_EDIT'")) {
+    const create = SCHEMA.slice(SCHEMA.indexOf('CREATE TABLE IF NOT EXISTS change_requests ('), SCHEMA.indexOf('CREATE INDEX IF NOT EXISTS ix_chreq ON')).replace('CREATE TABLE IF NOT EXISTS change_requests (', 'CREATE TABLE change_requests_v2 (');
+    const cols = ['id', 'type', 'occurrence_id', 'payment_id', 'amount_h', 'reason', 'status', 'requested_by', 'requested_at', 'decided_by', 'decided_at', 'decision_note'];
+    const before = db.prepare('SELECT COUNT(*) n FROM change_requests').get().n;
+    db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      transaction(db)(() => {
+        db.exec(create);
+        db.exec(`INSERT INTO change_requests_v2 (${cols.join(', ')}, recurring_payment_id) SELECT ${cols.map((c) => 'q.' + c).join(', ')}, o.recurring_payment_id
+          FROM change_requests q LEFT JOIN payment_occurrences o ON o.id=q.occurrence_id`);
+        if (db.prepare('SELECT COUNT(*) n FROM change_requests_v2').get().n !== before) throw new Error('Database upgrade lost change requests');
+        db.exec('DROP TABLE change_requests; ALTER TABLE change_requests_v2 RENAME TO change_requests; CREATE INDEX IF NOT EXISTS ix_chreq ON change_requests(status);');
+      });
+    } finally { db.exec('PRAGMA foreign_keys = ON'); }
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Database upgrade failed foreign key check');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS ix_chreq_rp ON change_requests(recurring_payment_id)');
+}
+
 // Sessions used to keep the sign-in token itself; now only its SHA-256. Existing rows are hashed once, in place,
 // so nobody is signed out by the upgrade.
 function hashSessionTokens(db) {
@@ -1435,6 +1464,7 @@ function openDb(file) {
   db.exec(SCHEMA);
   ensureLateColumns(db);
   widenCalendarRepeat(db);
+  widenChangeRequests(db);
   hashSessionTokens(db);
   copyPayeeDetails(db);
   const seeded = seedMasterData(db);

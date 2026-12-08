@@ -1543,7 +1543,7 @@ test('Recurring payments — cost centers, schedule, due periods, part payments,
   assert.throws(() => db.prepare('DELETE FROM occurrence_payments').run(), /never deleted/);
   // with a payment on record the schedule is frozen, the amount is not
   assert.throws(() => RC.updateRecurring(db, acc, rent.id, { ...base, start_date: S.addDays(D, 1), name: 'Rent – Jish', category_id: cat('Administrative').id, payment_type: 'FIXED', beneficiary: 'Landlord Co', expected_amount: '15000' }), /cannot change/);
-  RC.updateRecurring(db, acc, rent.id, { ...base, name: 'Rent – Jish', category_id: cat('Administrative').id, subcategory_id: sub('Administrative', 'Rent'), payment_type: 'FIXED', beneficiary: 'Landlord Co', cost_center_id: cc('0020'), expected_amount: '16000' });
+  RC.updateRecurring(db, cfo, rent.id, { ...base, name: 'Rent – Jish', category_id: cat('Administrative').id, subcategory_id: sub('Administrative', 'Rent'), payment_type: 'FIXED', beneficiary: 'Landlord Co', cost_center_id: cc('0020'), expected_amount: '16000' });
   r = RC.getRecurring(db, acc, rent.id);
   assert.equal(r.occurrences.at(-1).expected_amount_h, 1500000, 'the period with a payment keeps its amount');
   assert.equal(r.occurrences[0].expected_amount_h, 1600000, 'untouched future periods follow the new amount');
@@ -1573,12 +1573,12 @@ test('Recurring payments — cost centers, schedule, due periods, part payments,
   // switching off keeps the history and removes only untouched future periods
   const before = RC.getRecurring(db, acc, elec.id).occurrences.length;
   assert.throws(() => RC.setRecurringActive(db, acc, elec.id, { active: false }), /Reason is required/);
-  RC.setRecurringActive(db, acc, elec.id, { active: false, reason: 'Meter closed' });
+  RC.setRecurringActive(db, cfo, elec.id, { active: false, reason: 'Meter closed' });
   const off = RC.getRecurring(db, acc, elec.id);
   assert.equal(off.active, 0);
   assert.equal(off.occurrences.length, 3); assert.ok(before > 3);
   assert.equal(off.occurrences.filter((o) => o.paid_h > 0).length, 1);
-  RC.setRecurringActive(db, acc, elec.id, { active: true });
+  RC.setRecurringActive(db, cfo, elec.id, { active: true });
   assert.ok(RC.getRecurring(db, acc, elec.id).occurrences.length > 3);
   // by hand: one extra due payment, then cancelled with a reason
   const extra = RC.addOccurrence(db, acc, rent.id, { due_date: S.addDays(D, 10), expected_amount: '500', notes: 'Maintenance fee' });
@@ -1855,7 +1855,10 @@ test('Recurring payments stage 4 — cost center split, dashboard and reports th
   RC.saveInvoice(db, acc, P[0].id, { amount: '18000', invoice_no: 'E-1', invoice_date: P[0].due_date });
   a = alloc(P[0]);
   assert.equal(a.problem, true); assert.equal(a.unallocated_h, -200000);
-  AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four, save_as_template: true });
+  const keep = AL.setOccurrence(db, acc, P[0].id, { mode: 'PERCENT', rows: four, save_as_template: true });
+  // the period's own split is saved now; keeping it for the coming periods changes the recurring payment, so the CFO approves it
+  assert.equal(alloc(P[0]).source, 'OWN'); assert.equal(AL.templateOf(db, power.id).length, 0); assert.ok(keep.template_request_id);
+  RC.decideChange(db, cfo, keep.template_request_id, { decision: 'APPROVE' });
   // the standing split now applies to periods without their own; a period can go back to it
   assert.equal(alloc(P[1]).source, 'TEMPLATE'); assert.equal(AL.templateOf(db, power.id).length, 4);
   AL.resetOccurrence(db, acc, P[0].id);
@@ -2849,20 +2852,20 @@ test('Money audit fixes — paid periods, schedules, cost-center history, bank i
   const s1 = RC.addMonths(D.slice(0, 8) + '01', -3);
   const clean = { ...base, name: 'TEST Cleaning', payment_type: 'FIXED', beneficiary: 'TEST CleanCo', expected_amount: '1000', start_date: RC.addMonths(D.slice(0, 8) + '05', -3) };
   const cl = RC.createRecurring(db, acc, clean);
-  RC.updateRecurring(db, acc, cl.id, { ...clean, start_date: s1 });
+  RC.updateRecurring(db, cfo, cl.id, { ...clean, start_date: s1 });
   let p = periods(cl.id);
   assert.equal(new Set(p.map((o) => o.period_key)).size, p.length, 'no month is there twice');
   assert.ok(p.every((o) => o.scheduled_date.endsWith('-01')));
   assert.equal(RC.listOccurrences(db, acc, { recurring_id: cl.id }).totals.overdue_h, 100000 * p.filter((o) => o.due_date < D).length);
-  RC.updateRecurring(db, acc, cl.id, { ...clean, start_date: s1, frequency: 'QUARTERLY' });
+  RC.updateRecurring(db, cfo, cl.id, { ...clean, start_date: s1, frequency: 'QUARTERLY' });
   p = periods(cl.id);
   assert.ok(p.every((o) => /^\d{4}-Q[1-4]$/.test(o.period_key)), 'the monthly periods nobody touched are gone');
   assert.deepEqual(p.map((o) => o.scheduled_date), RC.scheduleBetween({ frequency: 'QUARTERLY', start_date: s1 }, s1, p.at(-1).scheduled_date));
-  RC.updateRecurring(db, acc, cl.id, { ...clean, start_date: s1 });
+  RC.updateRecurring(db, cfo, cl.id, { ...clean, start_date: s1 });
   const paidMonth = periods(cl.id)[1];
   RC.recordPayment(db, acc, paidMonth.id, { amount: '1000', paid_date: D });
   assert.throws(() => RC.updateRecurring(db, acc, cl.id, { ...clean, start_date: s1, frequency: 'QUARTERLY' }), /cannot change this way.*a payment is recorded/);
-  RC.updateRecurring(db, acc, cl.id, { ...clean, start_date: RC.addMonths(s1, -1) }); // the paid month still fits: allowed
+  RC.updateRecurring(db, cfo, cl.id, { ...clean, start_date: RC.addMonths(s1, -1) }); // the paid month still fits: allowed
   p = periods(cl.id);
   assert.equal(new Set(p.map((o) => o.period_key)).size, p.length);
   assert.equal(p[0].scheduled_date, RC.addMonths(s1, -1)); assert.ok(p.some((o) => o.id === paidMonth.id));
@@ -2872,7 +2875,7 @@ test('Money audit fixes — paid periods, schedules, cost-center history, bank i
   const [n0, n1] = periods(net.id);
   PR.markReminders(db, cfo, { occurrence_id: n0.id, stage: 'd3' });
   AL.setOccurrence(db, acc, n1.id, { mode: 'PERCENT', rows: [{ cost_center_id: jish, percent: '50' }, { cost_center_id: hq, percent: '50' }] });
-  RC.setRecurringActive(db, acc, net.id, { active: false, reason: 'TEST contract ended' });
+  RC.setRecurringActive(db, cfo, net.id, { active: false, reason: 'TEST contract ended' });
   assert.deepEqual(periods(net.id).map((o) => o.id), [n1.id], 'the untouched period goes; the one with its own split stays');
   assert.equal(AL.ofOccurrence(db, get(n1.id)).source, 'OWN');
 
@@ -2913,8 +2916,8 @@ test('Money audit fixes — paid periods, schedules, cost-center history, bank i
   const shot = () => PR.monthly(db, cfo, { month: o0.due_date.slice(0, 7) }).by_cost_center.map((r) => [r.cost_center_id, r.expense_h, r.paid_h]).sort((a, b) => a[0] - b[0]);
   const was = shot();
   assert.ok(was.some(([c, , paid]) => c === jish && paid === 1000000));
-  RC.updateRecurring(db, acc, of.id, { ...office, cost_center_id: hq });
-  AL.setTemplate(db, acc, of.id, { rows: [{ cost_center_id: hq, percent: '50' }, { cost_center_id: wh, percent: '50' }] });
+  RC.updateRecurring(db, cfo, of.id, { ...office, cost_center_id: hq });
+  AL.setTemplate(db, cfo, of.id, { rows: [{ cost_center_id: hq, percent: '50' }, { cost_center_id: wh, percent: '50' }] });
   assert.deepEqual(shot(), was, 'paid spending stays where it was');
   assert.equal(AL.ofOccurrence(db, get(o0.id)).source, 'KEPT');
   assert.equal(AL.ofOccurrence(db, get(periods(of.id).at(-1).id)).source, 'TEMPLATE', 'periods not paid yet follow the new split');
@@ -2928,7 +2931,7 @@ test('Money audit fixes — paid periods, schedules, cost-center history, bank i
   const wa = RC.createRecurring(db, acc, water);
   const [w0] = periods(wa.id);
   AL.setOccurrence(db, acc, w0.id, { mode: 'AMOUNT', rows: [{ cost_center_id: jish, amount: '200' }, { cost_center_id: hq, amount: '100' }] });
-  RC.updateRecurring(db, acc, wa.id, { ...water, expected_amount: '200' });
+  RC.updateRecurring(db, cfo, wa.id, { ...water, expected_amount: '200' });
   assert.deepEqual([get(w0.id).payable_h, AL.ofOccurrence(db, get(w0.id)).problem], [30000, false]);
   const gas = RC.createRecurring(db, acc, { ...base, name: 'TEST Gas', payment_type: 'VARIABLE', beneficiary: 'TEST Gas Co', expected_amount: '1000' });
   const [g0] = periods(gas.id);
@@ -2972,4 +2975,116 @@ test('Money audit fixes — paid periods, schedules, cost-center history, bank i
   RC.createRecurring(two.db, two.acc, { ...year, frequency: 'QUARTERLY', name: 'TEST Insurance', beneficiary: 'TEST Ins' });
   const sum2 = RC.listRecurring(two.db, two.acc, {}).summary;
   assert.deepEqual([sum2.annual_h, sum2.monthly_h], [500000, 41667]);
+});
+
+test('Recurring payment changes by accounts wait for the CFO — details, switching off and on, the cost-center split', () => {
+  const RC = require('../src/recurring'), AL = require('../src/allocation');
+  const { db, acc, cfo, user } = setup();
+  const admin = user('admin');
+  RC.importCostCenters(db, admin, { file_name: 'TEST cc.xlsx', confirm: true, rows: [{ code: 'JISH', name: 'TEST Jish' }, { code: 'HQ', name: 'TEST Head office' }, { code: 'WH', name: 'TEST Warehouse' }] });
+  const [jish, hq, wh] = ['JISH', 'HQ', 'WH'].map((c) => db.prepare('SELECT id FROM cost_centers WHERE code=?').get(c).id);
+  const cat = RC.listCategories(db, acc).categories[0].id;
+  const rent = { category_id: cat, frequency: 'MONTHLY', start_date: S.addDays(D, 5), payment_method: 'BANK_TRANSFER', name: 'TEST Rent', payment_type: 'FIXED', beneficiary: 'TEST Landlord', expected_amount: '1000', cost_center_id: jish };
+  const rp = RC.createRecurring(db, acc, rent); // adding a new recurring payment is not an edit: accounts still do it
+  const row = () => db.prepare('SELECT * FROM recurring_payments WHERE id=?').get(rp.id);
+  const amounts = () => db.prepare('SELECT DISTINCT expected_amount_h a FROM payment_occurrences WHERE recurring_payment_id=? AND cancelled=0').all(rp.id).map((r) => r.a);
+  const lastNote = (u) => db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 1').get(u.id);
+
+  // 1. accounts change the amount: a reason is needed, nothing changes until the CFO approves, and the CFO is told
+  assert.throws(() => RC.updateRecurring(db, acc, rp.id, { ...rent, expected_amount: '1200' }), /Reason is required/);
+  const ask = RC.updateRecurring(db, acc, rp.id, { ...rent, expected_amount: '1200', reason: 'TEST new contract' });
+  assert.ok(ask.request_id);
+  assert.deepEqual([row().expected_amount_h, amounts()], [100000, [100000]]);
+  assert.throws(() => RC.updateRecurring(db, acc, rp.id, { ...rent, expected_amount: '1300', reason: 'TEST again' }), /already waiting for the CFO/);
+  const told = lastNote(cfo);
+  assert.match(told.title, /asks for your approval: change the details of RP-\d+$/);
+  assert.doesNotMatch(`${told.title} ${told.body}`, /1,?[23]00|contract/, 'no amount and no reason in the notification');
+  const shown = RC.getRecurring(db, cfo, rp.id).requests[0];
+  assert.deepEqual(shown.changes, [{ k: 'expected_amount_h', before: 100000, after: 120000 }]);
+  assert.equal(shown.details, undefined);
+  assert.throws(() => RC.decideChange(db, acc, ask.request_id, { decision: 'APPROVE' }), /Only the CFO/);
+  RC.decideChange(db, cfo, ask.request_id, { decision: 'APPROVE' });
+  assert.deepEqual([row().expected_amount_h, amounts()], [120000, [120000]]);
+  assert.match(db.prepare("SELECT summary FROM audit_log WHERE action='RECURRING_CHANGED' ORDER BY id DESC LIMIT 1").get().summary, /SAR 1,000.00 → SAR 1,200.00 \(asked by /);
+  assert.match(lastNote(acc).title, /approved your request: change the details of RP-/);
+
+  // 2. checked again when approved: the CFO changed the amount meanwhile, so the request is stale and can only be rejected
+  const stale = RC.updateRecurring(db, acc, rp.id, { ...rent, expected_amount: '1500', reason: 'TEST increase' });
+  RC.updateRecurring(db, cfo, rp.id, { ...rent, expected_amount: '1400' }); // the CFO's own change is made straight away
+  assert.equal(row().expected_amount_h, 140000);
+  assert.throws(() => RC.decideChange(db, cfo, stale.request_id, { decision: 'APPROVE' }), /changed after the request was sent \(expected amount\)/);
+  assert.throws(() => RC.decideChange(db, cfo, stale.request_id, { decision: 'REJECT' }), /Give a reason/);
+  RC.decideChange(db, cfo, stale.request_id, { decision: 'REJECT', note: 'TEST already done' });
+  assert.equal(row().expected_amount_h, 140000);
+  assert.match(lastNote(acc).title, /rejected your request/);
+  // a cost center switched off after the request was sent stops it too
+  const move = RC.updateRecurring(db, acc, rp.id, { ...rent, expected_amount: '1400', cost_center_id: wh, reason: 'TEST moved' });
+  RC.saveCostCenter(db, admin, wh, { active: false });
+  assert.throws(() => RC.decideChange(db, cfo, move.request_id, { decision: 'APPROVE' }), /Cost center WH is switched off/);
+  assert.equal(row().cost_center_id, jish);
+  RC.withdrawChange(db, acc, move.request_id); // the person who asked can take it back
+  assert.throws(() => RC.decideChange(db, cfo, move.request_id, { decision: 'REJECT', note: 'x' }), /already been decided/);
+
+  // 3. switching off and on again
+  assert.throws(() => RC.setRecurringActive(db, acc, rp.id, { active: false }), /Reason is required/);
+  const off = RC.setRecurringActive(db, acc, rp.id, { active: false, reason: 'TEST moved out' });
+  assert.ok(off.request_id); assert.equal(row().active, 1);
+  RC.decideChange(db, cfo, off.request_id, { decision: 'APPROVE' });
+  assert.deepEqual([row().active, row().deactivate_reason], [0, 'TEST moved out']);
+  assert.throws(() => RC.setRecurringActive(db, acc, rp.id, { active: true }), /Reason is required/);
+  const on = RC.setRecurringActive(db, acc, rp.id, { active: true, reason: 'TEST moved back' });
+  assert.equal(row().active, 0);
+  RC.setRecurringActive(db, cfo, rp.id, { active: true }); // the CFO switched it on in the meantime
+  assert.throws(() => RC.decideChange(db, cfo, on.request_id, { decision: 'APPROVE' }), /already switched on/);
+  RC.decideChange(db, cfo, on.request_id, { decision: 'REJECT', note: 'TEST done already' });
+
+  // 4. the standing split across cost centers
+  const split = [{ cost_center_id: jish, percent: '60' }, { cost_center_id: hq, percent: '40' }];
+  assert.throws(() => AL.setTemplate(db, acc, rp.id, { rows: split }), /Reason is required/);
+  const sp = AL.setTemplate(db, acc, rp.id, { rows: split, reason: 'TEST shared office' });
+  assert.equal(AL.templateOf(db, rp.id).length, 0);
+  assert.deepEqual(RC.listChanges(db, cfo, {}).rows.find((q) => q.id === sp.request_id).split, { before: [], after: [{ code: 'JISH', percent_bp: 6000 }, { code: 'HQ', percent_bp: 4000 }] });
+  RC.decideChange(db, cfo, sp.request_id, { decision: 'APPROVE' });
+  assert.deepEqual(AL.templateOf(db, rp.id).map((r) => [r.code, r.percent_bp]), [['JISH', 6000], ['HQ', 4000]]);
+  assert.throws(() => AL.setTemplate(db, acc, rp.id, { rows: split, reason: 'TEST same' }), /already the split/);
+  const rm = AL.setTemplate(db, acc, rp.id, { rows: [], reason: 'TEST one cost center again' });
+  RC.decideChange(db, cfo, rm.request_id, { decision: 'APPROVE' });
+  assert.equal(AL.templateOf(db, rp.id).length, 0);
+
+  // 5. the administrator sees the requests but cannot change or decide anything
+  assert.throws(() => RC.updateRecurring(db, admin, rp.id, { ...rent, reason: 'x' }), /Accounts access only/);
+  assert.throws(() => RC.decideChange(db, admin, sp.request_id, { decision: 'APPROVE' }), /Only the CFO/);
+  assert.equal(RC.getRecurring(db, admin, rp.id).can_decide, false);
+  const all = RC.listChanges(db, admin, { status: 'ALL' }).rows;
+  assert.equal(all.length, 7);
+  assert.ok(all.every((q) => q.rp_id === rp.id && q.payment_name === 'TEST Rent' && q.occurrence_id === null));
+});
+
+test('upgrade: change requests made before whole-payment requests are kept and linked to their recurring payment', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const RC = require('../src/recurring');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-cr-')), file = path.join(dir, 'wms.db');
+  try {
+    let { db } = openDb(file);
+    const acc = db.prepare("SELECT * FROM users WHERE email='accounts'").get(), cfo = db.prepare("SELECT * FROM users WHERE email='cfo'").get();
+    const cat = RC.listCategories(db, acc).categories[0].id;
+    const rp = RC.createRecurring(db, acc, { category_id: cat, frequency: 'MONTHLY', start_date: S.addDays(D, 3), payment_method: 'CASH', name: 'TEST Old', payment_type: 'FIXED', beneficiary: 'TEST Co', expected_amount: '100' });
+    const occ = db.prepare('SELECT id FROM payment_occurrences WHERE recurring_payment_id=? ORDER BY due_date LIMIT 1').get(rp.id).id;
+    RC.requestChange(db, acc, { type: 'CANCEL', occurrence_id: occ, reason: 'TEST not needed' });
+    // put the table back the way older installations have it
+    db.exec(`PRAGMA foreign_keys = OFF;
+      CREATE TABLE cr_old (id INTEGER PRIMARY KEY, type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL')), occurrence_id INTEGER NOT NULL REFERENCES payment_occurrences(id),
+        payment_id INTEGER REFERENCES occurrence_payments(id), amount_h INTEGER, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', requested_by INTEGER NOT NULL REFERENCES users(id),
+        requested_at TEXT NOT NULL, decided_by INTEGER REFERENCES users(id), decided_at TEXT, decision_note TEXT);
+      INSERT INTO cr_old SELECT id, type, occurrence_id, payment_id, amount_h, reason, status, requested_by, requested_at, decided_by, decided_at, decision_note FROM change_requests;
+      DROP TABLE change_requests; ALTER TABLE cr_old RENAME TO change_requests; PRAGMA foreign_keys = ON;`);
+    db.close();
+    ({ db } = openDb(file));
+    assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name='change_requests'").get().sql, /RECURRING_EDIT/);
+    const rows = RC.listChanges(db, cfo, {}).rows;
+    assert.deepEqual(rows.map((q) => [q.type, q.occurrence_id, q.recurring_payment_id, q.reason]), [['CANCEL', occ, rp.id, 'TEST not needed']]);
+    RC.decideChange(db, cfo, rows[0].id, { decision: 'APPROVE' });
+    assert.equal(db.prepare('SELECT cancelled FROM payment_occurrences WHERE id=?').get(occ).cancelled, 1);
+    db.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

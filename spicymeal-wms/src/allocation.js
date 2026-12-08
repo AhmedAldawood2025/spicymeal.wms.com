@@ -129,11 +129,18 @@ function setOccurrence(db, user, occId, body) {
     db.prepare('UPDATE payment_occurrences SET alloc_mode=?, alloc_by=?, alloc_at=? WHERE id=?').run(mode, user.id, now(), o.id);
     audit(db, user, 'ALLOCATION_SET', 'payment_occurrence', o.id, `${o.code} (${o.name}): cost centers ${describe(before.rows)} → ${describe(rows)}`,
       { before: before.rows.map(({ cost_center_id, percent_bp, amount_h }) => ({ cost_center_id, percent_bp, amount_h })), after: rows.map(({ cost_center_id, percent_bp, amount_h }) => ({ cost_center_id, percent_bp, amount_h })) });
+    let template_request_id = null;
     if (body.save_as_template === true) {
       if (mode !== 'PERCENT') throw bad('Only a split by percentage can be kept for the coming periods');
-      writeTemplate(db, user, o.recurring_payment_id, rows, `${o.rp_code} ${o.name}`);
+      // the standing split belongs to the recurring payment: accounts send it to the CFO, the CFO's own is kept straight away
+      if (user.role !== 'ACCOUNTANT') writeTemplate(db, user, o.recurring_payment_id, rows, `${o.rp_code} ${o.name}`);
+      else {
+        const tpl = templateOf(db, o.recurring_payment_id);
+        if (!sameSplit(tpl, rows)) template_request_id = RC.internal.askCfo(db, user, { id: o.recurring_payment_id, code: o.rp_code, name: o.name }, 'RECURRING_SPLIT',
+          `Use the split given to ${o.code} for the coming periods`, { before: slim(tpl), after: slim(rows) });
+      }
     }
-    return { id: o.id, rows: rows.length };
+    return { id: o.id, rows: rows.length, template_request_id };
   });
 }
 // Back to what the recurring payment says (its standing split, or its one cost center).
@@ -163,23 +170,39 @@ function writeTemplate(db, user, rid, rows, label) {
   audit(db, user, 'ALLOCATION_TEMPLATE_SET', 'recurring_payment', rid, `${label}: standing split ${describe(before)} → ${describe(rows)}`,
     { before: before.map(({ cost_center_id, percent_bp }) => ({ cost_center_id, percent_bp })), after: rows.map(({ cost_center_id, percent_bp }) => ({ cost_center_id, percent_bp })) });
 }
-/** body: { rows: [{ cost_center_id, percent }] } — an empty list removes the split (the payment goes back to its one cost center). */
+const slim = (rows) => rows.map(({ cost_center_id, percent_bp }) => ({ cost_center_id, percent_bp }));
+const sameSplit = (a, b) => JSON.stringify(slim(a)) === JSON.stringify(slim(b));
+/** body: { rows: [{ cost_center_id, percent }], reason? } — an empty list removes the split (the payment goes back to its one cost center).
+ *  Accounts send the change to the CFO (with a reason); the CFO's change is made straight away. */
 function setTemplate(db, user, rid, body) {
   finOnly(user);
   return db.tx(() => {
     const d = db.prepare('SELECT id, code, name FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
     if (!d) throw notFound('Recurring payment not found');
     const before = templateOf(db, d.id);
-    if (Array.isArray(body.rows) && !body.rows.length) {
-      if (!before.length) throw conflict('This recurring payment has no standing split');
-      writeTemplate(db, user, d.id, [], `${d.code} ${d.name}`);
-      return { id: d.id, rows: 0 };
+    let rows = [];
+    if (Array.isArray(body.rows) && !body.rows.length) { if (!before.length) throw conflict('This recurring payment has no standing split'); }
+    else { rows = readRows(db, body, 'PERCENT', new Set(before.map((r) => r.cost_center_id))); mustBe100(rows); }
+    if (user.role === 'ACCOUNTANT') {
+      if (sameSplit(before, rows)) throw conflict('This is already the split of this payment');
+      return { id: d.id, rows: rows.length, request_id: RC.internal.askCfo(db, user, d, 'RECURRING_SPLIT', body.reason, { before: slim(before), after: slim(rows) }) };
     }
-    const rows = readRows(db, body, 'PERCENT', new Set(before.map((r) => r.cost_center_id)));
-    mustBe100(rows);
     writeTemplate(db, user, d.id, rows, `${d.code} ${d.name}`);
     return { id: d.id, rows: rows.length };
   });
 }
+// The CFO approves a split accounts asked for — only if the split is still what it was when they asked,
+// and only if every cost center in it can still be used.
+function approveSplit(db, user, rp, det, asker) {
+  if (!det || !Array.isArray(det.before) || !Array.isArray(det.after)) throw conflict('This request cannot be read. Reject it; accounts can send it again.');
+  const cur = templateOf(db, rp.id);
+  if (!sameSplit(cur, det.before)) throw conflict('The split of this payment was changed after the request was sent. Reject this request; accounts can send a new one.');
+  let rows = [];
+  if (det.after.length) {
+    rows = readRows(db, { rows: det.after.map((r) => ({ cost_center_id: r.cost_center_id, percent: String(r.percent_bp / 100) })) }, 'PERCENT', new Set(cur.map((r) => r.cost_center_id)));
+    mustBe100(rows);
+  }
+  writeTemplate(db, user, rp.id, rows, `${rp.code} ${rp.name}${asker ? ` (asked by ${asker})` : ''}`);
+}
 
-module.exports = { distribute, maps, resolve, ofOccurrence, setOccurrence, resetOccurrence, templateOf, setTemplate };
+module.exports = { distribute, maps, resolve, ofOccurrence, setOccurrence, resetOccurrence, templateOf, setTemplate, approveSplit };

@@ -55,9 +55,10 @@ async function RecurringForm(main, { id }) {
   const cats = o.categories.filter((c) => c.active || c.id === v.category_id);
   const sups = d && d.supplier_id && !o.suppliers.some((s) => s.id === d.supplier_id) ? [...o.suppliers, { id: d.supplier_id, supplier_name: d.payee }] : o.suppliers;
   const ccs = d && d.cost_center_id && !o.cost_centers.some((c) => c.id === d.cost_center_id) ? [...o.cost_centers, { id: d.cost_center_id, code: d.cc_code, name: d.cc_name }] : o.cost_centers;
-  const locked = d?.schedule_locked;
+  const locked = d?.schedule_locked, asks = !!d && isAcc();
   main.innerHTML = head(d ? `Edit ${esc(d.name)}` : 'Add recurring payment', d ? `<span class="code">${esc(d.code)}</span>` : 'The payment is set up once; each due period is then created for you', `<a class="btn" href="#/recurring${d ? '/' + d.id : ''}">Cancel</a>`) + `
     <form class="card card-b stack" id="rpf" style="max-width:900px">
+      ${asks ? '<div class="note">Changes to a recurring payment go to the CFO for approval. Nothing changes until the CFO approves.</div>' : ''}
       ${locked ? '<div class="note warn">Payments are already recorded against this schedule, so its start date and frequency cannot change.</div>' : ''}
       <div class="form-grid">
         <label class="f full">Payment name<input class="input" name="name" maxlength="120" required value="${esc(v.name || '')}" placeholder="For example: Rent – Jish branch"></label>
@@ -77,10 +78,11 @@ async function RecurringForm(main, { id }) {
         <label class="f">Payment method<select class="input" name="payment_method">${o.methods.map((m) => opt(m, RC_METHOD[m], v.payment_method)).join('')}</select></label>
         <label class="f full">Description<input class="input" name="description" maxlength="500" value="${esc(v.description || '')}"></label>
         <label class="f full">Notes<textarea class="input" name="notes" rows="2" maxlength="1000">${esc(v.notes || '')}</textarea></label>
+        ${asks ? '<label class="f full">Reason for the change (the CFO sees this)<input class="input" name="reason" maxlength="300" required></label>' : ''}
       </div>
       ${d ? '' : '<label id="bfl" class="row" style="gap:8px;align-items:center" hidden><input type="checkbox" name="backfill"> <span>Also create the past periods since the first due date (to enter history)</span></label>'}
       <div class="muted" id="sched"></div>
-      <div class="row"><div class="grow muted">Due periods are created <span data-noi18n>${o.horizon_days}</span> days ahead, automatically.</div><button class="btn primary">${d ? 'Save changes' : 'Add recurring payment'}</button></div>
+      <div class="row"><div class="grow muted">Due periods are created <span data-noi18n>${o.horizon_days}</span> days ahead, automatically.</div><button class="btn primary">${d ? (asks ? 'Send to the CFO for approval' : 'Save changes') : 'Add recurring payment'}</button></div>
     </form>`;
   const f = $('#rpf', main), today = d?.today || new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   const subs = () => { const c = o.categories.find((x) => String(x.id) === f.category_id.value);
@@ -102,7 +104,7 @@ async function RecurringForm(main, { id }) {
     body.backfill = body.backfill === 'on';
     await busy($('button.primary', f), async () => {
       const r = await api(d ? 'PUT' : 'POST', '/api/recurring' + (d ? '/' + d.id : ''), body);
-      state.dirty = false; toast(d ? 'Saved' : 'Recurring payment added'); location.hash = `#/recurring/${r.id}`;
+      state.dirty = false; toast(r.request_id ? 'Sent to the CFO for approval' : d && !r.changed ? 'Nothing was changed' : d ? 'Saved' : 'Recurring payment added'); location.hash = `#/recurring/${r.id}`;
     });
   };
 }
@@ -118,8 +120,10 @@ async function RecurringDetail(main, { id }) {
   const d = await GET('/api/recurring/' + id);
   const kv = (k, val) => `<div><div class="k">${k}</div><div>${val || '<span class="muted">—</span>'}</div></div>`;
   const open = d.occurrences.filter((o) => !o.cancelled && o.status !== 'PAID'), tpl = d.allocation_template || [];
+  const asks = d.needs_approval, pend = d.requests.filter((q) => q.status === 'PENDING'), done = d.requests.filter((q) => q.status !== 'PENDING');
   main.innerHTML = head(esc(d.name), `<span class="code">${esc(d.code)}</span> · <span data-noi18n>${esc(d.payee)}</span> · ${d.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}`,
     `<a class="btn" href="#/recurring">All recurring payments</a>${d.can_edit ? `<a class="btn" href="#/recurring/${d.id}/edit">Edit</a><button class="btn ${d.active ? 'danger' : 'primary'}" id="tog">${d.active ? 'Switch off' : 'Switch on again'}</button>` : ''}`) + `<div class="stack">
+    ${pend.map((q) => `<div class="card card-b row cr-pend" style="border-inline-start:4px solid var(--gold)"><div class="grow"><b>${CR_TYPE[q.type]}</b>${crDetail(q) ? `<div>${crDetail(q)}</div>` : ''}<div class="muted">${esc(q.requested_by_name)} · ${fmtTime(q.requested_at)} · ${esc(q.reason)}</div></div>${crBadge(q.status)} ${crButtons(q, d.can_decide, d.me)}</div>`).join('')}
     ${d.active ? '' : `<div class="note warn">Switched off${d.deactivate_reason ? `: ${esc(d.deactivate_reason)}` : ''}. Its history is kept; no new due periods are created.</div>`}
     ${d.cost_center_id && !d.cc_active ? '<div class="note warn">The cost center of this payment is switched off.</div>' : ''}
     <div class="card card-b doc"><div class="form-grid">
@@ -140,21 +144,42 @@ async function RecurringDetail(main, { id }) {
     <div class="card" id="alloc"><div class="card-h"><h2>Split across cost centers</h2><div class="row no-print">${d.can_edit ? `<button class="btn" id="aledit">${tpl.length ? 'Change the split' : 'Split across cost centers'}</button>${tpl.length ? '<button class="btn" id="alreset">Remove the split</button>' : ''}` : ''}</div></div>
       ${tpl.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Cost center</th><th class="num">Share</th><th class="num">Of the usual amount (SAR)</th></tr></thead><tbody>${tpl.map((r) => `<tr class="${r.cc_active ? '' : 'muted'}"><td data-noi18n><b class="code">${esc(r.code)}</b> · ${esc(r.name)}</td><td class="num" data-noi18n>${pct(r.percent_bp)}</td><td class="num">${sar(Math.round((d.expected_amount_h * r.percent_bp) / 10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="card-b muted" id="alnote">${tpl.length ? 'Every due period follows this split unless it is given its own.' : d.cc_code ? 'The whole amount goes to the one cost center above.' : 'No cost center yet.'}</div><div class="card-b stack" id="albox" hidden></div></div>
-    ${filesCard(d.files, d.can_edit, ['CONTRACT', 'OTHER'])}</div>`;
+    ${filesCard(d.files, d.can_edit, ['CONTRACT', 'OTHER'])}
+    ${done.length ? `<div class="card"><div class="card-h"><h2>Earlier requests</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Asked</th><th>Request</th><th>Reason</th><th>Result</th></tr></thead><tbody>
+      ${done.map((q) => `<tr><td>${esc(q.requested_by_name)}<div class="muted">${fmtTime(q.requested_at)}</div></td><td>${CR_TYPE[q.type]}<div>${crDetail(q)}</div></td><td>${esc(q.reason)}</td>
+        <td>${crBadge(q.status)}<div class="muted">${esc(q.decided_by_name || '')}${q.decision_note ? `: ${esc(q.decision_note)}` : ''}</div></td></tr>`).join('')}</tbody></table></div></div>` : ''}</div>`;
+  // accounts send changes to the whole payment to the CFO, with a reason; the CFO's own are made straight away
+  const askReason = (title, body) => modal({ title, body, ok: 'Send to the CFO', input: 'Reason' });
+  const sent = (r, msg) => { toast(r.request_id ? 'Sent to the CFO for approval' : msg); router(); };
   const ale = $('#aledit', main);
   if (ale) ale.onclick = () => openAllocEditor(main, { rows: tpl, mode: 'PERCENT', total_h: d.expected_amount_h, allowAmount: false, askTemplate: false, previous: null,
-    save: async (body) => { await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: body.rows }); toast('Split saved'); router(); } });
+    save: async (body) => {
+      const reason = asks ? await askReason('Send this split to the CFO?', 'The CFO approves changes to a recurring payment. Nothing changes until then.') : undefined;
+      if (asks && !reason) return;
+      sent(await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: body.rows, reason }), 'Split saved');
+    } });
   const alr = $('#alreset', main);
-  if (alr) alr.onclick = async () => { if (!await modal({ title: 'Remove the split?', body: 'Due periods without their own split go back to the one cost center of this payment. Periods that were given their own split keep it.', ok: 'Remove the split', okClass: 'danger' })) return; try { await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: [] }); toast('Split removed'); router(); } catch (err) { toast(err.message, true); } };
+  if (alr) alr.onclick = async () => {
+    const what = 'Due periods without their own split go back to the one cost center of this payment. Periods that were given their own split keep it.';
+    const reason = asks ? await askReason('Ask the CFO to remove the split?', what) : await modal({ title: 'Remove the split?', body: what, ok: 'Remove the split', okClass: 'danger' });
+    if (!reason) return;
+    await busy(alr, async () => sent(await api('PUT', `/api/recurring/${d.id}/allocation`, { rows: [], reason: asks ? reason : undefined }), 'Split removed'));
+  };
   wireFiles(main, { recurring_id: d.id });
+  wireRequests(main);
   clickRows(main);
   const tog = $('#tog', main);
   if (tog) tog.onclick = async () => {
     if (d.active) {
-      const reason = await modal({ title: `Switch off ${d.name}?`, body: 'Its history stays. Future due periods that nobody has touched are removed.', ok: 'Switch off', okClass: 'danger', input: 'Reason' });
+      const what = 'Its history stays. Future due periods that nobody has touched are removed.';
+      const reason = asks ? await askReason('Ask the CFO to switch this payment off?', `The CFO decides. Nothing changes until then. ${what}`) : await modal({ title: `Switch off ${d.name}?`, body: what, ok: 'Switch off', okClass: 'danger', input: 'Reason' });
       if (!reason) return;
-      await busy(tog, async () => { await api('POST', `/api/recurring/${d.id}/active`, { active: false, reason }); toast('Switched off'); router(); });
-    } else await busy(tog, async () => { await api('POST', `/api/recurring/${d.id}/active`, { active: true }); toast('Switched on'); router(); });
+      await busy(tog, async () => sent(await api('POST', `/api/recurring/${d.id}/active`, { active: false, reason }), 'Switched off'));
+    } else {
+      const reason = asks ? await askReason('Ask the CFO to switch this payment on again?', 'The CFO decides. Nothing changes until then.') : undefined;
+      if (asks && !reason) return;
+      await busy(tog, async () => sent(await api('POST', `/api/recurring/${d.id}/active`, { active: true, reason }), 'Switched on'));
+    }
   };
   const add = $('#addo', main);
   if (add) add.onclick = async () => {
@@ -197,7 +222,7 @@ function allocEditor(box, opts) {
         <input class="input num alv" data-i="${i}" value="${esc(r.v)}" inputmode="decimal" style="max-width:130px" aria-label="${st.mode === 'PERCENT' ? 'Share %' : 'Amount (SAR)'}"><span class="muted" data-noi18n>${st.mode === 'PERCENT' ? '%' : 'SAR'}</span>
         <span class="muted alother" data-noi18n style="min-width:110px"></span><button type="button" class="btn sm alrm" data-i="${i}" ${st.rows.length === 1 ? 'disabled' : ''}>Remove</button></div>`).join('')}
       <div class="row" style="flex-wrap:wrap"><button type="button" class="btn sm" id="aladd">Add a cost center</button><button type="button" class="btn sm" id="aleq">Split equally</button>${opts.previous ? '<button type="button" class="btn sm" id="alprev">Same as last time</button>' : ''}<div class="grow"></div><div id="altot"></div></div>
-      ${opts.askTemplate && st.mode === 'PERCENT' ? `<label class="row" style="gap:8px"><input type="checkbox" id="altpl" ${st.template ? 'checked' : ''}><span>Use this split for the coming periods of this payment too</span></label>` : ''}
+      ${opts.askTemplate && st.mode === 'PERCENT' ? `<label class="row" style="gap:8px"><input type="checkbox" id="altpl" ${st.template ? 'checked' : ''}><span>Use this split for the coming periods of this payment too</span>${isAcc() ? '<span class="muted">(the CFO approves this part)</span>' : ''}</label>` : ''}
       <div class="row"><div class="grow"></div><button type="button" class="btn" id="alx">Cancel</button><button type="button" class="btn primary" id="alsave">Save the split</button></div>`;
     foot();
     $$('.alcc', box).forEach((e) => { e.onchange = () => { st.rows[Number(e.dataset.i)].cc = e.value; draw(); }; });
@@ -249,11 +274,22 @@ async function DuePayments(main, _p, query) {
 }
 
 const FILE_KIND = { CONTRACT: 'Contract', INVOICE: 'Invoice', PAYMENT_PROOF: 'Payment proof', OTHER: 'Other document' };
-const CR_TYPE = { ADJUSTMENT: 'Adjust the amount', PAYMENT_REVERSAL: 'Reverse a payment', CANCEL: 'Cancel a due payment' };
+const CR_TYPE = { ADJUSTMENT: 'Adjust the amount', PAYMENT_REVERSAL: 'Reverse a payment', CANCEL: 'Cancel a due payment',
+  RECURRING_EDIT: 'Change the payment details', RECURRING_OFF: 'Switch off a recurring payment', RECURRING_ON: 'Switch a recurring payment on again', RECURRING_SPLIT: 'Change the cost-center split' };
+const RC_FIELD = { name: 'Payment name', category_id: 'Category', subcategory_id: 'Subcategory', supplier_id: 'Paid to (supplier)', beneficiary: 'Paid to (name)', supplier_reference: 'Account / contract number',
+  description: 'Description', payment_type: 'Type', frequency: 'How often', interval_count: 'Every', interval_unit: 'Unit', expected_amount_h: 'Amount (SAR)', start_date: 'First due date', end_date: 'Last date',
+  cost_center_id: 'Cost center', payment_method: 'Payment method', notes: 'Notes' };
+const crVal = (k, v) => (v == null || v === '' ? '<span class="muted">—</span>' : k === 'expected_amount_h' ? `<span data-noi18n>SAR&nbsp;${sar(v)}</span>` : k === 'payment_type' ? rcType(v)
+  : k === 'frequency' ? RC_FREQ[v] || esc(v) : k === 'payment_method' ? RC_METHOD[v] || esc(v) : k === 'interval_unit' ? ({ day: 'Days', week: 'Weeks', month: 'Months' })[v] || esc(v)
+  : k === 'start_date' || k === 'end_date' ? fmtDate(v) : typeof v === 'object' ? catName(v.en, v.ar) : `<span data-noi18n>${esc(v)}</span>`);
+const crSplit = (rows) => (rows.length ? `<span data-noi18n>${rows.map((r) => `${esc(r.code)} ${pct(r.percent_bp)}`).join(' · ')}</span>` : '<span>No split (one cost center)</span>');
+const ARROW = '<span class="arr" aria-hidden="true">→</span>';
 const CR_STATUS = { PENDING: ['Waiting for CFO', 'b-SUBMITTED'], APPROVED: ['Approved', 'b-RECEIVED'], REJECTED: ['Rejected', 'b-REJECTED'], WITHDRAWN: ['Withdrawn', 'b-DRAFT'] };
 const crBadge = (s) => `<span class="badge ${CR_STATUS[s][1]}">${CR_STATUS[s][0]}</span>`;
 const crDetail = (q) => (q.type === 'ADJUSTMENT' ? `<span>${q.amount_h < 0 ? 'Reduce by' : 'Increase by'}</span> <b data-noi18n>SAR ${sar(Math.abs(q.amount_h))}</b>`
-  : q.type === 'PAYMENT_REVERSAL' ? `<span>Payment of</span> <b data-noi18n>SAR ${sar(q.payment_amount_h)} · ${fmtDate(q.payment_date)}</b>` : '');
+  : q.type === 'PAYMENT_REVERSAL' ? `<span>Payment of</span> <b data-noi18n>SAR ${sar(q.payment_amount_h)} · ${fmtDate(q.payment_date)}</b>`
+  : q.type === 'RECURRING_EDIT' && q.changes ? q.changes.map((c) => `<div class="cr-ch"><span>${RC_FIELD[c.k] || esc(c.k)}</span>: <span class="muted">${crVal(c.k, c.before)}</span> ${ARROW} <b>${crVal(c.k, c.after)}</b></div>`).join('')
+  : q.type === 'RECURRING_SPLIT' && q.split ? `<span class="muted">${crSplit(q.split.before)}</span> ${ARROW} <b>${crSplit(q.split.after)}</b>` : '');
 const fileSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
 // Sends an entry. When the server answers "this looks like a duplicate" it shows what was found;
@@ -323,7 +359,7 @@ async function DuePaymentDetail(main, { id }) {
   main.innerHTML = head(`${esc(o.name)} — ${rcPeriod(o)}`, `<span class="code">${esc(o.code)}</span> · <span data-noi18n>${esc(o.payee)}</span> · ${rcBadge(o)}`, `<a class="btn" href="#/due-payments">All due payments</a><a class="btn" href="#/recurring/${o.recurring_payment_id}">The recurring payment</a>`) + `<div class="stack">
     ${o.cancelled ? `<div class="note warn">Cancelled: ${esc(o.cancel_reason || '')}</div>` : ''}
     ${o.estimated && !o.cancelled ? '<div class="note warn">This is a variable payment. The amount shown is only an estimate — record this period’s invoice before recording a payment.</div>' : ''}
-    ${pending.map((q) => `<div class="card card-b row" style="border-inline-start:4px solid var(--gold)"><div class="grow"><b>${CR_TYPE[q.type]}</b> — ${crDetail(q)}<div class="muted">${esc(q.requested_by_name)} · ${fmtTime(q.requested_at)} · ${esc(q.reason)}</div></div>${crBadge(q.status)} ${crButtons(q, o.can_decide, me)}</div>`).join('')}
+    ${pending.map((q) => `<div class="card card-b row cr-pend" style="border-inline-start:4px solid var(--gold)"><div class="grow"><b>${CR_TYPE[q.type]}</b> — ${crDetail(q)}<div class="muted">${esc(q.requested_by_name)} · ${fmtTime(q.requested_at)} · ${esc(q.reason)}</div></div>${crBadge(q.status)} ${crButtons(q, o.can_decide, me)}</div>`).join('')}
     ${acts.length ? `<div class="card card-b row no-print" style="flex-wrap:wrap"><div class="grow"></div>${acts.join('')}</div>` : ''}
     <div class="card card-b doc"><div class="form-grid">
       ${kv('Due date', `<span class="${o.overdue ? 'neg' : ''}">${fmtDate(o.due_date)}</span>${o.days_overdue ? ` <span class="neg"><span data-noi18n>${o.days_overdue}</span> day(s) late</span>` : ''}`)}
@@ -402,7 +438,7 @@ async function DuePaymentDetail(main, { id }) {
   wireFiles(main, { occurrence_id: o.id });
   const ale = $('#aledit', main), al = o.allocation;
   if (ale) ale.onclick = () => openAllocEditor(main, { rows: al.rows, mode: al.mode || 'PERCENT', total_h: o.payable_h, allowAmount: !o.estimated, askTemplate: true, previous: al.previous,
-    save: async (body) => { await api('PUT', `/api/due-payments/${o.id}/allocation`, body); toast('Split saved'); router(); } });
+    save: async (body) => { const r = await api('PUT', `/api/due-payments/${o.id}/allocation`, body); toast(r.template_request_id ? 'Split saved. Using it for the coming periods was sent to the CFO.' : 'Split saved'); router(); } });
   const alr = $('#alreset', main);
   if (alr) alr.onclick = async () => { if (!await modal({ title: 'Follow the recurring payment again?', body: 'The split set for this period is removed. The period goes back to the cost centers of the recurring payment.', ok: 'Remove the split', okClass: 'danger' })) return; try { await api('POST', `/api/due-payments/${o.id}/allocation/reset`, {}); toast('Split removed'); router(); } catch (err) { toast(err.message, true); } };
   wireRequests(main);
@@ -412,11 +448,12 @@ async function DuePaymentDetail(main, { id }) {
 async function ChangeRequests(main, _p, query) {
   const status = query.status || 'PENDING';
   const r = await GET('/api/change-requests?' + qs({ status }));
-  main.innerHTML = head('Change Requests', 'Adjustments, payment reversals and cancellations that accounts asked for — the CFO decides', '') + `<div class="stack">
+  main.innerHTML = head('Change Requests', 'Changes to recurring payments and due payments that accounts asked for — the CFO decides', '') + `<div class="stack">
     ${filterForm('qf', `<label class="f">Show<select class="input" name="status">${opt('PENDING', 'Waiting for CFO', status)}${opt('APPROVED', 'Approved', status)}${opt('REJECTED', 'Rejected', status)}${opt('WITHDRAWN', 'Withdrawn', status)}${opt('ALL', 'All', status)}</select></label>`)}
-    <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Asked</th><th>Request</th><th>Due payment</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Asked</th><th>Request</th><th>Recurring payment</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>
       ${r.rows.map((q) => `<tr><td>${esc(q.requested_by_name)}<div class="muted">${fmtTime(q.requested_at)}</div></td><td><b>${CR_TYPE[q.type]}</b><div>${crDetail(q)}</div></td>
-        <td><a href="#/due-payments/${q.occurrence_id}"><b>${esc(q.payment_name)}</b></a><div class="muted"><span class="code">${esc(q.occ_code)}</span> · ${fmtDate(q.due_date)}</div></td><td>${esc(q.reason)}</td>
+        <td>${q.occurrence_id ? `<a href="#/due-payments/${q.occurrence_id}"><b>${esc(q.payment_name)}</b></a><div class="muted"><span class="code">${esc(q.occ_code)}</span> · ${fmtDate(q.due_date)}</div>`
+          : `<a href="#/recurring/${q.rp_id}"><b>${esc(q.payment_name)}</b></a><div class="muted"><span class="code">${esc(q.rp_code)}</span> · <span>The whole recurring payment</span></div>`}</td><td>${esc(q.reason)}</td>
         <td>${crBadge(q.status)}${q.decided_by_name ? `<div class="muted">${esc(q.decided_by_name)}${q.decision_note ? `: ${esc(q.decision_note)}` : ''}</div>` : ''}</td><td>${crButtons(q, r.can_decide, r.me)}</td></tr>`).join('')}
       </tbody></table></div>` : `<div class="empty">${status === 'PENDING' ? 'Nothing is waiting.' : 'Nothing to show.'}</div>`}</div></div>`;
   onFilter(main, 'qf', '#/change-requests');

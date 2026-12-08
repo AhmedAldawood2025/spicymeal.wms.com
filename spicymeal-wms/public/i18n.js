@@ -2104,10 +2104,48 @@ const AR = {
   'Needs a driver ({n})': 'تحتاج سائقًا ({n})',
   'view': 'عرض',
   'Set it aside': 'ضعه جانبًا',
+  // ── recurring payment changes that accounts send to the CFO ──
+  'Changes to a recurring payment go to the CFO for approval. Nothing changes until the CFO approves.': 'تُرسَل التغييرات على الدفعة المتكررة إلى المدير المالي للموافقة. لا يتغير شيء حتى يوافق المدير المالي.',
+  'Reason for the change (the CFO sees this)': 'سبب التغيير (يراه المدير المالي)',
+  'Send to the CFO for approval': 'إرسال إلى المدير المالي للموافقة',
+  'Sent to the CFO for approval': 'أُرسل إلى المدير المالي للموافقة',
+  'Nothing was changed': 'لم يتغير شيء',
+  'Send this split to the CFO?': 'إرسال هذا التوزيع إلى المدير المالي؟',
+  'The CFO approves changes to a recurring payment. Nothing changes until then.': 'يوافق المدير المالي على تغييرات الدفعة المتكررة. لا يتغير شيء حتى ذلك الحين.',
+  'Ask the CFO to remove the split?': 'طلب إزالة التوزيع من المدير المالي؟',
+  'Ask the CFO to switch this payment off?': 'طلب إيقاف هذه الدفعة من المدير المالي؟',
+  'Ask the CFO to switch this payment on again?': 'طلب إعادة تشغيل هذه الدفعة من المدير المالي؟',
+  'The CFO decides. Nothing changes until then. Its history stays. Future due periods that nobody has touched are removed.': 'القرار للمدير المالي. لا يتغير شيء حتى ذلك الحين. يبقى سجلها، وتُحذف الفترات المستحقة القادمة التي لم يعدّلها أحد.',
+  'Change the payment details': 'تغيير بيانات الدفعة',
+  'Switch off a recurring payment': 'إيقاف دفعة متكررة',
+  'Switch a recurring payment on again': 'إعادة تشغيل دفعة متكررة',
+  'Change the cost-center split': 'تغيير التوزيع على مراكز التكلفة',
+  'No split (one cost center)': 'بدون توزيع (مركز تكلفة واحد)',
+  'Split saved': 'تم حفظ التوزيع',
+  'Split removed': 'تمت إزالة التوزيع',
+  'Split saved. Using it for the coming periods was sent to the CFO.': 'تم حفظ التوزيع. أُرسل طلب استخدامه للفترات القادمة إلى المدير المالي.',
+  '(the CFO approves this part)': '(يوافق المدير المالي على هذا الجزء)',
+  'Changes to recurring payments and due payments that accounts asked for — the CFO decides': 'تغييرات على الدفعات المتكررة والمستحقة طلبها قسم الحسابات — والقرار للمدير المالي',
+  'The whole recurring payment': 'الدفعة المتكررة كاملة',
+  'Open it to approve or reject.': 'افتحه للموافقة أو الرفض.',
+  'A request for this is already waiting for the CFO. Withdraw it first to send a different one.': 'يوجد طلب لهذا بانتظار المدير المالي بالفعل. اسحبه أولًا لإرسال طلب مختلف.',
+  'This is already the split of this payment': 'هذا هو توزيع هذه الدفعة بالفعل',
+  'This recurring payment is already switched on': 'هذه الدفعة المتكررة مُشغّلة بالفعل',
+  'This recurring payment is already switched off': 'هذه الدفعة المتكررة متوقفة بالفعل',
+  'The payment already has these details. Reject this request.': 'الدفعة لديها هذه البيانات بالفعل. ارفض هذا الطلب.',
+  'This request cannot be read. Reject it; accounts can send it again.': 'تعذّرت قراءة هذا الطلب. ارفضه، ويمكن لقسم الحسابات إرساله مرة أخرى.',
+  'The split of this payment was changed after the request was sent. Reject this request; accounts can send a new one.': 'تغيّر توزيع هذه الدفعة بعد إرسال الطلب. ارفض هذا الطلب، ويمكن لقسم الحسابات إرسال طلب جديد.',
 };
 
 // Patterns with a variable part (item names etc.)
+const CR_VERB = { 'adjust the amount of': 'تعديل مبلغ', 'reverse a payment on': 'عكس دفعة على', cancel: 'إلغاء', 'change the details of': 'تغيير بيانات',
+  'switch off': 'إيقاف', 'switch on again': 'إعادة تشغيل', 'change the cost-center split of': 'تغيير توزيع مراكز التكلفة لـ' };
+const CR_VERB_RE = '(adjust the amount of|reverse a payment on|cancel|change the details of|switch off|switch on again|change the cost-center split of)';
 const AR_RULES = [
+  [new RegExp(`^(.+?) asks for your approval: ${CR_VERB_RE} (\\S+)$`), (m) => `طلب موافقة من ${m[1]}: ${CR_VERB[m[2]]} ${m[3]}`],
+  [new RegExp(`^(.+?) (approved|rejected) your request: ${CR_VERB_RE} (\\S+)$`), (m) => `${m[2] === 'approved' ? 'تمت الموافقة على طلبك' : 'رُفض طلبك'}: ${CR_VERB[m[3]]} ${m[4]} — ${m[1]}`],
+  [/^This recurring payment was changed after the request was sent \((.+)\)\. Reject this request; accounts can send a new one\.$/, (m) => `تغيّرت هذه الدفعة المتكررة بعد إرسال الطلب (${m[1]}). ارفض هذا الطلب، ويمكن لقسم الحسابات إرسال طلب جديد.`],
+  [/^Use the split given to (\S+) for the coming periods$/, (m) => `استخدام توزيع ${m[1]} للفترات القادمة`],
   // driver and branch delivery flow
   [/^Delivered to (.+?)(\?)?$/, (m) => `تم التوصيل إلى ${m[1]}${m[2] ? '؟' : ''}`],
   [/^Receive (warehouse|factory|Warehouse|Factory)( delivery)?(?: — (.+))?$/, (m) => `استلام ${m[2] ? 'توصيلة ' : ''}${/^w/i.test(m[1]) ? 'المستودع' : 'المصنع'}${m[3] ? ` — ${m[3]}` : ''}`],
