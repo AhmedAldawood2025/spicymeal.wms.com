@@ -71,6 +71,7 @@ async function FinanceHome(main) {
       ${h.over_budget ? tile(h.over_budget, 'Budget areas over budget', '#/budgets', true) : ''}
       ${h.waiting_owner ? tile(h.waiting_owner, 'Payments waiting for the administrator', '#/requests?status=APPROVED') : ''}
       ${h.change_requests ? tile(h.change_requests, 'Change requests waiting for the CFO', '#/change-requests', isCfo()) : ''}
+      ${h.bank_to_match ? tile(h.bank_to_match, 'Bank lines still to match', '#/bank', true) : ''}
       ${tile(sar(h.month_value_h), 'Issued to branches this month (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_wh_h), 'From warehouse (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}
       ${tile(sar(h.month_fac_h), 'From factory (SAR)', `#/summary?from=${h.month}-01&to=${h.today}`)}

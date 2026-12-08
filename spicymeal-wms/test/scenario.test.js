@@ -1681,3 +1681,137 @@ test('Recurring payments stage 2 — invoices, duplicate warnings, adjustments, 
   assert.equal(RC.getRecurring(db, acc, a.id).files[0].removed, 1);
   assert.ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action IN ('INVOICE_RECORDED','DUPLICATE_OVERRIDDEN','AMOUNT_ADJUSTED','CHANGE_REQUESTED','CHANGE_APPROVED','CHANGE_REJECTED','DOCUMENT_ADDED','DOCUMENT_REMOVED','INVOICE_REMOVED')").get().n >= 14);
 });
+
+test('Recurring payments stage 3 — bank statement import, duplicates, matching, set aside, reconciliation', () => {
+  const RC = require('../src/recurring'), BK = require('../src/bank');
+  const { db, acc, cfo, user } = setup();
+  const admin = user('admin');
+  const cat = RC.listCategories(db, acc).categories.find((c) => c.name_en === 'Utilities').id;
+  const M0 = RC.addMonths(D.slice(0, 8) + '01', -2), M = M0.slice(0, 7);      // a whole month that has ended
+  const day = (n) => `${M}-${String(n).padStart(2, '0')}`;
+  const rent = RC.createRecurring(db, acc, { name: 'Head office rent', category_id: cat, payment_type: 'FIXED', frequency: 'MONTHLY', start_date: day(5), backfill: true, beneficiary: 'Al Noor Real Estate', expected_amount: '12000', payment_method: 'BANK_TRANSFER' });
+  const power = RC.createRecurring(db, acc, { name: 'Electricity', category_id: cat, payment_type: 'VARIABLE', frequency: 'MONTHLY', start_date: day(10), backfill: true, beneficiary: 'Saudi Electricity', expected_amount: '3000', payment_method: 'SADAD' });
+  const first = (rid) => RC.getRecurring(db, acc, rid).occurrences.find((o) => o.due_date.startsWith(M));
+  const rentOcc = first(rent.id), powerOcc = first(power.id);
+
+  // accounts: only the CFO; last 4 digits only
+  assert.throws(() => BK.saveAccount(db, acc, null, { name: 'Main' }), /Only the CFO/);
+  assert.throws(() => BK.saveAccount(db, cfo, null, { name: 'Main', last4: 'SA12' }), /last 4 digits/);
+  const account = BK.saveAccount(db, cfo, null, { name: 'Main account', bank_name: 'Al Rajhi', last4: '4321' });
+  assert.throws(() => BK.saveAccount(db, cfo, null, { name: 'main ACCOUNT' }), /already exists/);
+
+  // import: preview first, nothing saved
+  const rows = [
+    { row_number: 2, date: `05/${M.slice(5)}/${M.slice(0, 4)}`, description: 'TRF AL NOOR REAL ESTATE RENT', debit: '12,000.00', credit: '', reference: 'FT-1001', balance: '88,000.00' },
+    { row_number: 3, date: `11/${M.slice(5)}/${M.slice(0, 4)}`, description: 'SADAD SAUDI ELECTRICITY 001', debit: '2,875.50', credit: '', reference: 'SD-2002', balance: '85,124.50' },
+    { row_number: 4, date: `12/${M.slice(5)}/${M.slice(0, 4)}`, description: 'Bank charges', debit: '25', credit: '', reference: '', balance: '85,099.50' },
+    { row_number: 5, date: `13/${M.slice(5)}/${M.slice(0, 4)}`, description: 'POS settlement', debit: '', credit: '5,000', reference: 'PS-1', balance: '90,099.50' },
+    { row_number: 6, date: 'soon', description: 'Bad row', debit: '10', credit: '' },
+    { row_number: 7, date: `14/${M.slice(5)}/${M.slice(0, 4)}`, description: 'Both', debit: '10', credit: '10' },
+    { row_number: 8, date: `05/${M.slice(5)}/${M.slice(0, 4)}`, description: 'TRF AL NOOR REAL ESTATE RENT', debit: '12000', credit: '', reference: 'FT 1001' },
+  ];
+  const body = { account_id: account.id, file_name: 'statement.xlsx', options: { amount_mode: 'SEPARATE' }, rows };
+  assert.throws(() => BK.importStatement(db, admin, body), /Accounts access/);
+  let r = BK.importStatement(db, acc, body);
+  assert.equal(r.saved, false);
+  assert.deepEqual([r.summary.imported, r.summary.duplicate, r.summary.rejected], [4, 1, 2]);
+  assert.equal(r.summary.balance_check.ok, true);
+  assert.equal(r.rows[6].duplicate.kind, 'IN_FILE');
+  assert.equal(BK.listLines(db, acc, {}).rows.length, 0);
+  r = BK.importStatement(db, acc, { ...body, confirm: true });
+  assert.equal(r.saved, true);
+  // the same file again: everything is a duplicate, nothing to import
+  assert.throws(() => BK.importStatement(db, acc, { ...body, confirm: true }), /nothing to import/);
+  assert.equal(BK.importStatement(db, acc, body).summary.duplicate, 5);
+  const imp = BK.getImport(db, admin, r.import_id);
+  assert.equal(imp.rows.length, 7); assert.equal(imp.imported_count, 4);
+
+  let list = BK.listLines(db, acc, {});
+  assert.equal(list.totals.to_match, 3); assert.equal(list.totals.credit_h, 500000);
+  const byRef = (ref) => BK.listLines(db, acc, { view: 'ALL' }).rows.find((l) => l.reference === ref || l.description === ref);
+  const rentLine = byRef('FT-1001'), powerLine = byRef('SD-2002'), feeLine = byRef('Bank charges'), inLine = byRef('PS-1');
+
+  // suggestions: the rent period is found by amount, date and name; the electricity period still needs its invoice
+  let line = BK.getLine(db, acc, rentLine.id, {});
+  assert.equal(line.suggestions[0].kind, 'DUE'); assert.equal(line.suggestions[0].occurrence_id, rentOcc.id); assert.ok(line.suggestions[0].reasons.includes('Same amount'));
+  assert.equal(BK.getLine(db, admin, rentLine.id, {}).suggestions.length, 0);
+  line = BK.getLine(db, acc, powerLine.id, {});
+  assert.equal(line.suggestions.find((s) => s.occurrence_id === powerOcc.id).kind, 'NEEDS_INVOICE');
+  assert.throws(() => BK.matchLine(db, acc, powerLine.id, { occurrence_id: powerOcc.id }), /Record the invoice first/);
+
+  // matching to a due period records the payment, dated as the bank says
+  assert.throws(() => BK.matchLine(db, admin, rentLine.id, { occurrence_id: rentOcc.id }), /Accounts access/);
+  assert.throws(() => BK.matchLine(db, acc, inLine.id, { occurrence_id: rentOcc.id }), /Only money going out/);
+  assert.throws(() => BK.matchLine(db, acc, rentLine.id, { occurrence_id: rentOcc.id, amount: '12000.01' }), /left on this bank line/);
+  BK.matchLine(db, acc, rentLine.id, { occurrence_id: rentOcc.id });
+  let occ = RC.getOccurrence(db, acc, rentOcc.id);
+  assert.equal(occ.status, 'PAID'); assert.equal(occ.payments[0].paid_date, day(5)); assert.equal(occ.payments[0].bank_code, rentLine.code); assert.equal(occ.payments[0].reference, 'FT-1001');
+  assert.equal(BK.getLine(db, acc, rentLine.id, {}).status, 'MATCHED');
+  assert.throws(() => BK.matchLine(db, acc, rentLine.id, { occurrence_id: rentOcc.id }), /already fully matched/);
+
+  // a payment already typed in by hand is linked, not recorded twice
+  RC.saveInvoice(db, acc, powerOcc.id, { amount: '2875.50', invoice_no: 'SEC-77', invoice_date: day(9) });
+  const paid = RC.recordPayment(db, acc, powerOcc.id, { amount: '2875.50', paid_date: day(11), reference: 'SD-2002' });
+  line = BK.getLine(db, acc, powerLine.id, {});
+  assert.equal(line.suggestions[0].kind, 'PAYMENT'); assert.equal(line.suggestions[0].payment_id, paid.id); assert.ok(line.suggestions[0].score >= 100);
+  assert.throws(() => BK.matchLine(db, acc, feeLine.id, { payment_id: paid.id }), /more than what is left/);
+  const m = BK.matchLine(db, acc, powerLine.id, { payment_id: paid.id });
+  assert.throws(() => BK.matchLine(db, acc, feeLine.id, { payment_id: paid.id }), /already matched/);
+  // undoing keeps the payment; matching again works
+  assert.throws(() => BK.undoMatch(db, acc, m.id, {}), /Reason is required/);
+  BK.undoMatch(db, acc, m.id, { reason: 'Wrong line' });
+  assert.equal(RC.getOccurrence(db, acc, powerOcc.id).status, 'PAID');
+  assert.equal(BK.getLine(db, acc, powerLine.id, {}).status, 'UNMATCHED');
+  BK.matchLine(db, acc, powerLine.id, { payment_id: paid.id });
+
+  // the month cannot be closed while a debit is still open; bank charges are set aside with a reason
+  assert.throws(() => BK.closeMonth(db, acc, { account_id: account.id, month: M }), /Only the CFO/);
+  assert.throws(() => BK.closeMonth(db, cfo, { account_id: account.id, month: M }), /still to match or set aside/);
+  assert.throws(() => BK.setAside(db, acc, feeLine.id, {}), /Reason is required/);
+  BK.setAside(db, acc, feeLine.id, { reason: 'Bank charges' });
+  assert.equal(BK.getLine(db, acc, feeLine.id, {}).status, 'ASIDE');
+  let rec = BK.reconciliation(db, acc, { account_id: account.id, month: M });
+  assert.deepEqual([rec.figures.debit_h, rec.figures.matched_h, rec.figures.aside_h, rec.figures.open_count], [1490050, 1487550, 2500, 0]);
+  assert.equal(rec.can_close, false);
+  assert.equal(BK.reconciliation(db, cfo, { account_id: account.id, month: M }).can_close, true);
+  assert.throws(() => BK.closeMonth(db, cfo, { account_id: account.id, month: D.slice(0, 7) }), /only after it has ended/);
+  BK.closeMonth(db, cfo, { account_id: account.id, month: M });
+
+  // a closed month is locked: no matching, no voiding, no importing into it, no reversing a matched payment
+  assert.throws(() => BK.setAside(db, acc, feeLine.id, { restore: true }), /month of the bank statement is closed/);
+  assert.throws(() => BK.voidLine(db, cfo, feeLine.id, { reason: 'x' }), /closed/);
+  assert.throws(() => BK.addLine(db, acc, { account_id: account.id, txn_date: day(20), amount: '10', description: 'Late' }), /closed/);
+  assert.equal(BK.importStatement(db, acc, { ...body, rows: [{ row_number: 2, date: day(21), description: 'Late', debit: '10' }] }).rows[0].errors[0], 'This month of the bank statement is closed');
+  assert.throws(() => RC.reversePayment(db, cfo, paid.id, { reason: 'Wrong' }), /month that is closed/);
+  assert.throws(() => BK.reopenMonth(db, cfo, { account_id: account.id, month: M }), /Reason is required/);
+  BK.reopenMonth(db, cfo, { account_id: account.id, month: M, reason: 'One line was missed' });
+
+  // reversing a matched payment frees the bank line again
+  RC.reversePayment(db, cfo, paid.id, { reason: 'Paid from another account' });
+  assert.equal(BK.getLine(db, acc, powerLine.id, {}).status, 'UNMATCHED');
+  rec = BK.reconciliation(db, acc, { account_id: account.id, month: M });
+  assert.equal(rec.figures.open_count, 1); assert.equal(rec.open[0].code, powerLine.code);
+
+  // a payment recorded but never seen at the bank shows up on the reconciliation
+  const p2 = RC.recordPayment(db, acc, powerOcc.id, { amount: '1000', paid_date: day(15), reference: 'XX-9' });
+  rec = BK.reconciliation(db, acc, { account_id: account.id, month: M });
+  assert.equal(rec.not_at_bank.length, 1); assert.equal(rec.not_at_bank[0].payment_id, p2.id);
+
+  // typed lines: duplicates are stopped, only the CFO may keep one; voiding needs the CFO and no matches
+  let dup;
+  try { BK.addLine(db, acc, { account_id: account.id, txn_date: day(12), amount: '25', description: 'bank  CHARGES' }); } catch (e) { dup = e; }
+  assert.equal(dup.status, 409); assert.equal(dup.data.duplicate, true);
+  const typed = BK.addLine(db, acc, { account_id: account.id, txn_date: day(16), amount: '1000', description: 'SADAD electricity part', reference: 'XX-9' });
+  assert.throws(() => BK.voidLine(db, acc, typed.id, { reason: 'Typed twice' }), /Only the CFO/);
+  BK.matchLine(db, acc, typed.id, { payment_id: p2.id });
+  assert.throws(() => BK.voidLine(db, cfo, typed.id, { reason: 'Typed twice' }), /Undo the matches/);
+  assert.throws(() => db.prepare('DELETE FROM bank_lines WHERE id=?').run(typed.id), /never deleted/);
+  assert.equal(BK.toMatchCount(db), 1);
+
+  // amounts and dates the way banks write them
+  assert.deepEqual(BK.parseAmount('(1,234.50)'), { h: 123450, negative: true });
+  assert.deepEqual(BK.parseAmount('1.234,50'), { h: 123450, negative: false });
+  assert.equal(BK.parseAmount('1.2345').error, 'decimals');
+  assert.equal(BK.parseDate('01-Feb-2026'), '2026-02-01'); assert.equal(BK.parseDate('03/04/2026', 'MDY'), '2026-03-04'); assert.equal(BK.parseDate('31/02/2026'), null);
+  assert.equal(BK.guessOrder(['01/25/2026', '02/03/2026']), 'MDY');
+});

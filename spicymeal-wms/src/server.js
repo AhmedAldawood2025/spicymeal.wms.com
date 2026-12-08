@@ -10,6 +10,7 @@ const S = require('./services');
 const F = require('./finance');
 const PY = require('./payables');
 const RC = require('./recurring');
+const BK = require('./bank');
 const DB = require('./dashboard');
 const M = require('./maintenance');
 const AD = require('./admin');
@@ -291,6 +292,23 @@ route('POST', '/api/change-requests/:id/withdraw', [ACC], ({ db, user, params })
 route('POST', '/api/finance-files', FIN, ({ db, user, body }) => RC.addFile(db, user, body), { maxBody: 7.5e6 });
 route('GET', '/api/finance-files/:id', RSEE, ({ db, user, params }) => RC.getFile(db, user, params.id));
 route('POST', '/api/finance-files/:id/remove', FIN, ({ db, user, params, body }) => RC.removeFile(db, user, params.id, body));
+// Bank statement: import, matching and monthly reconciliation (role checks are repeated inside bank.js)
+route('GET', '/api/bank/accounts', RSEE, ({ db, user }) => BK.listAccounts(db, user));
+route('POST', '/api/bank/accounts', [CFO], ({ db, user, body }) => BK.saveAccount(db, user, null, body));
+route('PUT', '/api/bank/accounts/:id', [CFO], ({ db, user, params, body }) => BK.saveAccount(db, user, params.id, body));
+route('POST', '/api/bank/import', FIN, ({ db, user, body }) => BK.importStatement(db, user, body), { maxBody: 4e6 });
+route('GET', '/api/bank/imports', RSEE, ({ db, user }) => BK.listImports(db, user));
+route('GET', '/api/bank/imports/:id', RSEE, ({ db, user, params }) => BK.getImport(db, user, params.id));
+route('GET', '/api/bank/lines', RSEE, ({ db, user, query }) => BK.listLines(db, user, query));
+route('POST', '/api/bank/lines', FIN, ({ db, user, body }) => BK.addLine(db, user, body));
+route('GET', '/api/bank/lines/:id', RSEE, ({ db, user, params, query }) => BK.getLine(db, user, params.id, query));
+route('POST', '/api/bank/lines/:id/match', FIN, ({ db, user, params, body }) => BK.matchLine(db, user, params.id, body));
+route('POST', '/api/bank/lines/:id/aside', FIN, ({ db, user, params, body }) => BK.setAside(db, user, params.id, body));
+route('POST', '/api/bank/lines/:id/void', [CFO], ({ db, user, params, body }) => BK.voidLine(db, user, params.id, body));
+route('POST', '/api/bank/matches/:id/undo', FIN, ({ db, user, params, body }) => BK.undoMatch(db, user, params.id, body));
+route('GET', '/api/bank/reconciliation', RSEE, ({ db, user, query }) => BK.reconciliation(db, user, query));
+route('POST', '/api/bank/reconciliation/close', [CFO], ({ db, user, body }) => BK.closeMonth(db, user, body));
+route('POST', '/api/bank/reconciliation/reopen', [CFO], ({ db, user, body }) => BK.reopenMonth(db, user, body));
 route('POST', '/api/finance/requests/:id/paid', [CFO], ({ db, user, params, body }) => F.markPaid(db, user, params.id, body));
 // Maintenance — role checks are repeated inside maintenance.js (location scoping, supervisor-only actions)
 const ANY = [BR, MGR, DRV, SUP, TEC, ACC, CFO];

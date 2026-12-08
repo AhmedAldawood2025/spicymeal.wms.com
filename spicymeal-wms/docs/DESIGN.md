@@ -445,7 +445,7 @@ The features of the separate "Repay" application are being rebuilt inside the WM
 - Definition vs. period: editing a definition updates only future periods nobody has touched (no payment, no bill amount, not edited, not cancelled). Once a payment or bill amount exists, the start date and frequency are frozen. Switching off removes untouched future periods and keeps the rest.
 - Amounts: payable = the period's bill amount if entered, else the expected amount; a variable period without a bill amount is an estimate and cannot be paid. Status is derived, never stored: Upcoming, Due (within 7 days), Partly paid, Paid (paid ≥ payable), Overdue, Cancelled. Payments cannot exceed what is outstanding or be dated in the future; they are reversed, never deleted (trigger).
 - `payables()` adds open periods that are overdue or due within 30 days as kind `RECURRING`.
-- Later stages: 3 — bank statement import, matching and reconciliation; 4 — allocation across several cost centers, reports, reminders, calendar file.
+- Later stage: 4 — allocation across several cost centers, reports, reminders, calendar file.
 
 ## 24. Invoices, approvals, adjustments and documents — v13.0 (stage 2 of 4)
 
@@ -456,7 +456,20 @@ The features of the separate "Repay" application are being rebuilt inside the WM
 - Files: PDF / JPEG / PNG recognised by their first bytes (not by name), at most 5 MB each and 20 per record, stored outside the web folder under a random name with a SHA-256. Served only to ACCOUNTANT, CFO and ADMIN, with `Content-Disposition` and a `sandbox` content-security policy.
 - `S.AppError` can carry extra data, which the server merges into the error reply and the browser exposes as `err.data`.
 
-## 25. Recommendations — NOT built (flagged per brief)
+## 25. Bank statement, matching and reconciliation — v14.0 (stage 3 of 4)
+
+- No bank connection of any kind. `src/bank.js` records what a statement says; `public/bank.js` reads the file in the browser (`SheetReader`) and sends only the mapped cells as text.
+- Tables: `bank_accounts` (name, bank, last 4 digits — never a full number), `bank_imports` + `bank_import_rows` (every row and its outcome is kept), `bank_lines` (never deleted: matched, set aside or voided), `bank_matches` (undone, never deleted; one active match per payment), `bank_closings` (a month signed off by the CFO).
+- Parsing on the server: amounts in the forms banks write them (`1,234.50`, `(1,234.50)`, `1.234,50`, Arabic digits, `DR`), at most 2 decimals; dates as ISO, `31/01/2026`, `01-Feb-2026`, `Feb 1, 2026`; day-first or month-first is worked out from the whole file unless chosen. Three amount layouts: separate debit/credit columns, one signed column, one column plus a debit/credit word.
+- Duplicates: fingerprint = account + date + direction + amount + (normalised reference, else normalised description). A row matching an existing line or an earlier row of the same file is left out unless the user ticks "Import anyway". A typed line that matches is stopped with the stage 2 duplicate warning (CFO override with a reason).
+- Balance check: when the file has a running balance, each balance must equal the previous one plus the movement (either file order); a break is reported, not blocked.
+- Line status is derived: To match, Partly matched, Matched, Set aside, Money in, Voided. A debit is finished when all of it is matched or the rest is set aside.
+- Suggestions (`suggest`): unlinked recorded payments and open due periods, scored on amount (exact 50), date, reference / invoice number (30) and distinctive words of the payee or payment name (generic words such as "company" ignored); shown at 30 points or more, or by search. A variable period without an invoice is shown but cannot be matched.
+- Matching to a due period calls the same `payInto` as a manual payment (same limits and duplicate warning), dated with the bank date and carrying the bank reference. Undoing a match only removes the link. Reversing a matched payment undoes its match.
+- Closing: only the CFO, only after the month has ended, only when no debit of the month is open. A closed month rejects imports, typed lines, matching, undoing, setting aside, voiding and the reversal of a payment matched in it, until the CFO reopens it with a reason.
+- Roles: ACCOUNTANT and CFO import, type lines, match, undo and set aside; CFO alone manages accounts, voids lines, closes and reopens months; ADMIN reads only. All checks are on the server.
+
+## 26. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
 * HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.

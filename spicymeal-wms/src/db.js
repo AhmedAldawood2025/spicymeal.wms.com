@@ -663,6 +663,112 @@ CREATE INDEX IF NOT EXISTS ix_tx_ref ON inventory_transactions(reference_type, r
 -- The ledger is append-only.
 CREATE TRIGGER IF NOT EXISTS tx_no_update BEFORE UPDATE ON inventory_transactions
 BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
+-- Recurring payments, stage 3: the bank statement. Nothing here talks to a bank: a statement only records what the bank already did.
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  bank_name TEXT,
+  last4 TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_bankacc_name ON bank_accounts(lower(name));
+CREATE TABLE IF NOT EXISTS bank_imports (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+  file_name TEXT NOT NULL,
+  sheet_name TEXT,
+  total_rows INTEGER NOT NULL,
+  imported_count INTEGER NOT NULL,
+  duplicate_count INTEGER NOT NULL,
+  rejected_count INTEGER NOT NULL,
+  skipped_count INTEGER NOT NULL,
+  date_from TEXT,
+  date_to TEXT,
+  debit_h INTEGER NOT NULL DEFAULT 0,
+  credit_h INTEGER NOT NULL DEFAULT 0,
+  imported_by INTEGER NOT NULL REFERENCES users(id),
+  imported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bank_lines (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+  txn_date TEXT NOT NULL,
+  description TEXT NOT NULL,
+  amount_h INTEGER NOT NULL CHECK (amount_h > 0),
+  direction TEXT NOT NULL CHECK (direction IN ('DEBIT','CREDIT')),
+  reference TEXT,
+  reference_norm TEXT,
+  beneficiary TEXT,
+  balance_h INTEGER,
+  source TEXT NOT NULL CHECK (source IN ('IMPORT','MANUAL')),
+  import_id INTEGER REFERENCES bank_imports(id),
+  import_row INTEGER,
+  fingerprint TEXT NOT NULL,
+  kept_duplicate INTEGER NOT NULL DEFAULT 0,
+  dup_reason TEXT,
+  aside_reason TEXT,
+  aside_by INTEGER REFERENCES users(id),
+  aside_at TEXT,
+  void_reason TEXT,
+  void_by INTEGER REFERENCES users(id),
+  void_at TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_bankline_date ON bank_lines(account_id, txn_date);
+CREATE INDEX IF NOT EXISTS ix_bankline_fp ON bank_lines(fingerprint);
+CREATE TRIGGER IF NOT EXISTS bankline_no_delete BEFORE DELETE ON bank_lines
+BEGIN SELECT RAISE(ABORT, 'bank lines are never deleted'); END;
+CREATE TABLE IF NOT EXISTS bank_import_rows (
+  id INTEGER PRIMARY KEY,
+  import_id INTEGER NOT NULL REFERENCES bank_imports(id),
+  row_number INTEGER NOT NULL,
+  outcome TEXT NOT NULL,
+  txn_date TEXT,
+  description TEXT,
+  amount_h INTEGER,
+  direction TEXT,
+  message TEXT,
+  line_id INTEGER REFERENCES bank_lines(id)
+);
+CREATE INDEX IF NOT EXISTS ix_bankimprow ON bank_import_rows(import_id);
+-- A match says "this bank line is this recorded payment". Undone, never deleted.
+CREATE TABLE IF NOT EXISTS bank_matches (
+  id INTEGER PRIMARY KEY,
+  line_id INTEGER NOT NULL REFERENCES bank_lines(id),
+  payment_id INTEGER NOT NULL REFERENCES occurrence_payments(id),
+  amount_h INTEGER NOT NULL CHECK (amount_h > 0),
+  created_payment INTEGER NOT NULL DEFAULT 0,
+  matched_by INTEGER NOT NULL REFERENCES users(id),
+  matched_at TEXT NOT NULL,
+  undone_at TEXT,
+  undone_by INTEGER REFERENCES users(id),
+  undo_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_bankmatch_line ON bank_matches(line_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_bankmatch_pay ON bank_matches(payment_id) WHERE undone_at IS NULL;
+CREATE TRIGGER IF NOT EXISTS bankmatch_no_delete BEFORE DELETE ON bank_matches
+BEGIN SELECT RAISE(ABORT, 'bank matches are never deleted'); END;
+-- A month the CFO has signed off as reconciled. Its lines are locked until it is reopened.
+CREATE TABLE IF NOT EXISTS bank_closings (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+  month TEXT NOT NULL,
+  debit_h INTEGER NOT NULL,
+  matched_h INTEGER NOT NULL,
+  aside_h INTEGER NOT NULL,
+  line_count INTEGER NOT NULL,
+  note TEXT,
+  closed_by INTEGER NOT NULL REFERENCES users(id),
+  closed_at TEXT NOT NULL,
+  reopened_at TEXT,
+  reopened_by INTEGER REFERENCES users(id),
+  reopen_reason TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_bankclose ON bank_closings(account_id, month) WHERE reopened_at IS NULL;
 CREATE TRIGGER IF NOT EXISTS tx_no_delete BEFORE DELETE ON inventory_transactions
 BEGIN SELECT RAISE(ABORT, 'inventory_transactions is append-only'); END;
 `;

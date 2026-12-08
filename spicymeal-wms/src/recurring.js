@@ -298,6 +298,8 @@ function getOccurrence(db, user, occId) {
   const o = getOcc(db, occId);
   o.payments = db.prepare(`SELECT p.*, u.name AS by_name, r.name AS reversed_by_name FROM occurrence_payments p JOIN users u ON u.id=p.recorded_by LEFT JOIN users r ON r.id=p.reversed_by
     WHERE p.occurrence_id=? ORDER BY p.paid_date, p.id`).all(o.id);
+  const bank = db.prepare('SELECT l.id, l.code FROM bank_matches m JOIN bank_lines l ON l.id=m.line_id WHERE m.payment_id=? AND m.undone_at IS NULL');
+  for (const p of o.payments) { const b = bank.get(p.id); p.bank_line_id = b?.id || null; p.bank_code = b?.code || null; }
   o.adjustments = db.prepare(`SELECT a.*, r.name AS requested_by_name, u.name AS approved_by_name FROM occurrence_adjustments a JOIN users r ON r.id=a.requested_by JOIN users u ON u.id=a.approved_by
     WHERE a.occurrence_id=? ORDER BY a.id`).all(o.id);
   o.requests = db.prepare(`${CR_SELECT} WHERE q.occurrence_id=? ORDER BY q.id DESC`).all(o.id);
@@ -538,11 +540,14 @@ function doCancel(db, user, o, reason) {
 // A period is paid only when the money recorded equals what is payable. Part payments add up.
 function recordPayment(db, user, occId, body) {
   finOnly(user);
-  return db.tx(() => {
-    const o = getOcc(db, occId);
+  return db.tx(() => payInto(db, user, getOcc(db, occId), body));
+}
+// amountH is given only by the bank matching, which has already worked the amount out in halalas.
+function payInto(db, user, o, body, amountH = null) {
+  {
     if (o.cancelled) throw conflict('This due payment is cancelled');
     if (o.estimated) throw conflict('Record the invoice first — the expected amount of a variable payment is only an estimate');
-    const amount = money(body.amount, 'amount');
+    const amount = amountH ?? money(body.amount, 'amount');
     if (!amount) throw bad('Enter the amount paid');
     if (o.outstanding_h <= 0) throw conflict('This due payment is already paid in full');
     if (amount > o.outstanding_h) throw conflict(`Only SAR ${sar(o.outstanding_h)} is still to pay for this period`);
@@ -562,10 +567,17 @@ function recordPayment(db, user, occId, body) {
     const left = o.outstanding_h - amount;
     audit(db, user, 'DUE_PAYMENT_PAID', 'payment_occurrence', o.id, `${o.code} (${o.name}): SAR ${sar(amount)} paid on ${paid}${left ? `, SAR ${sar(left)} still to pay` : ' — paid in full'}`);
     return { id: pid, outstanding_h: left, status: left ? 'PARTIALLY_PAID' : 'PAID' };
-  });
+  }
 }
 const getPayment = (db, payId) => { const p = db.prepare('SELECT * FROM occurrence_payments WHERE id=?').get(id(payId, 'payment')); if (!p) throw notFound('Payment not found'); if (p.reversed_at) throw conflict('This payment is already reversed'); return p; };
 function doReverse(db, user, p, reason) {
+  // a payment matched to a bank line: the match goes with it, unless that month of the statement is closed
+  const m = db.prepare(`SELECT m.id, l.code, l.txn_date, l.account_id FROM bank_matches m JOIN bank_lines l ON l.id=m.line_id WHERE m.payment_id=? AND m.undone_at IS NULL`).get(p.id);
+  if (m) {
+    if (db.prepare('SELECT 1 FROM bank_closings WHERE account_id=? AND month=? AND reopened_at IS NULL').get(m.account_id, m.txn_date.slice(0, 7)))
+      throw conflict('This payment is matched to a bank line in a month that is closed. The CFO must reopen the month first.');
+    db.prepare('UPDATE bank_matches SET undone_at=?, undone_by=?, undo_reason=? WHERE id=?').run(now(), user.id, `Payment reversed: ${reason}`.slice(0, 300), m.id);
+  }
   db.prepare('UPDATE occurrence_payments SET reversed_at=?, reversed_by=?, reverse_reason=? WHERE id=?').run(now(), user.id, reason, p.id);
   const o = getOcc(db, p.occurrence_id);
   audit(db, user, 'DUE_PAYMENT_REVERSED', 'payment_occurrence', o.id, `${o.code} (${o.name}): payment of SAR ${sar(p.amount_h)} on ${p.paid_date} reversed: ${reason}`);
@@ -794,4 +806,5 @@ module.exports = {
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
   saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,
+  internal: { getOcc, payInto, norm, resolveDuplicate, sar, text, oneOf, canSee, finOnly, decorate, OCC_SELECT },
 };

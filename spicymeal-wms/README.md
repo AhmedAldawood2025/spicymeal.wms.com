@@ -168,7 +168,14 @@ Rent, salaries, electricity, government fees and every other payment that repeat
 - **Change Requests** — accounts cannot adjust an amount, reverse a payment or cancel a due payment on their own: they ask, and the CFO approves or rejects (a rejection needs a reason; nobody decides their own request). The CFO can also make these changes directly. Nothing changes until a request is approved.
 - **Documents** — contracts on a recurring payment; invoices, payment proofs and other papers on a due payment. PDF, JPEG or PNG, up to 5 MB each. Only accounts, the CFO and the administrator can open them. A removed document stays on record as removed.
 
-Not built yet (next stages): bank statement import and matching, splitting one expense across several cost centers, reports and reminders.
+- **Bank Statement** — the system never connects to a bank. Accounts import the Excel or CSV statement the bank provides, and the system only records what the bank already did.
+  - *Bank accounts* are added by the CFO: a name, the bank, and the last 4 digits only — never the full account number or IBAN.
+  - *Import*: choose the file, confirm which column is which (date, description, money out, money in, reference, balance), check every row, then import. Lines that are already here are recognised and left out, so the same or an overlapping statement can be imported safely. Rows with a problem are never imported. If the file has a balance column, the system checks it against the amounts.
+  - *Matching*: each line of money going out shows suggested matches, scored on amount, date, reference and name. A suggestion is only a suggestion — nothing is matched until someone presses Match. Matching to a payment already recorded only links it; matching to a due payment records the payment, dated as the bank says. One bank line can cover several payments.
+  - *Set aside*: money that is not one of the recurring payments (bank charges, supplier purchases, transfers) is set aside with a reason. A line typed or imported by mistake is voided by the CFO. Nothing is ever deleted.
+  - *Reconciliation*: for each month — money out on the statement, matched, set aside, still to match, and payments recorded here that are not on any statement. When every line is matched or set aside the CFO closes the month, which locks it; only the CFO can reopen it, with a reason.
+
+Not built yet (next stage): splitting one expense across several cost centers, reports and reminders.
 
 ## Ordering rules for branches
 
