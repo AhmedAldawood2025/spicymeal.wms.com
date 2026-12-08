@@ -151,7 +151,7 @@ const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetai
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = FIN_ROUTES;
 // Messages, requests, the calendar and my notifications — for everyone who signs in.
-const COMMS_ROUTES = { inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications };
+const COMMS_ROUTES = { inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications, help: HelpManual };
 for (const r of Object.keys(ROUTES)) ROUTES[r] = { ...COMMS_ROUTES, ...ROUTES[r], ...(r === 'ADMIN' ? { teams: AdminTeams, whatsapp: AdminWhatsApp } : {}) };
 for (const r of Object.keys(NAV)) NAV[r].splice(1, 0, ['#/inbox', 'Messages', 'chat'], ['#/calendar', 'Calendar', 'cal']);
 NAV.ADMIN.splice(NAV.ADMIN.findIndex((n) => n[0] === '#/settings'), 0, ['#/teams', 'Teams', 'users'], ['#/whatsapp', 'WhatsApp', 'phone']);
@@ -189,6 +189,7 @@ async function router(quiet) {
     const y = window.scrollY;
     old.remove(); main.hidden = false; live.shown = v; stampUpdated(main);
     window.scrollTo(0, y);
+    helpSync();
     return;
   }
   $('#main-old')?.remove();
@@ -202,6 +203,7 @@ async function router(quiet) {
   live.shown = v;
   try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
+  helpSync();
 }
 
 /* Refresh when there is something new. Every 20 seconds an open screen asks the server one small
@@ -257,8 +259,8 @@ for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) wind
 setInterval(liveCheck, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
 
-function renderShell(path) {
-  const me = state.me;
+/** The menu of the person signed in (the factory manager's differs from the warehouse manager's). */
+function navFor(me) {
   let nav = NAV[me.role];
   if (isFactoryMgr()) {
     nav = nav.map((n) => (n[0] === '#/supplier' ? ['#/supplier', 'Purchases', 'inbox'] : n));
@@ -266,6 +268,12 @@ function renderShell(path) {
   } else if (me.role === 'WAREHOUSE_MANAGER') {
     nav = [...nav.slice(0, 3), ['#/drivers', 'Drivers', 'user'], ...nav.slice(3)];
   }
+  return nav;
+}
+
+function renderShell(path) {
+  const me = state.me;
+  const nav = navFor(me);
   const top = path.split('/')[0];
   const isOn = (href) => href.slice(2) === top || (top === 'receive' && href === '#/receiving') || (top === 'orders' && href === '#/orders' && !isFin()) || (top === 'statement' && href === '#/summary') || (top === 'maintenance' && href === (isSupv() ? '#/jobs' : isFin() ? '#/maint-bills' : '#/maintenance')) || (top === 'inventory' && href === '#/inventory') || (top === 'drivers' && href === '#/drivers');
   if (!$('.shell')) {
@@ -274,7 +282,7 @@ function renderShell(path) {
         <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
         <nav class="nav" id="nav"></nav>
         <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
-          <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
+          <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a><a href="#/help">User manual</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
       </aside>
       <div>
         <header class="topbar"><img src="/logo.png" alt="SpicyMeal"><b>SpicyMeal</b>
@@ -286,6 +294,7 @@ function renderShell(path) {
     const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; location.hash = ''; renderLogin(); };
     $('#logout').onclick = out; $('#logout2').onclick = out;
     commsShell();
+    helpButtons();
   }
   const links = nav.map(([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`).join('');
   if (cm.last) applyCounts(cm.last);

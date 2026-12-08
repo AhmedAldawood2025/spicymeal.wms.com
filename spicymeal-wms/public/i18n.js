@@ -2082,6 +2082,11 @@ const AR = {
   'Close without saving? What you typed here will be lost.': 'الإغلاق دون حفظ؟ سيضيع ما كتبته هنا.',
   'Choose the branch for a branch user': 'اختر الفرع لمستخدم الفرع',
   'Choose the warehouse or factory for a manager': 'اختر المستودع أو المصنع للمدير',
+  // the how-to manual
+  'User manual': 'دليل الاستخدام',
+  'Every screen you can open, step by step. Use the search box or open a screen below.': 'كل شاشة يمكنك فتحها، خطوة بخطوة. استخدم مربع البحث أو افتح شاشة من الأسفل.',
+  'Help': 'المساعدة',
+  'Help (?)': 'المساعدة (?)',
 };
 
 // Patterns with a variable part (item names etc.)
