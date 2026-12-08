@@ -360,6 +360,9 @@ checks the work).
 * Contractor bills appear under **Accounts → Maintenance Bills**. The accountant checks them and adds them to a
   **payment request** for that contractor, next to or instead of goods invoices. The CFO then approves and pays as usual.
 * A bill cannot be changed once it is checked or requested. The month-end lock also blocks cost changes.
+* Costs, invoice numbers, bill checks and payment request links are sent only to the supervisor, accounts, CFO and
+  administrator. Branches, drivers, managers and technicians get their jobs without them (and without the cost lines
+  in the job history).
 * **Maintenance Costs** report (supervisor, accounts, CFO): by type, place, contractor and vehicle/equipment, with an
   Excel export.
 
@@ -510,6 +513,6 @@ The workforce-planning work done in a separate application (Python / React / Pos
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
-* HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address.
+* HTTPS termination (put behind nginx/Caddy in production). Login rate limiting is built in since Dec 2026: 10 wrong passwords lock that username for 15 minutes from that address, and 20 wrong passwords from any addresses within 15 minutes lock the username everywhere for 15 minutes (an administrator's password reset unlocks it). Sessions are stored as SHA-256 hashes of the cookie token and are not kept in backups.
 * Automated nightly backup of `data/wms.db`.
 * Maintenance: photos on requests, an *Air conditioning & refrigeration* category (very common in restaurants), spare-parts stock, and email/WhatsApp alerts for urgent jobs and expiring documents.

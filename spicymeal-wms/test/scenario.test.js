@@ -1325,8 +1325,8 @@ test('payables calendar, second approval above a limit, budgets and the supplier
   PY.setPaymentSettings(db, adm, { owner_approval_above: '2000' });
   F.setInvoiceMatched(db, acc, old.id, { matched: true }); F.setInvoiceMatched(db, acc, cur.id, { matched: true });
   const small = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [old.id] });   // 1,150
+  assert.equal(F.approveRequest(db, cfo, small.id).needs_owner, 0, 'approved before the big one was requested');
   const big = F.createPaymentRequest(db, acc, { supplier_id: abc, receipt_ids: [cur.id] });     // 2,300
-  assert.equal(F.approveRequest(db, cfo, small.id).needs_owner, 0);
   assert.equal(F.approveRequest(db, cfo, big.id).needs_owner, 1);
   assert.throws(() => F.markPaid(db, cfo, big.id, { payment_ref: 'T', paid_from: 'Bank' }), /waiting for the administrator/);
   assert.throws(() => F.ownerApprove(db, cfo, big.id), /administrator/);
@@ -2395,4 +2395,182 @@ test('WhatsApp — only for people who switched it on; sent through a template; 
     assert.equal(N.runReminders(db, new Date('2030-06-01T05:00:00Z')).digests, 0);
     assert.match(N.listNotifications(db, wh).notifications[0].body, /request\(s\) waiting for you/);
   } finally { for (const k of Object.keys(ENV)) delete process.env[k]; Object.assign(process.env, saved); }
+});
+
+test('Security audit fixes — bank details frozen on payment requests, split approvals, hidden maintenance bills, sign-in limits, sessions, cross-site requests', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const A = require('../src/accounts'), P = require('../src/purchasing'), PY = require('../src/payables');
+  const { backupNow } = require('../src/backup');
+  const { hashToken } = require('../src/crypto');
+  const { db, acc, user } = setup();
+  const mgr = user('warehouse'), cfo = user('cfo'), adm = user('admin'), sup = user('maintenance'), jish = user('jish'), tech = user('tech1');
+  const FF = db.prepare("SELECT id FROM items WHERE item_code='W0001'").get().id, T = S.today();
+  const IBAN1 = 'SA0380000000608010167519', IBAN2 = 'SA4420000001234567891234';
+
+  // 1. the supplier's name and bank details are copied onto the payment request; the CFO approves and pays those
+  const r1 = S.supplierReceipt(db, mgr, { supplier_name: 'TEST Bank Co', invoice_no: 'B-1', date: T, lines: [{ item_id: FF, quantity: 10, unit_price: '100' }] });
+  const sid = db.prepare("SELECT id FROM suppliers WHERE supplier_name='TEST Bank Co'").get().id;
+  F.saveSupplier(db, acc, sid, { bank_name: 'Real Bank', iban: IBAN1 });
+  let log = db.prepare("SELECT summary, details FROM audit_log WHERE action='SUPPLIER_UPDATED' AND entity_id=? ORDER BY id DESC").get(sid);
+  assert.match(log.summary, /IBAN none → ending 7519/);
+  assert.ok(!log.summary.includes(IBAN1), 'the summary shows only the last 4 digits');
+  assert.deepEqual(JSON.parse(log.details).changes.find((c) => c.field === 'iban'), { field: 'iban', label: 'IBAN', from: null, to: IBAN1 });
+  F.setInvoiceMatched(db, acc, r1.id, { matched: true });
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: sid, receipt_ids: [r1.id] });
+  assert.deepEqual([pr.pay_supplier_name, pr.pay_bank_name, pr.pay_iban], ['TEST Bank Co', 'Real Bank', IBAN1]);
+  F.approveRequest(db, cfo, pr.id);
+  assert.throws(() => F.saveSupplier(db, acc, sid, { bank_name: 'Other Bank', iban: IBAN2 }),
+    new RegExp(`This supplier has a payment request waiting \\(${pr.number}\\)\\. Change the bank details after it is paid or cancelled\\.`));
+  assert.equal(db.prepare('SELECT iban FROM suppliers WHERE id=?').get(sid).iban, IBAN1, 'refused: nothing changed');
+  assert.equal(F.saveSupplier(db, acc, sid, { phone: '0501112222', iban: IBAN1, bank_name: 'Real Bank' }).phone, '0501112222', 'other details and the same bank details can still be saved');
+  db.prepare('UPDATE suppliers SET supplier_name=?, iban=? WHERE id=?').run('TEST Renamed Co', IBAN2, sid); // even if the card changed some other way
+  const view = F.getPaymentRequest(db, cfo, pr.id);
+  assert.deepEqual([view.supplier.supplier_name, view.supplier.bank_name, view.supplier.iban], ['TEST Bank Co', 'Real Bank', IBAN1], 'shown and paid from the copy');
+  const paid = F.markPaid(db, cfo, pr.id, { payment_ref: 'TRF-1', paid_from: 'Main' });
+  assert.match(paid.history[paid.history.length - 1].summary, /to Real Bank IBAN ending 7519 \(ref TRF-1\)/);
+  db.prepare('UPDATE suppliers SET supplier_name=?, iban=? WHERE id=?').run('TEST Bank Co', IBAN1, sid);
+  F.saveSupplier(db, acc, sid, { bank_name: 'Other Bank', iban: IBAN2 }); // allowed once paid
+  log = db.prepare("SELECT summary, details FROM audit_log WHERE action='SUPPLIER_UPDATED' AND entity_id=? ORDER BY id DESC").get(sid);
+  assert.equal(log.summary, 'Supplier TEST Bank Co updated: bank Real Bank → Other Bank, IBAN ending 7519 → ending 1234');
+  assert.deepEqual(JSON.parse(log.details).changes.map((c) => [c.field, c.from, c.to]), [['bank_name', 'Real Bank', 'Other Bank'], ['iban', IBAN1, IBAN2]]);
+  F.setCompany(db, acc, { phone: '0110000000', bank_accounts: [{ bank: 'Al Rajhi', iban: IBAN1 }] });
+  log = db.prepare("SELECT summary, details FROM audit_log WHERE action='COMPANY_UPDATED' ORDER BY id DESC").get();
+  assert.equal(log.summary, 'Company details updated: phone, bank accounts none → Al Rajhi IBAN ending 7519');
+  assert.deepEqual(JSON.parse(log.details).changes.find((c) => c.field === 'bank_accounts').to, [{ bank: 'Al Rajhi', iban: IBAN1 }]);
+
+  // 3. splitting a payment does not avoid the administrator's second approval (this supplier, last 7 days)
+  PY.setPaymentSettings(db, adm, { owner_approval_above: '1500' });
+  const parts = [1, 2].map((n) => {
+    const r = S.supplierReceipt(db, mgr, { supplier_name: 'TEST Split Co', invoice_no: `S-${n}`, date: T, lines: [{ item_id: FF, quantity: 10, unit_price: '100' }] });
+    F.setInvoiceMatched(db, acc, r.id, { matched: true });
+    return r.id;
+  });
+  const split = db.prepare("SELECT id FROM suppliers WHERE supplier_name='TEST Split Co'").get().id;
+  const p1 = F.createPaymentRequest(db, acc, { supplier_id: split, receipt_ids: [parts[0]], add_vat: false });
+  assert.equal(F.approveRequest(db, cfo, p1.id).needs_owner, 0, 'SAR 1,000 alone is within the limit');
+  F.markPaid(db, cfo, p1.id, { payment_ref: 'T1', paid_from: 'Main' });
+  const p2 = F.createPaymentRequest(db, acc, { supplier_id: split, receipt_ids: [parts[1]], add_vat: false });
+  const a2 = F.approveRequest(db, cfo, p2.id);
+  assert.equal(a2.needs_owner, 1, 'SAR 1,000 + 1,000 this week is above SAR 1,500');
+  assert.match(a2.history[a2.history.length - 1].summary, new RegExp(`together with ${p1.number} this week the supplier gets SAR 2000\\.00, above the limit of SAR 1500\\.00`));
+  assert.throws(() => F.markPaid(db, cfo, p2.id, { payment_ref: 'T2', paid_from: 'Main' }), /waiting for the administrator/);
+
+  // 7. the same for purchase orders: this supplier's orders placed today that are still on order
+  const po1 = P.savePO(db, mgr, { supplier_name: 'TEST PO Co', place: true, lines: [{ item_id: FF, quantity: 45, unit_price: '100' }] });
+  assert.equal(po1.status, 'APPROVED');
+  const po2 = P.savePO(db, mgr, { supplier_name: 'TEST PO Co', place: true, lines: [{ item_id: FF, quantity: 45, unit_price: '100' }] });
+  assert.equal(po2.status, 'PENDING_APPROVAL', 'SAR 4,500 + 4,500 today is above SAR 5,000');
+  assert.match(db.prepare("SELECT summary FROM audit_log WHERE action='PO_PLACED' AND entity_id=?").get(po2.id).summary,
+    new RegExp(`waiting for approval \\(together with ${po1.number} today, SAR 9,000\\.00 to this supplier is above SAR 5,000\\.00\\)`));
+  P.closePO(db, mgr, po2.id, { reason: 'TEST' });
+  assert.equal(P.savePO(db, mgr, { supplier_name: 'TEST PO Co', place: true, lines: [{ item_id: FF, quantity: 4, unit_price: '100' }] }).status, 'APPROVED', 'cancelled orders do not count');
+
+  // 4. maintenance costs and contractor bills only for the supervisor, accounts, CFO and administrator
+  const job = M.createJob(db, sup, { category: 'PLUMBING', title: 'TEST leak', location_type: 'BRANCH', branch_id: jish.branch_id, contractor_name: 'TEST Pipes', tech_id: tech.id });
+  M.finishJob(db, sup, job.id, { work_note: 'fixed' });
+  M.setJobCost(db, sup, job.id, { cost: '1850', invoice_no: 'PM-1' });
+  const BILL = ['cost_h', 'invoice_no', 'matched_at', 'matched_by_name', 'request_number', 'request_status', 'request_id', 'bill_state'];
+  for (const u of [jish, tech]) {
+    const j = M.getJob(db, u, job.id);
+    assert.deepEqual(BILL.filter((f) => f in j), [], `${u.email} does not get the bill`);
+    assert.ok(!JSON.stringify(j.history).includes('1850'), `${u.email} does not see the cost in the history`);
+    assert.equal(j.contractor_name, 'TEST Pipes');
+    assert.deepEqual(BILL.filter((f) => M.listJobs(db, u, {}).some((x) => f in x)), []);
+  }
+  for (const u of [sup, acc]) assert.equal(M.getJob(db, u, job.id).cost_h, 185000);
+  assert.equal(M.listJobs(db, sup, {}).find((x) => x.id === job.id).bill_state, 'TO_CHECK');
+
+  // 6. switching a driver off also switches off their login and signs them out
+  const drv = S.addDriver(db, mgr, { name: 'TEST Driver', email: 'testdrv', password: 'abcd1234' });
+  const du = db.prepare("SELECT id FROM users WHERE email='testdrv'").get().id;
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run('TESTSESSION', du, '2999-01-01T00:00:00.000Z');
+  S.updateDriver(db, mgr, drv.id, { active: false });
+  assert.deepEqual([db.prepare('SELECT active FROM users WHERE id=?').get(du).active, db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=?').get(du).n], [0, 0]);
+  S.updateDriver(db, mgr, drv.id, { active: true });
+  assert.equal(db.prepare('SELECT active FROM users WHERE id=?').get(du).active, 1);
+
+  // 5. easy passwords are refused
+  for (const pw of ['12345678', 'Password', 'password1', 'QWERTY123', '11111111', '123456789', 'iloveyou', 'admin123', 'SpicyMeal', 'spicy meal 2027', 'SPICYMEAL1', 'SpicyMeal@2026', 'aaaaaaaa'])
+    assert.equal(A.weakPassword(pw, 'accounts'), 'That password is too easy to guess', pw);
+  for (const pw of ['accounts', 'Accounts2027', 'accounts!!']) assert.equal(A.weakPassword(pw, 'accounts'), 'Do not use your username as your password', pw);
+  assert.equal(A.weakPassword('Riyadh-2027', 'accounts'), null);
+
+  // over HTTP: sign-in limits, sessions stored as hashes, cross-site requests, backups
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wms-sec-'));
+  const file = path.join(dir, 'wms.db');
+  { // an older database: a session row that still holds the token itself
+    const old = openDb(file).db;
+    old.prepare("DELETE FROM app_meta WHERE key='sessions.hashed'").run();
+    old.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run('ab'.repeat(32), old.prepare("SELECT id FROM users WHERE email='cfo'").get().id, '2999-01-01T00:00:00.000Z');
+    old.close();
+  }
+  const saved = process.env.TRUST_PROXY;
+  process.env.TRUST_PROXY = '1';
+  const { server, db: sdb } = createServer({ dbFile: file });
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (p, { method = 'POST', body, cookie, headers = {} } = {}) => fetch(base + p, { method, headers: { 'Content-Type': 'application/json', cookie: cookie || '', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, json: await r.json().catch(() => null), cookie: (r.headers.get('set-cookie') || '').split(';')[0] }));
+  const login = (email, password, ip = '10.0.0.9', first = '1.2.3.4') => send('/api/login', { body: { email, password }, headers: { 'X-Forwarded-For': `${first}, ${ip}` } });
+  try {
+    // 8. the upgraded session still works with its cookie, but the table holds only the hash
+    assert.equal((await send('/api/me', { method: 'GET', cookie: `wms_session=${'ab'.repeat(32)}` })).status, 200, 'nobody is signed out by the upgrade');
+    assert.equal(sdb.prepare('SELECT COUNT(*) n FROM sessions WHERE token=?').get('ab'.repeat(32)).n, 0);
+    const a = await login('accounts', '1234');
+    assert.equal(a.status, 200);
+    const raw = a.cookie.split('=')[1];
+    assert.equal(sdb.prepare('SELECT COUNT(*) n FROM sessions WHERE token=?').get(raw).n, 0, 'the raw token is not stored');
+    assert.equal(sdb.prepare('SELECT COUNT(*) n FROM sessions WHERE token=?').get(hashToken(raw)).n, 1);
+    const bk = backupNow(sdb, path.join(dir, 'bk'), { force: true, uploadsDir: null });
+    const copy = new (require('node:sqlite').DatabaseSync)(bk);
+    assert.equal(copy.prepare('SELECT COUNT(*) n FROM sessions').get().n, 0, 'backups hold no sessions');
+    copy.close();
+    assert.ok(sdb.prepare('SELECT COUNT(*) n FROM sessions').get().n >= 2, 'the live database keeps them');
+
+    // 9. cross-site requests are refused; the app's own screens still work
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { 'Content-Type': 'text/plain; x=application/json' } })).status, 415);
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { 'Content-Type': 'Application/JSON; charset=utf-8' } })).status, 200);
+    const host = new URL(base).host;
+    const evil = await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { Origin: 'https://evil.example' } });
+    assert.deepEqual([evil.status, evil.json.error], [403, 'This request did not come from the SpicyMeal ERP screens. Open the system from its own address and try again.']);
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { Origin: 'null' } })).status, 403);
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { 'Sec-Fetch-Site': 'same-site' } })).status, 403);
+    assert.equal((await send('/api/me/lang', { method: 'PUT', body: { lang: 'en' }, cookie: a.cookie, headers: { Origin: `http://${host}`, 'Sec-Fetch-Site': 'same-origin' } })).status, 200);
+    assert.equal((await send('/api/login', { body: { email: 'cfo', password: '1234' }, headers: { Origin: `http://${host}`, 'Sec-Fetch-Site': 'same-origin' } })).status, 200, 'sign-in from the screens');
+    const hook = await send('/api/whatsapp/webhook', { body: {}, headers: { 'Content-Type': 'text/plain', Origin: 'https://graph.facebook.com', 'Sec-Fetch-Site': 'cross-site' } });
+    assert.deepEqual([hook.status, hook.json.error], [403, 'Not allowed'], 'the webhook is not blocked by these checks (it checks its own signature)');
+
+    // 10. only the warehouse manager adds drivers
+    const fac = (await login('factory', '1234')).cookie, wh = (await login('warehouse', '1234')).cookie;
+    assert.equal((await send('/api/drivers', { body: { name: 'TEST Fac Driver', email: 'facdrv', password: 'abcd1234' }, cookie: fac })).status, 403);
+    assert.equal((await send('/api/drivers', { body: { name: 'TEST Wh Driver' }, cookie: wh })).status, 200);
+
+    // 5. easy passwords are refused over HTTP too
+    assert.equal((await send('/api/me/password', { body: { current_password: '1234', new_password: 'Password1' }, cookie: a.cookie })).json.error, 'That password is too easy to guess');
+    assert.equal((await send('/api/me/password', { body: { current_password: '1234', new_password: 'accounts2027' }, cookie: a.cookie })).json.error, 'Do not use your username as your password');
+    assert.equal((await send('/api/me/password', { body: { current_password: '1234', new_password: 'Riyadh-2027' }, cookie: a.cookie })).status, 200);
+
+    // 5. sign-in limits: behind the proxy the address is the LAST X-Forwarded-For entry (the first can be made up)
+    for (let i = 0; i < 10; i++) assert.equal((await login('cfo', 'wrong', '10.0.0.1', `9.9.9.${i}`)).status, 401);
+    assert.equal((await login('cfo', '1234', '10.0.0.1', '9.9.9.99')).status, 429, 'a made-up first entry does not give a fresh address');
+    // ...and 20 wrong passwords for one username from any addresses lock it, even with the right password
+    for (let i = 0; i < 10; i++) assert.equal((await login('cfo', 'wrong', '10.0.0.2')).status, 401);
+    const locked = await login('cfo', '1234', '10.0.0.3');
+    assert.deepEqual([locked.status, locked.json.error], [429, 'Too many wrong passwords for this username. Try again in 15 minutes, or ask the administrator to reset your password.']);
+    assert.equal((await login('accounts', 'Riyadh-2027', '10.0.0.3')).status, 200, 'other usernames are not affected');
+    // a password reset by the administrator unlocks it
+    const admc = (await login('admin', '1234')).cookie;
+    const reset = await send(`/api/admin/users/${sdb.prepare("SELECT id FROM users WHERE email='cfo'").get().id}/reset-password`, { body: {}, cookie: admc });
+    assert.equal(reset.status, 200);
+    assert.equal((await login('cfo', reset.json.temp_password, '10.0.0.1')).status, 200, 'unlocked, also at the address with 10 wrong passwords');
+    // the README says what happens
+    const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+    assert.match(readme, /After 10 wrong passwords from the same address/);
+    assert.match(readme, /After 20 wrong passwords for a username from any addresses within 15 minutes/);
+  } finally {
+    server.close(); sdb.close();
+    if (saved === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = saved;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

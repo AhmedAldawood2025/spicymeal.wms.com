@@ -146,9 +146,15 @@ function savePO(db, user, { po_id, supplier_id, supplier_name, expected_date, no
     if (place) {
       const limit = settings(db).approval_limit_h;
       const supplier = db.prepare('SELECT supplier_name FROM suppliers WHERE id=?').get(sid).supplier_name;
-      if (total > limit) {
+      // Splitting an order does not avoid approval: the limit is checked against everything placed with this supplier
+      // today (Riyadh) that is still on order — not yet fully received, closed, rejected or cancelled — this order included.
+      const others = db.prepare(`SELECT number, total_h FROM purchase_orders WHERE supplier_id=? AND id<>? AND order_date=? AND status IN (${S.IN(ON_ORDER)}) ORDER BY id`)
+        .all(sid, po.id, today, ...ON_ORDER);
+      const dayTotal = others.reduce((a, o) => a + o.total_h, total);
+      if (dayTotal > limit) {
         db.prepare("UPDATE purchase_orders SET status='PENDING_APPROVAL', order_date=?, placed_at=? WHERE id=?").run(today, S.now(), po.id);
-        audit(db, user, 'PO_PLACED', 'purchase_order', po.id, `${po.number} to ${supplier}: SAR ${sar(total)} — waiting for approval (above SAR ${sar(limit)})`);
+        const why = total > limit ? `above SAR ${sar(limit)}` : `together with ${others.map((o) => o.number).join(', ')} today, SAR ${sar(dayTotal)} to this supplier is above SAR ${sar(limit)}`;
+        audit(db, user, 'PO_PLACED', 'purchase_order', po.id, `${po.number} to ${supplier}: SAR ${sar(total)} — waiting for approval (${why})`);
       } else {
         db.prepare("UPDATE purchase_orders SET status='APPROVED', order_date=?, placed_at=?, approved_at=? WHERE id=?").run(today, S.now(), S.now(), po.id);
         audit(db, user, 'PO_PLACED', 'purchase_order', po.id, `${po.number} to ${supplier}: SAR ${sar(total)} — approved automatically (within SAR ${sar(limit)})`);

@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDb } = require('./db');
-const { verifyPassword, hashPassword, newToken } = require('./crypto');
+const { verifyPassword, hashPassword, newToken, hashToken } = require('./crypto');
 const A = require('./accounts');
 const { backupNow } = require('./backup');
 const S = require('./services');
@@ -43,28 +43,43 @@ function route(method, pattern, roles, handler, opts = {}) {
 const FIRST_LOGIN_ROUTES = new Set(['GET /api/me', 'POST /api/me/password', 'PUT /api/me/lang', 'POST /api/logout']);
 
 // Public
-// Behind a reverse proxy (TRUST_PROXY=1) the visitor's address is the first X-Forwarded-For entry.
-const clientIp = (req) => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+// Behind a reverse proxy (TRUST_PROXY=1) the visitor's address is the last X-Forwarded-For entry: the one our proxy
+// added. Earlier entries come from the visitor and can be made up.
+const clientIp = (req) => (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean).pop()) || req.socket.remoteAddress;
 
-// Failed sign-ins per username + address; 10 failures lock that pair out for 15 minutes.
-const LOGIN_MAX = 10, LOGIN_WINDOW_MS = 15 * 60e3;
+// Failed sign-ins are counted twice:
+// - per username + address (in memory): 10 failures lock that pair out for 15 minutes;
+// - per username from any address (in the users table): 20 failures within 15 minutes lock the username for
+//   15 minutes, even with the right password. A password reset by the administrator unlocks it.
+const LOGIN_MAX = 10, USER_LOGIN_MAX = 20, LOGIN_WINDOW_MS = 15 * 60e3;
+const minutesLeft = (until, t) => Math.max(1, Math.ceil((until - t) / 60e3));
 route('POST', '/api/login', null, ({ db, body, req, res, failedLogins }) => {
   const email = String(body.email || '').trim();
   const key = `${clientIp(req)}|${email.toLowerCase()}`;
   const t = Date.now();
   for (const [k, v] of failedLogins) if (t - v.first > LOGIN_WINDOW_MS) failedLogins.delete(k);
   const f = failedLogins.get(key);
-  if (f && f.count >= LOGIN_MAX) throw new S.AppError(429, `Too many wrong attempts. Try again in ${Math.ceil((f.first + LOGIN_WINDOW_MS - t) / 60e3)} minutes.`);
+  if (f && f.count >= LOGIN_MAX) throw new S.AppError(429, `Too many wrong attempts. Try again in ${minutesLeft(f.first + LOGIN_WINDOW_MS, t)} minutes.`);
   const u = db.prepare('SELECT * FROM users WHERE email=? AND active=1').get(email);
+  if (u?.locked_until && Date.parse(u.locked_until) > t) {
+    throw new S.AppError(429, `Too many wrong passwords for this username. Try again in ${minutesLeft(Date.parse(u.locked_until), t)} minutes, or ask the administrator to reset your password.`);
+  }
   if (!u || !verifyPassword(body.password || '', u.password_hash)) {
     failedLogins.set(key, { first: f?.first ?? t, count: (f?.count ?? 0) + 1 });
+    if (u) {
+      const fresh = !u.login_failed_since || t - Date.parse(u.login_failed_since) > LOGIN_WINDOW_MS;
+      const n = fresh ? 1 : u.login_failures + 1;
+      if (n >= USER_LOGIN_MAX) db.prepare('UPDATE users SET login_failures=0, login_failed_since=NULL, locked_until=? WHERE id=?').run(new Date(t + LOGIN_WINDOW_MS).toISOString(), u.id);
+      else db.prepare('UPDATE users SET login_failures=?, login_failed_since=? WHERE id=?').run(n, fresh ? new Date(t).toISOString() : u.login_failed_since, u.id);
+    }
     throw new S.AppError(401, 'Wrong username or password');
   }
   failedLogins.delete(key);
+  if (u.login_failures || u.locked_until) db.prepare('UPDATE users SET login_failures=0, login_failed_since=NULL, locked_until=NULL WHERE id=?').run(u.id);
   const token = newToken();
   const exp = new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString();
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
-  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, u.id, exp);
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(hashToken(token), u.id, exp);
   res.setHeader('Set-Cookie', `wms_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS * 3600}${process.env.COOKIE_SECURE === '1' ? '; Secure' : ''}`);
   return publicUser(db, u);
 });
@@ -86,7 +101,8 @@ route('POST', '/api/me/password', [], ({ db, user, body, token }) => {
   const pw = String(body.new_password || '');
   if (pw.length < A.MIN_PASSWORD) throw new S.AppError(400, `New password must be at least ${A.MIN_PASSWORD} characters`);
   if (pw === String(body.current_password)) throw new S.AppError(400, 'Choose a password different from the current one');
-  if (A.WEAK_DEFAULTS.includes(pw)) throw new S.AppError(400, 'That password is too easy to guess');
+  const weak = A.weakPassword(pw, user.email);
+  if (weak) throw new S.AppError(400, weak);
   db.prepare('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?').run(hashPassword(pw), user.id);
   // sign out this user's other devices
   db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, token);
@@ -126,7 +142,11 @@ route('GET', '/api/admin/home', [ADM], ({ db }) => AD.adminHome(db));
 route('GET', '/api/admin/users', [ADM], ({ db }) => AD.listUsers(db));
 route('POST', '/api/admin/users', [ADM], ({ db, user, body }) => AD.addUser(db, user, body));
 route('PUT', '/api/admin/users/:id', [ADM], ({ db, user, params, body }) => AD.updateUser(db, user, params.id, body));
-route('POST', '/api/admin/users/:id/reset-password', [ADM], ({ db, user, params }) => AD.resetUserPassword(db, user, params.id));
+route('POST', '/api/admin/users/:id/reset-password', [ADM], ({ db, user, params, failedLogins }) => {
+  const out = AD.resetUserPassword(db, user, params.id); // also unlocks the username (see /api/login)
+  for (const k of failedLogins.keys()) if (k.endsWith(`|${out.username.toLowerCase()}`)) failedLogins.delete(k);
+  return out;
+});
 route('GET', '/api/admin/branches', [ADM], ({ db }) => AD.listBranches(db));
 route('POST', '/api/admin/branches', [ADM], ({ db, user, body }) => AD.addBranch(db, user, body));
 route('PUT', '/api/admin/branches/:id', [ADM], ({ db, user, params, body }) => AD.updateBranch(db, user, params.id, body));
@@ -191,7 +211,7 @@ route('POST', '/api/dispatch', [MGR], ({ db, user, body }) => S.dispatch(db, use
 route('GET', '/api/picking', [MGR], ({ db, user, query }) => S.picking(db, user, query.date || S.today()));
 route('POST', '/api/picking/apply-defaults', [MGR], ({ db, user, body }) => S.applyDefaultRoutes(db, user, body.date || S.today()));
 route('GET', '/api/drivers', [MGR, 'MAINT_SUPERVISOR'], ({ db }) => S.listDrivers(db));
-route('POST', '/api/drivers', [MGR], ({ db, user, body }) => S.addDriver(db, user, body));
+route('POST', '/api/drivers', [MGR], ({ db, user, body }) => { whOnly(user); return S.addDriver(db, user, body); });
 route('GET', '/api/drivers/:id/tasks', [MGR], ({ db, user, params }) => { whOnly(user); return S.listTasks(db, user, { driver_id: params.id }); });
 route('PUT', '/api/branches/:id/route', [MGR], ({ db, user, params, body }) => S.setBranchRoute(db, user, params.id, body));
 route('GET', '/api/suppliers', [MGR], ({ db }) => S.listSuppliers(db));
@@ -520,10 +540,22 @@ function createServer({ dbFile }) {
       if (!r) return send(404, { error: 'Not found' });
       r.keys.forEach((k, i) => { params[k] = decodeURIComponent(match[i + 1]); });
 
-      if (req.method !== 'GET' && !String(req.headers['content-type'] || '').includes('application/json')) {
-        throw new S.AppError(415, 'Content-Type must be application/json'); // blocks cross-site form posts
+      // Blocks requests sent from other websites. Raw routes (the WhatsApp webhook) are called by Meta's servers
+      // without a sign-in cookie and check their own signature.
+      if (req.method !== 'GET' && !r.raw) {
+        if (String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+          throw new S.AppError(415, 'Content-Type must be application/json'); // cross-site forms cannot send this without asking first
+        }
+        const origin = req.headers.origin, site = req.headers['sec-fetch-site'];
+        let originHost = null;
+        try { originHost = origin === undefined ? null : new URL(origin).host; } catch { /* "null" or not an address */ }
+        if ((origin !== undefined && (!originHost || originHost.toLowerCase() !== String(req.headers.host || '').toLowerCase()))
+          || (site !== undefined && site !== 'same-origin' && site !== 'none')) {
+          throw new S.AppError(403, 'This request did not come from the SpicyMeal ERP screens. Open the system from its own address and try again.');
+        }
       }
-      const token = cookie(req, 'wms_session');
+      const cookieToken = cookie(req, 'wms_session');
+      const token = cookieToken ? hashToken(cookieToken) : null; // sessions are stored by the hash of the cookie's token
       let user = null;
       if (r.roles !== null) {
         const s = token && db.prepare(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id

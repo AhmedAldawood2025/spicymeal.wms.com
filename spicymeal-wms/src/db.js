@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { hashPassword } = require('./crypto');
+const { hashPassword, hashToken } = require('./crypto');
 const seed = require('./seed-data');
 
 const SCHEMA = `
@@ -1290,8 +1290,10 @@ const LATE_COLUMNS = {
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],
   supplier_receipt_items: ['unit_cost_h INTEGER', 'weight_g INTEGER'],   // weight in grams, optional (stock stays in units)
   production_lines: ['weight_g INTEGER'],
-  payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT'],
-  users: ['must_change_password INTEGER NOT NULL DEFAULT 0'],
+  payment_requests: ['paid_from TEXT', 'needs_owner INTEGER NOT NULL DEFAULT 0', 'owner_approved_by INTEGER REFERENCES users(id)', 'owner_approved_at TEXT',
+    'pay_supplier_name TEXT', 'pay_bank_name TEXT', 'pay_iban TEXT'],   // supplier name and bank details as they were when the request was made
+  // wrong passwords for this username from any address: 20 in 15 minutes lock it until locked_until
+  users: ['must_change_password INTEGER NOT NULL DEFAULT 0', 'login_failures INTEGER NOT NULL DEFAULT 0', 'login_failed_since TEXT', 'locked_until TEXT'],
   payment_occurrences: ['alloc_mode TEXT', 'alloc_by INTEGER REFERENCES users(id)', 'alloc_at TEXT', 'invoice_no TEXT', 'invoice_no_norm TEXT', 'invoice_date TEXT', 'invoice_notes TEXT', 'invoice_by INTEGER REFERENCES users(id)', 'invoice_at TEXT',
     'invoice_dup_reason TEXT', 'invoice_dup_by INTEGER REFERENCES users(id)'],
   occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
@@ -1398,6 +1400,24 @@ function widenCalendarRepeat(db) {
   if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Database upgrade failed foreign key check');
 }
 
+// Sessions used to keep the sign-in token itself; now only its SHA-256. Existing rows are hashed once, in place,
+// so nobody is signed out by the upgrade.
+function hashSessionTokens(db) {
+  if (db.prepare("SELECT 1 FROM app_meta WHERE key='sessions.hashed'").get()) return;
+  transaction(db)(() => {
+    const up = db.prepare('UPDATE sessions SET token=? WHERE token=?');
+    for (const s of db.prepare('SELECT token FROM sessions').all()) up.run(hashToken(s.token), s.token);
+    db.prepare("INSERT INTO app_meta (key, value) VALUES ('sessions.hashed', ?)").run(new Date().toISOString());
+  });
+}
+
+// Payment requests waiting at the upgrade get the supplier name and bank details they show today (newer ones are copied when made).
+function copyPayeeDetails(db) {
+  db.exec(`UPDATE payment_requests SET pay_supplier_name=(SELECT supplier_name FROM suppliers s WHERE s.id=supplier_id),
+    pay_bank_name=(SELECT bank_name FROM suppliers s WHERE s.id=supplier_id), pay_iban=(SELECT iban FROM suppliers s WHERE s.id=supplier_id)
+    WHERE pay_supplier_name IS NULL AND status IN ('SUBMITTED','APPROVED')`);
+}
+
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -1412,6 +1432,8 @@ function openDb(file) {
   db.exec(SCHEMA);
   ensureLateColumns(db);
   widenCalendarRepeat(db);
+  hashSessionTokens(db);
+  copyPayeeDetails(db);
   const seeded = seedMasterData(db);
   seedFactory(db);
   seedExpenseCategories(db);
