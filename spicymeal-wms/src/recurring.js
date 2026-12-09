@@ -431,7 +431,9 @@ const SCHEDULE_FIELDS = ['frequency', 'interval_count', 'interval_unit', 'start_
 function listRecurring(db, user, { status = 'active', category_id, search } = {}) {
   canSee(user);
   const where = [], p = [];
-  if (status === 'active' || status === 'inactive') where.push(`rp.active=${status === 'active' ? 1 : 0}`);
+  if (status === 'active') where.push('rp.active=1');
+  else if (status === 'inactive') where.push('rp.active=0 AND rp.approval IS NULL');
+  else if (status === 'approval') where.push('rp.approval IS NOT NULL');
   if (category_id) { where.push('rp.category_id=?'); p.push(id(category_id, 'category')); }
   const q = String(search || '').trim().slice(0, 100);
   if (q) { where.push("(rp.name LIKE '%'||?||'%' OR rp.code LIKE '%'||?||'%' OR COALESCE(s.supplier_name, rp.beneficiary) LIKE '%'||?||'%')"); p.push(q, q, q); }
@@ -446,7 +448,9 @@ function listRecurring(db, user, { status = 'active', category_id, search } = {}
   });
   const active = db.prepare('SELECT * FROM recurring_payments WHERE active=1').all();
   return { today: t, rows, can_edit: [ACC, CFO].includes(user.role),
-    summary: { active: active.length, inactive: db.prepare('SELECT COUNT(*) n FROM recurring_payments WHERE active=0').get().n,
+    summary: { active: active.length, inactive: db.prepare('SELECT COUNT(*) n FROM recurring_payments WHERE active=0 AND approval IS NULL').get().n,
+      waiting: db.prepare("SELECT COUNT(*) n FROM recurring_payments WHERE approval='PENDING'").get().n,
+      not_approved: db.prepare("SELECT COUNT(*) n FROM recurring_payments WHERE approval='NOT_APPROVED'").get().n,
       monthly_h: Math.round(active.reduce((a, d) => a + monthlyExact(d), 0)), annual_h: Math.round(active.reduce((a, d) => a + monthlyExact(d), 0) * 12),
       variable: active.filter((d) => d.payment_type === 'VARIABLE').length, cost_centers: db.prepare('SELECT COUNT(*) n FROM cost_centers WHERE active=1').get().n } };
 }
@@ -469,23 +473,34 @@ function getRecurring(db, user, rid) {
   d.can_edit = [ACC, CFO].includes(user.role); d.can_reverse = user.role === CFO;
   // changes to the whole payment that accounts asked for (the requests of one due period are on that period)
   d.requests = crRows(db, 'WHERE q.recurring_payment_id=? AND q.occurrence_id IS NULL ORDER BY q.id DESC', d.id);
-  d.can_decide = user.role === CFO; d.needs_approval = user.role === ACC; d.me = user.id;
+  d.can_decide = user.role === CFO; d.me = user.id;
+  // accounts ask the CFO for changes to a live payment; one that was never approved is still theirs to change
+  d.needs_approval = user.role === ACC && !d.approval;
+  d.can_submit = user.role === ACC && d.approval === 'NOT_APPROVED';
   d.files = filesOf(db, 'recurring_payment_id', d.id);
   d.today = t;
   return d;
 }
+// A new payment added by accounts is kept switched off, with no due periods, until the CFO approves it; the CFO's own is live at once.
 function createRecurring(db, user, body) {
   finOnly(user);
   return db.tx(() => {
     const f = readDefinition(db, body, null);
+    const asks = user.role === ACC;
+    const reason = asks ? text(body.reason, 'Reason', 300, true) : null;
     const t = today(), ts = now();
     // Past periods are created only when asked for (to enter history); otherwise it starts from today.
     const generate_from = body.backfill === true || body.backfill === 'on' || f.start_date >= t ? f.start_date : t;
     if (generate_from < addDays(t, -366 * 3)) throw bad('Past periods can be created for at most 3 years back');
-    const rid = lastId(db.prepare(`INSERT INTO recurring_payments (${DEF_FIELDS.join(', ')}, generate_from, created_by, created_at, updated_at) VALUES (${DEF_FIELDS.map(() => '?').join(',')},?,?,?,?)`)
-      .run(...DEF_FIELDS.map((k) => f[k]), generate_from, user.id, ts, ts));
+    const rid = lastId(db.prepare(`INSERT INTO recurring_payments (${DEF_FIELDS.join(', ')}, generate_from, active, approval, created_by, created_at, updated_at) VALUES (${DEF_FIELDS.map(() => '?').join(',')},?,?,?,?,?,?)`)
+      .run(...DEF_FIELDS.map((k) => f[k]), generate_from, asks ? 0 : 1, asks ? 'PENDING' : null, user.id, ts, ts));
     const code = `RP-${String(rid).padStart(4, '0')}`;
     db.prepare('UPDATE recurring_payments SET code=? WHERE id=?').run(code, rid);
+    if (asks) {
+      audit(db, user, 'RECURRING_ADDED', 'recurring_payment', rid, `Recurring payment ${code} ${f.name}: ${f.payment_type === 'FIXED' ? 'fixed' : 'variable'}, ${f.frequency.toLowerCase()}, SAR ${sar(f.expected_amount_h)} from ${f.start_date}; waiting for the CFO's approval, no due period created yet`);
+      const request_id = askCfo(db, user, { id: rid, code, name: f.name }, 'RECURRING_NEW', reason);
+      return { id: rid, code, occurrences_created: 0, request_id };
+    }
     const made = generateFor(db, { ...f, id: rid, active: 1, generate_from });
     audit(db, user, 'RECURRING_ADDED', 'recurring_payment', rid, `Recurring payment ${code} ${f.name}: ${f.payment_type === 'FIXED' ? 'fixed' : 'variable'}, ${f.frequency.toLowerCase()}, SAR ${sar(f.expected_amount_h)} from ${f.start_date}; ${made} due period(s) created`);
     return { id: rid, code, occurrences_created: made };
@@ -498,10 +513,11 @@ function updateRecurring(db, user, rid, body) {
   finOnly(user);
   return db.tx(() => {
     const cur = getRp(db, rid);
+    if (user.role === ACC && cur.approval === 'PENDING') throw conflict(WAITING);
     const f = readDefinition(db, body, cur);
     const changed = differs(f, cur);
     if (!changed.length) return { id: cur.id, changed: 0 };
-    if (user.role === ACC) {
+    if (user.role === ACC && !cur.approval) {
       planEdit(db, cur, f, changed); // says now if the new dates cannot work, instead of when the CFO approves
       const pick = (o) => Object.fromEntries(changed.map((k) => [k, o[k] ?? null]));
       return { id: cur.id, changed: changed.length, request_id: askCfo(db, user, cur, 'RECURRING_EDIT', body.reason, { before: pick(cur), after: pick(f) }, changed) };
@@ -550,12 +566,41 @@ function setRecurringActive(db, user, rid, body) {
     const cur = getRp(db, rid);
     const active = body.active ? 1 : 0;
     if (active === cur.active) return { id: cur.id, active };
+    if (cur.approval === 'PENDING') throw conflict(user.role === CFO ? 'Approve or reject the waiting request for this new payment instead.' : 'This new recurring payment is already waiting for the CFO\'s approval.');
+    if (cur.approval) { // never approved: accounts send it to the CFO; the CFO switching it on approves it
+      if (user.role === ACC) throw conflict('This new recurring payment is not approved yet. Send it to the CFO for approval instead.');
+      activateNew(db, user, cur);
+      return { id: cur.id, active: 1 };
+    }
     const reason = text(body.reason, 'Reason', 300, !active || user.role === ACC);
     if (user.role === ACC) return { id: cur.id, active: cur.active, request_id: askCfo(db, user, cur, active ? 'RECURRING_ON' : 'RECURRING_OFF', reason) };
     switchActive(db, user, cur, active, reason);
     return { id: cur.id, active };
   });
 }
+// A new recurring payment the CFO approved goes live: its due periods are created from the date chosen when it was
+// added (past periods only if they were asked for then). Its details are checked again: something may have been switched off since.
+function activateNew(db, user, rp, asker = null) {
+  readDefinition(db, { ...rp, expected_amount: (rp.expected_amount_h / 100).toFixed(2) }, null);
+  if (rp.generate_from < addDays(today(), -366 * 3)) throw conflict('Past periods can be created for at most 3 years back. Change the start date first.');
+  db.prepare('UPDATE recurring_payments SET active=1, approval=NULL, updated_at=? WHERE id=?').run(now(), rp.id);
+  const made = generateFor(db, { ...rp, active: 1 });
+  audit(db, user, 'RECURRING_APPROVED', 'recurring_payment', rp.id, `Recurring payment ${rp.code} ${rp.name} approved and switched on${askedBy(asker)}; ${made} due period(s) created`);
+}
+// Accounts send a payment the CFO did not approve (or that they withdrew) again, after changing it if needed.
+function submitRecurring(db, user, rid, body) {
+  if (user.role !== ACC) throw new AppError(403, 'Only accounts send a new recurring payment for approval');
+  return db.tx(() => {
+    const rp = getRp(db, rid);
+    if (rp.approval === 'PENDING') throw conflict('This new recurring payment is already waiting for the CFO\'s approval.');
+    if (rp.approval !== 'NOT_APPROVED') throw conflict('This recurring payment is already approved');
+    db.prepare("UPDATE recurring_payments SET approval='PENDING', updated_at=? WHERE id=?").run(now(), rp.id);
+    return { id: rp.id, request_id: askCfo(db, user, rp, 'RECURRING_NEW', body.reason) };
+  });
+}
+// Rejected or withdrawn: the payment stays on record, switched off, and accounts can change it and send it again.
+const notApproved = (db, q) => { if (q.type === 'RECURRING_NEW') db.prepare("UPDATE recurring_payments SET approval='NOT_APPROVED', updated_at=? WHERE id=? AND approval='PENDING'").run(now(), q.recurring_payment_id); };
+
 function switchActive(db, user, cur, active, reason, asker = null) {
   if (!active) {
     db.prepare('UPDATE recurring_payments SET active=0, deactivated_at=?, deactivated_by=?, deactivate_reason=?, updated_at=? WHERE id=?').run(now(), user.id, reason, now(), cur.id);
@@ -576,6 +621,7 @@ function addOccurrence(db, user, rid, body) {
   return db.tx(() => {
     const d = db.prepare('SELECT * FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
     if (!d) throw notFound('Recurring payment not found');
+    if (d.approval) throw conflict(NOT_LIVE);
     const due = reqDate(body.due_date, 'due date');
     const t = today();
     if (due < addDays(t, -366 * 3) || due > addDays(t, 366 * 2)) throw bad('The due date is out of range');
@@ -798,8 +844,11 @@ const CR_SELECT = `SELECT q.*, r.name AS requested_by_name, u.name AS decided_by
   FROM change_requests q JOIN users r ON r.id=q.requested_by LEFT JOIN users u ON u.id=q.decided_by LEFT JOIN payment_occurrences o ON o.id=q.occurrence_id
   JOIN recurring_payments rp ON rp.id=COALESCE(q.recurring_payment_id, o.recurring_payment_id) LEFT JOIN occurrence_payments p ON p.id=q.payment_id`;
 const CR_ASK = { ADJUSTMENT: 'adjust the amount of', PAYMENT_REVERSAL: 'reverse a payment on', CANCEL: 'cancel', RECURRING_EDIT: 'change the details of',
-  RECURRING_OFF: 'switch off', RECURRING_ON: 'switch on again', RECURRING_SPLIT: 'change the cost-center split of' };
-const CR_SAY = { RECURRING_EDIT: 'change its details', RECURRING_OFF: 'switch it off', RECURRING_ON: 'switch it on again', RECURRING_SPLIT: 'change its cost-center split' };
+  RECURRING_OFF: 'switch off', RECURRING_ON: 'switch on again', RECURRING_SPLIT: 'change the cost-center split of', RECURRING_NEW: 'add the new recurring payment' };
+const CR_SAY = { RECURRING_EDIT: 'change its details', RECURRING_OFF: 'switch it off', RECURRING_ON: 'switch it on again', RECURRING_SPLIT: 'change its cost-center split', RECURRING_NEW: 'add it' };
+// A new recurring payment added by accounts is not live until the CFO approves it (see createRecurring).
+const WAITING = 'This new recurring payment is waiting for the CFO\'s approval. Withdraw the request first to change it.';
+const NOT_LIVE = 'This recurring payment is not approved yet. Its due payments are created once the CFO approves it.';
 const fieldName = (k) => k.replace(/_h$|_id$/, '').replace(/_/g, ' ');
 const parseJson = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 // What a request for a whole recurring payment would change — with names instead of ids, for the screens.
@@ -813,9 +862,12 @@ function crShow(db) {
     return v;
   };
   const split = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ code: cc.get(r.cost_center_id)?.code || '?', percent_bp: r.percent_bp }));
+  const proposed = db.prepare('SELECT payment_type, frequency, interval_count, interval_unit, expected_amount_h, start_date FROM recurring_payments WHERE id=?');
   return (q) => {
     const det = parseJson(q.details);
     delete q.details;
+    // a new payment still waiting: what the CFO is asked to approve (it cannot change while the request waits)
+    if (q.type === 'RECURRING_NEW' && q.status === 'PENDING') q.proposal = { ...proposed.get(q.recurring_payment_id) };
     if (q.type === 'RECURRING_EDIT' && det?.after) q.changes = DEF_FIELDS.filter((k) => k in det.after).map((k) => ({ k, before: val(k, det.before?.[k]), after: val(k, det.after[k]) }));
     if (q.type === 'RECURRING_SPLIT' && det) q.split = { before: split(det.before), after: split(det.after) };
     return q;
@@ -894,7 +946,11 @@ function decideChange(db, user, reqId, body) {
     const rp = getRp(db, whole ? q.recurring_payment_id : o.recurring_payment_id);
     if (approve) { // checked again now: things may have changed since it was asked
       const asker = db.prepare('SELECT name FROM users WHERE id=?').get(q.requested_by)?.name;
-      if (q.type === 'RECURRING_EDIT') approveEdit(db, user, rp, parseJson(q.details), asker);
+      if (q.type === 'RECURRING_NEW') {
+        if (rp.approval !== 'PENDING') throw conflict('This recurring payment is no longer waiting for approval');
+        activateNew(db, user, rp, asker);
+      } else if (rp.approval) throw conflict(NOT_LIVE);
+      else if (q.type === 'RECURRING_EDIT') approveEdit(db, user, rp, parseJson(q.details), asker);
       else if (q.type === 'RECURRING_OFF' || q.type === 'RECURRING_ON') {
         const on = q.type === 'RECURRING_ON' ? 1 : 0;
         if (rp.active === on) throw conflict(on ? 'This recurring payment is already switched on' : 'This recurring payment is already switched off');
@@ -912,6 +968,7 @@ function decideChange(db, user, reqId, body) {
         doCancel(db, user, o, q.reason);
       }
     }
+    if (!approve) notApproved(db, q);
     db.prepare('UPDATE change_requests SET status=?, decided_by=?, decided_at=?, decision_note=? WHERE id=?').run(approve ? 'APPROVED' : 'REJECTED', user.id, now(), note, q.id);
     audit(db, user, approve ? 'CHANGE_APPROVED' : 'CHANGE_REJECTED', whole ? 'recurring_payment' : 'payment_occurrence', whole ? rp.id : o.id,
       `${whole ? rp.code : o.code} (${rp.name}): request to ${whole ? CR_SAY[q.type] : CR_ASK[q.type].replace(/ (of|on)$/, '')} ${approve ? 'approved' : 'rejected'}${note ? `: ${note}` : ''}`);
@@ -921,13 +978,16 @@ function decideChange(db, user, reqId, body) {
 }
 function withdrawChange(db, user, reqId) {
   finOnly(user);
-  const q = db.prepare('SELECT * FROM change_requests WHERE id=?').get(id(reqId, 'request'));
-  if (!q) throw notFound('Request not found');
-  if (q.status !== 'PENDING') throw conflict('This request has already been decided');
-  if (q.requested_by !== user.id) throw new AppError(403, 'Only the person who raised a request can withdraw it');
-  db.prepare("UPDATE change_requests SET status='WITHDRAWN', decided_at=? WHERE id=?").run(now(), q.id);
-  audit(db, user, 'CHANGE_WITHDRAWN', q.occurrence_id ? 'payment_occurrence' : 'recurring_payment', q.occurrence_id || q.recurring_payment_id, `Request withdrawn: ${q.reason}`);
-  return { id: q.id };
+  return db.tx(() => {
+    const q = db.prepare('SELECT * FROM change_requests WHERE id=?').get(id(reqId, 'request'));
+    if (!q) throw notFound('Request not found');
+    if (q.status !== 'PENDING') throw conflict('This request has already been decided');
+    if (q.requested_by !== user.id) throw new AppError(403, 'Only the person who raised a request can withdraw it');
+    notApproved(db, q);
+    db.prepare("UPDATE change_requests SET status='WITHDRAWN', decided_at=? WHERE id=?").run(now(), q.id);
+    audit(db, user, 'CHANGE_WITHDRAWN', q.occurrence_id ? 'payment_occurrence' : 'recurring_payment', q.occurrence_id || q.recurring_payment_id, `Request withdrawn: ${q.reason}`);
+    return { id: q.id };
+  });
 }
 
 // ───────────────────────── documents: contracts, invoices, payment proofs ─────────────────────────
@@ -980,7 +1040,7 @@ function removeFile(db, user, fileId, body) {
 
 module.exports = {
   listCategories, saveCategory, listCostCenters, saveCostCenter, importCostCenters, listImports, getImport,
-  listRecurring, recurringOptions, getRecurring, createRecurring, updateRecurring, setRecurringActive,
+  listRecurring, recurringOptions, getRecurring, createRecurring, updateRecurring, setRecurringActive, submitRecurring,
   listOccurrences, getOccurrence, addOccurrence, updateOccurrence, cancelOccurrence, recordPayment, reversePayment,
   saveInvoice, voidInvoice, addAdjustment, listChanges, requestChange, decideChange, withdrawChange, pendingChanges, addFile, getFile, removeFile,
   generateAll, openForPayables, horizonDays, setHorizon, scheduleBetween, periodKey, addMonths, METHODS,

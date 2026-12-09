@@ -305,6 +305,7 @@ route('GET', '/api/recurring/:id', RSEE, ({ db, user, params }) => { const d = R
 route('PUT', '/api/recurring/:id/allocation', FIN, ({ db, user, params, body }) => AL.setTemplate(db, user, params.id, body));
 route('PUT', '/api/recurring/:id', FIN, ({ db, user, params, body }) => RC.updateRecurring(db, user, params.id, body));
 route('POST', '/api/recurring/:id/active', FIN, ({ db, user, params, body }) => RC.setRecurringActive(db, user, params.id, body));
+route('POST', '/api/recurring/:id/submit', FIN, ({ db, user, params, body }) => RC.submitRecurring(db, user, params.id, body));
 route('POST', '/api/recurring/:id/due-payments', FIN, ({ db, user, params, body }) => RC.addOccurrence(db, user, params.id, body));
 route('GET', '/api/due-payments', RSEE, ({ db, user, query }) => RC.listOccurrences(db, user, query));
 route('GET', '/api/due-payments/:id', RSEE, ({ db, user, params }) => { const o = RC.getOccurrence(db, user, params.id); o.allocation = AL.ofOccurrence(db, o); return o; });

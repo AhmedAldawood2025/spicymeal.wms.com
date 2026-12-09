@@ -28,13 +28,14 @@ async function Recurring(main, _p, query) {
       <div class="card tile money-t"><div class="v">${sar(s.monthly_h)}</div><div class="l">Expected each month (SAR)</div></div>
       <div class="card tile money-t"><div class="v">${sar(s.annual_h)}</div><div class="l">Expected each year (SAR)</div></div>
       <a class="card tile" href="#/cost-centers"><div class="v">${s.cost_centers}</div><div class="l">Active cost centers</div></a></div>
+    ${s.waiting || s.not_approved ? `<a class="note ${s.waiting ? 'warn' : ''} no-print" href="#/recurring?status=approval" style="display:block">${s.waiting ? `<b data-noi18n>${s.waiting}</b> <span>new recurring payment(s) waiting for the CFO's approval.</span> ` : ''}${s.not_approved ? `<span data-noi18n>${s.not_approved}</span> <span>not approved.</span> ` : ''}<span>They are not counted until approved.</span></a>` : ''}
     ${s.cost_centers ? '' : `<div class="note warn no-print"><b>No cost centers yet.</b> <span>They are imported from your Excel file by the administrator.</span> <a href="#/cost-centers">Cost Centers</a></div>`}
     ${s.variable ? `<div class="muted"><span data-noi18n>${s.variable}</span> variable payment(s): their expected amount is only an estimate until each period’s bill is entered.</div>` : ''}
-    ${filterForm('rf', `<label class="f">Status<select class="input" name="status">${opt('active', 'Active', status)}${opt('inactive', 'Switched off', status)}${opt('all', 'All', status)}</select></label>
+    ${filterForm('rf', `<label class="f">Status<select class="input" name="status">${opt('active', 'Active', status)}${opt('inactive', 'Switched off', status)}${opt('approval', 'New, not approved yet', status)}${opt('all', 'All', status)}</select></label>
       <label class="f">Category<select class="input" name="category_id"><option value="">All</option>${cats.categories.map((c) => `<option value="${c.id}" ${String(c.id) === query.category_id ? 'selected' : ''} data-noi18n>${esc(catText(c.name_en, c.name_ar))}</option>`).join('')}</select></label>
       <label class="f">Search<input class="input" name="search" value="${esc(query.search || '')}" placeholder="Name, code or who is paid"></label>`)}
     <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Payment</th><th>Paid to</th><th>Category</th><th>Cost center</th><th>How often</th><th class="num">Expected SAR</th><th>Next due</th><th>Last paid</th></tr></thead><tbody>
-      ${r.rows.map((d) => `<tr class="click ${d.overdue ? 'warnrow' : ''}" data-href="#/recurring/${d.id}"><td><b>${esc(d.name)}</b> <span class="code">${esc(d.code)}</span>${d.active ? '' : ' <span class="badge b-DRAFT">Switched off</span>'}</td>
+      ${r.rows.map((d) => `<tr class="click ${d.overdue ? 'warnrow' : ''}" data-href="#/recurring/${d.id}"><td><b>${esc(d.name)}</b> <span class="code">${esc(d.code)}</span>${d.active ? '' : ` ${rcState(d)}`}</td>
         <td>${esc(d.payee)}</td><td>${catName(d.category_en, d.category_ar)}${d.subcategory_en ? `<div class="muted">${catName(d.subcategory_en, d.subcategory_ar)}</div>` : ''}</td>
         <td>${d.cc_code ? `<span data-noi18n>${esc(d.cc_code)}</span><div class="muted">${esc(d.cc_name)}</div>` : '<span class="muted">—</span>'}</td>
         <td>${rcFreq(d)}<div class="muted">${rcType(d.payment_type)}</div></td><td class="num"><b>${sar(d.expected_amount_h)}</b></td>
@@ -44,7 +45,7 @@ async function Recurring(main, _p, query) {
   clickRows(main);
   wireExport(main, `recurring-payments-${r.today}`, () => [{ name: 'Recurring payments', header: ['Code', 'Payment', 'Paid to', 'Category', 'Subcategory', 'Cost center', 'Type', 'How often', 'Expected SAR', 'Each month SAR', 'Start', 'End', 'Next due', 'Last paid', 'Status'],
     rows: r.rows.map((d) => [d.code, d.name, d.payee, d.category_en, d.subcategory_en || '', d.cc_code ? ccLabel({ code: d.cc_code, name: d.cc_name }) : '', rcType(d.payment_type), d.frequency === 'CUSTOM' ? `Every ${d.interval_count} ${d.interval_unit}` : RC_FREQ[d.frequency],
-      sarNum(d.expected_amount_h), sarNum(d.monthly_h), d.start_date, d.end_date || '', d.next_due || '', d.last_paid || '', d.active ? 'Active' : 'Switched off']) }]);
+      sarNum(d.expected_amount_h), sarNum(d.monthly_h), d.start_date, d.end_date || '', d.next_due || '', d.last_paid || '', rcStateText(d)]) }]);
 }
 
 // ───────────────────────── recurring payments: add / edit ─────────────────────────
@@ -55,10 +56,14 @@ async function RecurringForm(main, { id }) {
   const cats = o.categories.filter((c) => c.active || c.id === v.category_id);
   const sups = d && d.supplier_id && !o.suppliers.some((s) => s.id === d.supplier_id) ? [...o.suppliers, { id: d.supplier_id, supplier_name: d.payee }] : o.suppliers;
   const ccs = d && d.cost_center_id && !o.cost_centers.some((c) => c.id === d.cost_center_id) ? [...o.cost_centers, { id: d.cost_center_id, code: d.cc_code, name: d.cc_name }] : o.cost_centers;
-  const locked = d?.schedule_locked, asks = !!d && isAcc();
+  // accounts: a change to a live payment is a request; a new payment waits for the CFO; one not approved is still theirs to change
+  if (d?.approval === 'PENDING' && isAcc()) { location.replace(`#/recurring/${d.id}`); return; }
+  const locked = d?.schedule_locked, asks = !!d && isAcc() && !d.approval, asksNew = !d && isAcc();
   main.innerHTML = head(d ? `Edit ${esc(d.name)}` : 'Add recurring payment', d ? `<span class="code">${esc(d.code)}</span>` : 'The payment is set up once; each due period is then created for you', `<a class="btn" href="#/recurring${d ? '/' + d.id : ''}">Cancel</a>`) + `
     <form class="card card-b stack" id="rpf" style="max-width:900px">
       ${asks ? '<div class="note">Changes to a recurring payment go to the CFO for approval. Nothing changes until the CFO approves.</div>' : ''}
+      ${asksNew ? '<div class="note">A new recurring payment goes to the CFO for approval. No due payment is created until the CFO approves it.</div>' : ''}
+      ${d?.approval && isAcc() ? '<div class="note warn">This payment is not approved yet. Save your changes, then send it to the CFO again from its page.</div>' : ''}
       ${locked ? '<div class="note warn">Payments are already recorded against this schedule, so its start date and frequency cannot change.</div>' : ''}
       <div class="form-grid">
         <label class="f full">Payment name<input class="input" name="name" maxlength="120" required value="${esc(v.name || '')}" placeholder="For example: Rent – Jish branch"></label>
@@ -79,10 +84,11 @@ async function RecurringForm(main, { id }) {
         <label class="f full">Description<input class="input" name="description" maxlength="500" value="${esc(v.description || '')}"></label>
         <label class="f full">Notes<textarea class="input" name="notes" rows="2" maxlength="1000">${esc(v.notes || '')}</textarea></label>
         ${asks ? '<label class="f full">Reason for the change (the CFO sees this)<input class="input" name="reason" maxlength="300" required></label>' : ''}
+        ${asksNew ? '<label class="f full">Why is this payment needed? (the CFO sees this)<input class="input" name="reason" maxlength="300" required></label>' : ''}
       </div>
       ${d ? '' : '<label id="bfl" class="row" style="gap:8px;align-items:center" hidden><input type="checkbox" name="backfill"> <span>Also create the past periods since the first due date (to enter history)</span></label>'}
       <div class="muted" id="sched"></div>
-      <div class="row"><div class="grow muted">Due periods are created <span data-noi18n>${o.horizon_days}</span> days ahead, automatically.</div><button class="btn primary">${d ? (asks ? 'Send to the CFO for approval' : 'Save changes') : 'Add recurring payment'}</button></div>
+      <div class="row"><div class="grow muted">Due periods are created <span data-noi18n>${o.horizon_days}</span> days ahead, automatically.</div><button class="btn primary">${asks || asksNew ? 'Send to the CFO for approval' : d ? 'Save changes' : 'Add recurring payment'}</button></div>
     </form>`;
   const f = $('#rpf', main), today = d?.today || new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   const subs = () => { const c = o.categories.find((x) => String(x.id) === f.category_id.value);
@@ -121,10 +127,17 @@ async function RecurringDetail(main, { id }) {
   const kv = (k, val) => `<div><div class="k">${k}</div><div>${val || '<span class="muted">—</span>'}</div></div>`;
   const open = d.occurrences.filter((o) => !o.cancelled && o.status !== 'PAID'), tpl = d.allocation_template || [];
   const asks = d.needs_approval, pend = d.requests.filter((q) => q.status === 'PENDING'), done = d.requests.filter((q) => q.status !== 'PENDING');
-  main.innerHTML = head(esc(d.name), `<span class="code">${esc(d.code)}</span> · <span data-noi18n>${esc(d.payee)}</span> · ${d.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>'}`,
-    `<a class="btn" href="#/recurring">All recurring payments</a>${d.can_edit ? `<a class="btn" href="#/recurring/${d.id}/edit">Edit</a><button class="btn ${d.active ? 'danger' : 'primary'}" id="tog">${d.active ? 'Switch off' : 'Switch on again'}</button>` : ''}`) + `<div class="stack">
+  // a new payment waiting for the CFO cannot be changed by accounts; one not approved is sent again by accounts, or switched on (approved) by the CFO
+  const waiting = d.approval === 'PENDING', lockedForMe = waiting && isAcc(), canSplit = d.can_edit && !lockedForMe;
+  const togBtn = !d.can_edit || waiting ? '' : d.can_submit ? '<button class="btn primary" id="sub">Send to the CFO for approval</button>'
+    : d.approval ? (d.can_decide ? '<button class="btn primary" id="tog">Approve and switch on</button>' : '')
+      : `<button class="btn ${d.active ? 'danger' : 'primary'}" id="tog">${d.active ? 'Switch off' : 'Switch on again'}</button>`;
+  main.innerHTML = head(esc(d.name), `<span class="code">${esc(d.code)}</span> · <span data-noi18n>${esc(d.payee)}</span> · ${rcState(d)}`,
+    `<a class="btn" href="#/recurring">All recurring payments</a>${d.can_edit && !lockedForMe ? `<a class="btn" href="#/recurring/${d.id}/edit">Edit</a>` : ''}${togBtn}`) + `<div class="stack">
     ${pend.map((q) => `<div class="card card-b row cr-pend" style="border-inline-start:4px solid var(--gold)"><div class="grow"><b>${CR_TYPE[q.type]}</b>${crDetail(q) ? `<div>${crDetail(q)}</div>` : ''}<div class="muted">${esc(q.requested_by_name)} · ${fmtTime(q.requested_at)} · ${esc(q.reason)}</div></div>${crBadge(q.status)} ${crButtons(q, d.can_decide, d.me)}</div>`).join('')}
-    ${d.active ? '' : `<div class="note warn">Switched off${d.deactivate_reason ? `: ${esc(d.deactivate_reason)}` : ''}. Its history is kept; no new due periods are created.</div>`}
+    ${waiting ? '<div class="note warn">A new recurring payment, waiting for the CFO\'s approval. No due payment is created until then.</div>'
+    : d.approval ? `<div class="note warn">Not approved by the CFO, so no due payment is created. ${d.can_submit ? 'Change it if needed, then send it to the CFO again.' : d.can_decide ? 'Switching it on approves it.' : ''}</div>`
+    : d.active ? '' : `<div class="note warn">Switched off${d.deactivate_reason ? `: ${esc(d.deactivate_reason)}` : ''}. Its history is kept; no new due periods are created.</div>`}
     ${d.cost_center_id && !d.cc_active ? '<div class="note warn">The cost center of this payment is switched off.</div>' : ''}
     <div class="card card-b doc"><div class="form-grid">
       ${kv('Category', `${catName(d.category_en, d.category_ar)}${d.subcategory_en ? ` · ${catName(d.subcategory_en, d.subcategory_ar)}` : ''}`)}
@@ -139,9 +152,9 @@ async function RecurringDetail(main, { id }) {
       ${kv('Expected each month (SAR)', sar(d.monthly_h))}
       ${d.description ? `<div class="full">${kv('Description', esc(d.description))}</div>` : ''}${d.notes ? `<div class="full">${kv('Notes', esc(d.notes))}</div>` : ''}
     </div>${d.upcoming_dates.length ? `<div class="muted" style="margin-top:12px"><span>Next dates</span>: <span data-noi18n>${d.upcoming_dates.map(fmtDate).join(' · ')}</span></div>` : ''}</div>
-    <div class="card"><div class="card-h"><h2>Due periods</h2><div class="row"><span class="muted"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(open.reduce((a, o) => a + o.outstanding_h, 0))}</b></span>${d.can_edit ? '<button class="btn no-print" id="addo">Add a due payment by hand</button>' : ''}</div></div>
-      ${d.occurrences.length ? occTable(d.occurrences, false) : '<div class="empty">No due periods yet.</div>'}</div>
-    <div class="card" id="alloc"><div class="card-h"><h2>Split across cost centers</h2><div class="row no-print">${d.can_edit ? `<button class="btn" id="aledit">${tpl.length ? 'Change the split' : 'Split across cost centers'}</button>${tpl.length ? '<button class="btn" id="alreset">Remove the split</button>' : ''}` : ''}</div></div>
+    <div class="card"><div class="card-h"><h2>Due periods</h2><div class="row"><span class="muted"><span>Still to pay</span>: <b data-noi18n>SAR ${sar(open.reduce((a, o) => a + o.outstanding_h, 0))}</b></span>${d.can_edit && !d.approval ? '<button class="btn no-print" id="addo">Add a due payment by hand</button>' : ''}</div></div>
+      ${d.occurrences.length ? occTable(d.occurrences, false) : `<div class="empty">${d.approval ? 'Due periods are created once the CFO approves this payment.' : 'No due periods yet.'}</div>`}</div>
+    <div class="card" id="alloc"><div class="card-h"><h2>Split across cost centers</h2><div class="row no-print">${canSplit ? `<button class="btn" id="aledit">${tpl.length ? 'Change the split' : 'Split across cost centers'}</button>${tpl.length ? '<button class="btn" id="alreset">Remove the split</button>' : ''}` : ''}</div></div>
       ${tpl.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Cost center</th><th class="num">Share</th><th class="num">Of the usual amount (SAR)</th></tr></thead><tbody>${tpl.map((r) => `<tr class="${r.cc_active ? '' : 'muted'}"><td data-noi18n><b class="code">${esc(r.code)}</b> · ${esc(r.name)}</td><td class="num" data-noi18n>${pct(r.percent_bp)}</td><td class="num">${sar(Math.round((d.expected_amount_h * r.percent_bp) / 10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="card-b muted" id="alnote">${tpl.length ? 'Every due period follows this split unless it is given its own.' : d.cc_code ? 'The whole amount goes to the one cost center above.' : 'No cost center yet.'}</div><div class="card-b stack" id="albox" hidden></div></div>
     ${filesCard(d.files, d.can_edit, ['CONTRACT', 'OTHER'])}
@@ -175,11 +188,19 @@ async function RecurringDetail(main, { id }) {
       const reason = asks ? await askReason('Ask the CFO to switch this payment off?', `The CFO decides. Nothing changes until then. ${what}`) : await modal({ title: `Switch off ${d.name}?`, body: what, ok: 'Switch off', okClass: 'danger', input: 'Reason' });
       if (!reason) return;
       await busy(tog, async () => sent(await api('POST', `/api/recurring/${d.id}/active`, { active: false, reason }), 'Switched off'));
+    } else if (d.approval) { // the CFO approving a payment that was not approved
+      if (!await modal({ title: 'Approve this payment?', body: 'It is switched on and its due periods are created.', ok: 'Approve' })) return;
+      await busy(tog, async () => sent(await api('POST', `/api/recurring/${d.id}/active`, { active: true }), 'Approved and switched on'));
     } else {
       const reason = asks ? await askReason('Ask the CFO to switch this payment on again?', 'The CFO decides. Nothing changes until then.') : undefined;
       if (asks && !reason) return;
       await busy(tog, async () => sent(await api('POST', `/api/recurring/${d.id}/active`, { active: true, reason }), 'Switched on'));
     }
+  };
+  const sub = $('#sub', main);
+  if (sub) sub.onclick = async () => {
+    const reason = await askReason('Send this payment to the CFO again?', 'The CFO approves or rejects it. No due payment is created until it is approved.');
+    if (reason) await busy(sub, async () => sent(await api('POST', `/api/recurring/${d.id}/submit`, { reason }), 'Sent'));
   };
   const add = $('#addo', main);
   if (add) add.onclick = async () => {
@@ -275,7 +296,7 @@ async function DuePayments(main, _p, query) {
 
 const FILE_KIND = { CONTRACT: 'Contract', INVOICE: 'Invoice', PAYMENT_PROOF: 'Payment proof', OTHER: 'Other document' };
 const CR_TYPE = { ADJUSTMENT: 'Adjust the amount', PAYMENT_REVERSAL: 'Reverse a payment', CANCEL: 'Cancel a due payment',
-  RECURRING_EDIT: 'Change the payment details', RECURRING_OFF: 'Switch off a recurring payment', RECURRING_ON: 'Switch a recurring payment on again', RECURRING_SPLIT: 'Change the cost-center split' };
+  RECURRING_EDIT: 'Change the payment details', RECURRING_OFF: 'Switch off a recurring payment', RECURRING_ON: 'Switch a recurring payment on again', RECURRING_SPLIT: 'Change the cost-center split', RECURRING_NEW: 'Add a new recurring payment' };
 const RC_FIELD = { name: 'Payment name', category_id: 'Category', subcategory_id: 'Subcategory', supplier_id: 'Paid to (supplier)', beneficiary: 'Paid to (name)', supplier_reference: 'Account / contract number',
   description: 'Description', payment_type: 'Type', frequency: 'How often', interval_count: 'Every', interval_unit: 'Unit', expected_amount_h: 'Amount (SAR)', start_date: 'First due date', end_date: 'Last date',
   cost_center_id: 'Cost center', payment_method: 'Payment method', notes: 'Notes' };
@@ -289,7 +310,12 @@ const crBadge = (s) => `<span class="badge ${CR_STATUS[s][1]}">${CR_STATUS[s][0]
 const crDetail = (q) => (q.type === 'ADJUSTMENT' ? `<span>${q.amount_h < 0 ? 'Reduce by' : 'Increase by'}</span> <b data-noi18n>SAR ${sar(Math.abs(q.amount_h))}</b>`
   : q.type === 'PAYMENT_REVERSAL' ? `<span>Payment of</span> <b data-noi18n>SAR ${sar(q.payment_amount_h)} · ${fmtDate(q.payment_date)}</b>`
   : q.type === 'RECURRING_EDIT' && q.changes ? q.changes.map((c) => `<div class="cr-ch"><span>${RC_FIELD[c.k] || esc(c.k)}</span>: <span class="muted">${crVal(c.k, c.before)}</span> ${ARROW} <b>${crVal(c.k, c.after)}</b></div>`).join('')
-  : q.type === 'RECURRING_SPLIT' && q.split ? `<span class="muted">${crSplit(q.split.before)}</span> ${ARROW} <b>${crSplit(q.split.after)}</b>` : '');
+  : q.type === 'RECURRING_SPLIT' && q.split ? `<span class="muted">${crSplit(q.split.before)}</span> ${ARROW} <b>${crSplit(q.split.after)}</b>`
+  : q.type === 'RECURRING_NEW' && q.proposal ? `<span>${rcType(q.proposal.payment_type)}</span> · ${rcFreq(q.proposal)} · <b data-noi18n>SAR&nbsp;${sar(q.proposal.expected_amount_h)}</b> · <span>from</span> ${fmtDate(q.proposal.start_date)}` : '');
+// a new payment: not live until the CFO approves it
+const rcState = (d) => (d.approval === 'PENDING' ? '<span class="badge b-SUBMITTED">Waiting for CFO approval</span>' : d.approval ? '<span class="badge b-REJECTED">Not approved</span>'
+  : d.active ? '<span class="badge b-RECEIVED">Active</span>' : '<span class="badge b-DRAFT">Switched off</span>');
+const rcStateText = (d) => (d.approval === 'PENDING' ? 'Waiting for CFO approval' : d.approval ? 'Not approved' : d.active ? 'Active' : 'Switched off');
 const fileSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
 // Sends an entry. When the server answers "this looks like a duplicate" it shows what was found;
@@ -452,7 +478,7 @@ async function DuePaymentDetail(main, { id }) {
 async function ChangeRequests(main, _p, query) {
   const status = query.status || 'PENDING';
   const r = await GET('/api/change-requests?' + qs({ status }));
-  main.innerHTML = head('Change Requests', 'Changes to recurring payments and due payments that accounts asked for — the CFO decides', '') + `<div class="stack">
+  main.innerHTML = head('Change Requests', 'New recurring payments, and changes to recurring and due payments, that accounts asked for — the CFO decides', '') + `<div class="stack">
     ${filterForm('qf', `<label class="f">Show<select class="input" name="status">${opt('PENDING', 'Waiting for CFO', status)}${opt('APPROVED', 'Approved', status)}${opt('REJECTED', 'Rejected', status)}${opt('WITHDRAWN', 'Withdrawn', status)}${opt('ALL', 'All', status)}</select></label>`)}
     <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Asked</th><th>Request</th><th>Recurring payment</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>
       ${r.rows.map((q) => `<tr><td>${esc(q.requested_by_name)}<div class="muted">${fmtTime(q.requested_at)}</div></td><td><b>${CR_TYPE[q.type]}</b><div>${crDetail(q)}</div></td>

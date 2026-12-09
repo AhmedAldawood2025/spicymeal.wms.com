@@ -602,7 +602,7 @@ BEGIN SELECT RAISE(ABORT, 'adjustments are never deleted'); END;
 -- recurring payment (its details, switching it off or on, its cost-center split — the new values are kept in details).
 CREATE TABLE IF NOT EXISTS change_requests (
   id INTEGER PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL','RECURRING_EDIT','RECURRING_OFF','RECURRING_ON','RECURRING_SPLIT')),
+  type TEXT NOT NULL CHECK (type IN ('ADJUSTMENT','PAYMENT_REVERSAL','CANCEL','RECURRING_EDIT','RECURRING_OFF','RECURRING_ON','RECURRING_SPLIT','RECURRING_NEW')),
   occurrence_id INTEGER REFERENCES payment_occurrences(id),
   payment_id INTEGER REFERENCES occurrence_payments(id),
   amount_h INTEGER,
@@ -1306,6 +1306,9 @@ const LATE_COLUMNS = {
   occurrence_payments: ['reference_norm TEXT', 'dup_reason TEXT', 'dup_by INTEGER REFERENCES users(id)'],
   stock_counts: ['awaiting_dispatch INTEGER'],   // accepted, not yet dispatched: still on the shelf, so part of the expected figure
   maint_schedules: ['anchor_day INTEGER'],      // day of the month a monthly schedule keeps to (31 → 28 Feb → 31 Mar)
+  // a new recurring payment added by accounts: PENDING while the CFO decides, NOT_APPROVED after a rejection or withdrawal
+  // (kept on record, switched off, no due periods); empty once approved — and for every payment added before this rule
+  recurring_payments: ["approval TEXT CHECK (approval IS NULL OR approval IN ('PENDING','NOT_APPROVED'))"],
 };
 function ensureLateColumns(db) {
   let changed = false;
@@ -1411,17 +1414,21 @@ function widenCalendarRepeat(db) {
 
 // Change requests used to be for one due period only: rebuild the table so a request can be for a whole recurring
 // payment too, copying every row and filling in the recurring payment of the older ones.
+// Each new kind of request needs the table rebuilt (SQLite cannot change a CHECK in place). Every row and every column the
+// old table has is copied; requests made before whole-payment requests existed get their payment from their due period.
 function widenChangeRequests(db) {
   const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name='change_requests'").get()?.sql || '';
-  if (sql && !sql.includes("'RECURRING_EDIT'")) {
+  if (sql && !sql.includes("'RECURRING_NEW'")) {
     const create = SCHEMA.slice(SCHEMA.indexOf('CREATE TABLE IF NOT EXISTS change_requests ('), SCHEMA.indexOf('CREATE INDEX IF NOT EXISTS ix_chreq ON')).replace('CREATE TABLE IF NOT EXISTS change_requests (', 'CREATE TABLE change_requests_v2 (');
     const cols = ['id', 'type', 'occurrence_id', 'payment_id', 'amount_h', 'reason', 'status', 'requested_by', 'requested_at', 'decided_by', 'decided_at', 'decision_note'];
+    const hasRp = hasColumn(db, 'change_requests', 'recurring_payment_id'), hasDet = hasColumn(db, 'change_requests', 'details');
     const before = db.prepare('SELECT COUNT(*) n FROM change_requests').get().n;
     db.exec('PRAGMA foreign_keys = OFF');
     try {
       transaction(db)(() => {
         db.exec(create);
-        db.exec(`INSERT INTO change_requests_v2 (${cols.join(', ')}, recurring_payment_id) SELECT ${cols.map((c) => 'q.' + c).join(', ')}, o.recurring_payment_id
+        db.exec(`INSERT INTO change_requests_v2 (${cols.join(', ')}, recurring_payment_id, details) SELECT ${cols.map((c) => 'q.' + c).join(', ')},
+            ${hasRp ? 'COALESCE(q.recurring_payment_id, o.recurring_payment_id)' : 'o.recurring_payment_id'}, ${hasDet ? 'q.details' : 'NULL'}
           FROM change_requests q LEFT JOIN payment_occurrences o ON o.id=q.occurrence_id`);
         if (db.prepare('SELECT COUNT(*) n FROM change_requests_v2').get().n !== before) throw new Error('Database upgrade lost change requests');
         db.exec('DROP TABLE change_requests; ALTER TABLE change_requests_v2 RENAME TO change_requests; CREATE INDEX IF NOT EXISTS ix_chreq ON change_requests(status);');

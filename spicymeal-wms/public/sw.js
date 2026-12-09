@@ -1,7 +1,7 @@
 /* SpicyMeal ERP — service worker. Its only job is to make the system installable as a phone app
    and to open instantly: the screens (not the data) are kept on the phone. Data always comes
    from the server — nothing under /api is ever stored here. */
-const CACHE = 'wms-shell-v15';
+const CACHE = 'wms-shell-v16';
 const SHELL = ['/', '/styles.css', '/i18n.js', '/ui.js', '/xlsx.js', '/xlsxread.js', '/finance.js', '/maintenance.js', '/admin.js', '/purchasing.js', '/branchstock.js', '/factory.js', '/owner.js', '/recurring.js', '/bank.js', '/payreports.js', '/staff.js', '/schedules.js', '/scan.js', '/comms.js', '/help.js', '/app.js', '/logo.png', '/icon-192.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });

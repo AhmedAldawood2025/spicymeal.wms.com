@@ -177,13 +177,15 @@ const sameSplit = (a, b) => JSON.stringify(slim(a)) === JSON.stringify(slim(b));
 function setTemplate(db, user, rid, body) {
   finOnly(user);
   return db.tx(() => {
-    const d = db.prepare('SELECT id, code, name FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
+    const d = db.prepare('SELECT id, code, name, approval FROM recurring_payments WHERE id=?').get(id(rid, 'recurring payment'));
     if (!d) throw notFound('Recurring payment not found');
+    if (user.role === 'ACCOUNTANT' && d.approval === 'PENDING') throw conflict('This new recurring payment is waiting for the CFO\'s approval. Withdraw the request first to change it.');
     const before = templateOf(db, d.id);
     let rows = [];
     if (Array.isArray(body.rows) && !body.rows.length) { if (!before.length) throw conflict('This recurring payment has no standing split'); }
     else { rows = readRows(db, body, 'PERCENT', new Set(before.map((r) => r.cost_center_id))); mustBe100(rows); }
-    if (user.role === 'ACCOUNTANT') {
+    // a payment the CFO has not approved is not live yet: accounts still change it directly before sending it again
+    if (user.role === 'ACCOUNTANT' && !d.approval) {
       if (sameSplit(before, rows)) throw conflict('This is already the split of this payment');
       return { id: d.id, rows: rows.length, request_id: RC.internal.askCfo(db, user, d, 'RECURRING_SPLIT', body.reason, { before: slim(before), after: slim(rows) }) };
     }
