@@ -894,6 +894,7 @@ CREATE TABLE IF NOT EXISTS schedules (
   end_date TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','ARCHIVED')),
+  draft INTEGER NOT NULL DEFAULT 0,
   source_file TEXT,
   source_updated TEXT,
   extra TEXT,
@@ -1291,6 +1292,7 @@ function transaction(db) {
 
 // Columns added after the first release; added to older databases on start.
 const LATE_COLUMNS = {
+  schedules: ['draft INTEGER NOT NULL DEFAULT 0'],   // a draft from the schedule builder, not in use yet
   items: ['reorder_level INTEGER', 'barcode TEXT'],   // barcode printed on the supplier's carton, optional
   suppliers: ['vat_number TEXT', 'cr_number TEXT', 'contact_name TEXT', 'phone TEXT', 'email TEXT', 'address TEXT', 'bank_name TEXT', 'iban TEXT', 'payment_terms_days INTEGER'],
   supplier_receipts: ['invoice_no TEXT', 'matched_at TEXT', 'matched_by INTEGER REFERENCES users(id)', 'match_note TEXT', 'po_id INTEGER REFERENCES purchase_orders(id)'],

@@ -19,10 +19,10 @@ const scSaid = (l) => (l && l.length ? l.map((s) => `<span class="sc-k sc-${s.ki
 async function StaffSchedules(main) {
   const r = await GET('/api/schedules');
   const row = (s) => `<tr><td><a href="#/staff/schedules/${s.id}"><b data-noi18n>${esc(s.name)}</b></a></td><td>${SC_FOR[s.kind]}</td><td>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</td><td class="num">${s.version}</td><td class="num">${s.people}</td><td class="num">${s.shifts}</td>
-    <td>${s.status === 'ARCHIVED' ? '<span class="badge b-DRAFT">Put away</span>' : '<span class="badge b-RECEIVED">In use</span>'}</td><td>${fmtTime(s.updated_at)}</td></tr>`;
-  main.innerHTML = head('Schedules', 'Who works where on which day. A schedule is loaded from your own plan file exactly as it is, and every change after that is kept in its change log.', '<a class="btn primary" href="#/staff/schedules/import">Load a schedule file</a>') + stNav('#/staff/schedules') + `<div class="card">
+    <td>${s.status === 'ARCHIVED' ? '<span class="badge b-DRAFT">Put away</span>' : s.draft ? '<span class="badge b-SUBMITTED">Draft</span>' : '<span class="badge b-RECEIVED">In use</span>'}</td><td>${fmtTime(s.updated_at)}</td></tr>`;
+  main.innerHTML = head('Schedules', 'Who works where on which day. A schedule is loaded from your own plan file exactly as it is, or made as a draft by the schedule builder. Every change after that is kept in its change log.', '<a class="btn" href="#/staff/schedules/import">Load a schedule file</a><a class="btn primary" href="#/staff/schedules/build">Build the next schedule</a>') + stNav('#/staff/schedules') + `<div class="card">
     ${r.schedules.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Schedule</th><th>For</th><th>Days</th><th class="num">Version</th><th class="num">People</th><th class="num">Shifts</th><th>Status</th><th>Last change</th></tr></thead><tbody>${r.schedules.map(row).join('')}</tbody></table></div>`
-    : '<div class="empty">No schedule is loaded yet. Use "Load a schedule file" to bring in your current plan.</div>'}</div>`;
+    : '<div class="empty">No schedule is loaded yet. Use "Load a schedule file" to bring in your current plan.</div>'}</div>${r.schedules.some((s) => s.draft && s.status === 'ACTIVE') ? '<div class="muted">A draft is not in use until it is opened and "Start using it" is pressed.</div>' : ''}`;
 }
 
 // ───────────────────────── loading a file ─────────────────────────
@@ -65,6 +65,137 @@ async function ScheduleImport(main) {
     try { plan = await f.text(); JSON.parse(plan); } catch { box.innerHTML = '<div class="note bad">This file could not be read. It must be a .json schedule file.</div>'; return; }
     preview();
   };
+}
+
+// ───────────────────────── the schedule builder ─────────────────────────
+const SB_WHY = { LEFT: 'Has left', OFFICE: 'Not on branch schedules', LEAVE: 'On leave', NO_SHIFTS: 'No shifts recorded', NO_BRANCHES: 'No branches recorded', NOT_EVENINGS: 'Does not work evenings', NO_DAY_OFF: 'No day off recorded' };
+const SB_MISSING = { HOME: 'Home branch', SHIFT: 'One kind of shift', DAY_OFF: 'Day off' };
+const SB_FROM = { SHIFTS: 'Shifts', BRANCHES: 'Branches', DAY_OFF: 'Day off' };
+const SB_RULE = {
+  off_per_week: ['Days off per week'], no_off_days: ['No days off on'], min_rest_hours: ['Minimum rest between shifts (hours)'], max_days_in_row: ['Most days in a row'],
+  day_before_off: ['Day shift the day before a day off', { NO: 'Not allowed', YES: 'Allowed' }], fair_day: ['Share the day shift fairly', { YES: 'Yes', NO: 'No' }],
+  double: ['Two shifts in one day', { NO: 'Never', SAME: 'Only at the same branch', YES: 'Allowed' }], kw_cashier: ['Kitchen workers as cashier', { NO: 'Never', NEED_SS: 'Yes, and the branch then needs support', YES: 'Yes' }] };
+const SB_TEXT = { cover_order: 'Who covers a day off, in order', ramadan: 'Ramadan and holidays', other: 'Other rules' };
+const sbWho = (x) => `<a href="#/staff/${x.staff_id}">${scWho(x)}</a>`;
+const sbJoin = (l) => l.join('<span data-noi18n>, </span>');
+const sbDays = (l) => sbJoin(l.map((d) => `<span>${esc(d)}</span>`));
+
+function sbRules(R, kind) {
+  const keys = kind === 'CALLCENTER' ? ['off_per_week', 'no_off_days', 'max_days_in_row', 'day_before_off', 'fair_day'] : ['off_per_week', 'no_off_days', 'min_rest_hours', 'max_days_in_row', 'double', 'kw_cashier'];
+  const val = (k) => { const v = R[k], m = SB_RULE[k][1]; if (Array.isArray(v)) return v.length ? sfList(v, SF_DAY) : '<span class="muted">None</span>'; if (v == null) return sfNone; return m ? `<span>${m[v]}</span>` : `<span data-noi18n>${esc(v)}</span>`; };
+  return `<div class="card"><div class="card-h"><h2>The rules it follows</h2><a class="btn sm no-print" href="#/staff/rules">Change the rules</a></div><div class="card-b doc"><div class="form-grid">${keys.map((k) => `<div><div class="k">${SB_RULE[k][0]}</div><div>${val(k)}</div></div>`).join('')}</div>
+    ${R.has_text && R.has_text.length ? `<div class="muted" style="margin-top:10px"><span>Written rules are not read by the builder. Check the draft against them by hand:</span> ${sbJoin(R.has_text.map((k) => `<span>${SB_TEXT[k]}</span>`))}</div>` : ''}</div></div>`;
+}
+
+// What the builder found. Used on the build page and, later, on the draft itself.
+function sbReport(rep) {
+  const card = (title, inner) => `<div class="card"><div class="card-h"><h2>${title}</h2></div>${inner}</div>`;
+  const tbl = (heads, rows) => `<div class="tbl-wrap"><table class="t"><thead><tr>${heads.map((h) => (h[0] === '#' ? `<th class="num">${h.slice(1)}</th>` : `<th>${h}</th>`)).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const day = (d) => `<span>${SC_DOW[scDow(d)]}</span> <span data-noi18n>${fmtDate(d)}</span>`;
+  const notes = [], out = [];
+  if (rep.overlaps_base) notes.push(['warn', '<span>The first day is inside the days of the schedule it starts from. Only one schedule for the same days can be in use.</span>']);
+  if (!rep.base) notes.push(['', '<span>Made from the facts and the rules only, without an earlier schedule.</span>']);
+  if (rep.kind === 'CALLCENTER' && rep.cc) {
+    const c = rep.cc, weeks = c.agents[0] ? c.agents[0].days_off.length : 0;
+    if (rep.notes_cc.includes('BUSY_NOT_RECORDED')) notes.push(['warn', '<span>The busy days of the call center are not recorded, so the days off are spread evenly over the days allowed. Record them under Workplaces.</span>']);
+    if (rep.notes_cc.includes('SAME_WEEKDAY_AS_LAST_WEEK')) notes.push(['warn', '<span>Some agents have a day off on the same weekday as in the week before. There was no other way under the rules.</span>']);
+    for (const x of rep.cc_fixed_blocked) notes.push(['warn', `${sbWho(x)} <span>has a recorded day off on a day nobody may take off:</span> <span>${SF_DAY[x.day]}</span>`]);
+    if (c.short.length) notes.push(['bad', `<span>Days with fewer agents than needed on the day shift:</span> ${sbJoin(c.short.map(day))}`]);
+    const flag = (n, label, cls = 'b-SUBMITTED') => (n ? `<div class="badge ${cls}" style="margin:2px 0"><span>${label}</span><b data-noi18n style="margin-inline-start:6px">${n}</b></div>` : '');
+    out.push(card('Agents', `<div class="card-b muted">The days off of each week, the day shifts, the longest stretch of working days and anything against the rules.</div>` + tbl(['Person', ...Array.from({ length: weeks }, (_, w) => `<span>Week</span> <span data-noi18n>${w + 1}</span>`), '#Day shifts', '#Days in a row', 'To look at'],
+      c.agents.map((a) => { const bad = flag(a.before_off, 'Day shift before a day off', 'b-REJECTED') + flag(a.back_to_back, 'Day shifts back to back') + flag(a.same_weekday, 'Day shift on the same weekday again') + (a.min_met ? '' : '<div class="badge b-REJECTED">Fewer day shifts than asked</div>') + (c.max_days_in_row && a.longest_run > c.max_days_in_row ? '<div class="badge b-REJECTED">More days in a row than the rules allow</div>' : '');
+        return `<tr><td>${sbWho(a)}${a.until ? ` <span class="badge b-DRAFT">Left</span> <span data-noi18n>${fmtDate(a.until)}</span>` : ''}</td>${a.days_off.map((w) => `<td>${w.length ? sbDays(w) : '<span class="muted">—</span>'}</td>`).join('')}
+          <td class="num"><span data-noi18n>${a.day_shifts}</span>${a.min_day != null ? ` <span class="${a.min_met ? 'muted' : 'bad'}">(<span>at least</span> <span data-noi18n>${a.min_day}</span>)</span>` : ''}</td><td class="num" data-noi18n>${a.longest_run}</td><td>${bad || '<span class="muted">—</span>'}</td></tr>`; }))));
+  } else if (rep.places) {
+    out.push(card('Shifts nobody could cover', rep.open.length ? tbl(['Day', 'Branch', 'Shift', 'Whose day off'], rep.open.map((g) => `<tr><td>${day(g.day)}</td><td data-noi18n>${esc(g.label)}</td><td>${SC_KIND[g.shift]}</td><td>${g.whose ? `<span class="code" data-noi18n>${esc(g.whose)}</span>` : '<span class="muted">—</span>'}</td></tr>`))
+      : '<div class="card-b"><div class="note ok">Every branch has a cashier for every shift.</div></div>'));
+    const rows = [];
+    const add = (label, list, more) => { if (list.length) rows.push(`<tr><td style="width:38%">${label}</td><td>${list.map((x) => `<div>${sbWho(x)}${more ? ` <span class="muted">${more(x)}</span>` : ''}</div>`).join('')}</td></tr>`); };
+    add('Day off moved to the recorded day', rep.moved, (x) => `${sbDays(x.from)} <span data-noi18n>→</span> <span>${esc(x.to)}</span>`);
+    add('Added from their facts', rep.added);
+    add('Not placed: their facts are not complete', rep.not_placed, (x) => `<span>Missing:</span> ${sbJoin(x.missing.map((m) => `<span>${SB_MISSING[m]}</span>`))}`);
+    add('Left out', rep.dropped, (x) => `<span>${SB_WHY[x.why] || esc(x.why)}</span>${x.on ? ` <span data-noi18n>${fmtDate(x.on)}</span>` : ''}`);
+    add('Not used', rep.not_used, (x) => `<span>${SB_WHY[x.why] || esc(x.why)}</span>`);
+    add('Taken from the last schedule because the facts do not say', rep.fallback, (x) => sbJoin(x.what.map((w) => `<span>${SB_FROM[w]}</span>`)));
+    add('Shifts taken off on days they cannot work', rep.cannot);
+    add('Own shifts at a closed branch left out', rep.closed_shifts);
+    add('Fewer days off than the rules say', rep.few_offs, (x) => `<span>Week</span> <span data-noi18n>${x.week}</span>`);
+    add('More days in a row than the rules allow', rep.long_runs, (x) => `<span data-noi18n>${x.days}</span> <span>days</span>`);
+    if (rows.length) out.push(card('About the people', `<div class="tbl-wrap"><table class="t"><tbody>${rows.join('')}</tbody></table></div>`));
+    if (rep.covers.length || rep.as_support) out.push(card('Who covers', (rep.covers.length ? tbl(['Person', '#Shifts covered', ''], rep.covers.map((c) => `<tr><td>${sbWho(c)}</td><td class="num" data-noi18n>${c.covers}</td><td>${c.kitchen ? '<span class="badge b-DRAFT">Kitchen worker</span>' : '<span class="badge b-RECEIVED">Relief</span>'}</td></tr>`)) : '')
+      + (rep.as_support ? `<div class="card-b muted"><span>Nights a relief on standby works as support services:</span> <b data-noi18n>${rep.as_support}</b></div>` : '')));
+    if (rep.rule_gaps.includes('KW_CASHIER')) notes.push(['warn', '<span>Whether kitchen workers may be cashiers is not recorded in the rules, so they are not used as cashiers.</span>']);
+    if (rep.rule_gaps.includes('DOUBLE')) notes.push(['warn', '<span>Whether one person may work two shifts in one day is not recorded in the rules, so nobody is given a second shift in a day.</span>']);
+    if (rep.places.unknown_two.length) notes.push(['warn', `<span>It is not recorded whether these branches have a day shift, so only their evening is planned:</span> ${sbJoin(rep.places.unknown_two.map((l) => `<span data-noi18n>${esc(l)}</span>`))}`]);
+    if (rep.places.ranks_from === 'last') notes.push(['', '<span>Support priority is not recorded under Workplaces, so the order in the last schedule is used.</span>']);
+    else if (!rep.places.ranks_from) notes.push(['warn', '<span>No branch has a support priority, so support services are only planned where a kitchen worker is the cashier.</span>']);
+    if (rep.closed.length) notes.push(['', `<span>Closed branches are left out:</span> ${sbJoin(rep.closed.map((l) => `<span data-noi18n>${esc(l)}</span>`))}`]);
+  }
+  if (rep.notes.length) out.push(card('Notes in the facts', '<div class="card-b muted">The builder does not act on notes. Please check these people by hand.</div>' + tbl(['Person', 'Note'], rep.notes.map((x) => `<tr><td>${sbWho(x)}</td><td data-noi18n style="white-space:pre-wrap">${esc(x.note)}</td></tr>`))));
+  return notes.map(([c, h]) => `<div class="note${c ? ' ' + c : ''}">${h}</div>`).join('') + out.join('');
+}
+
+async function ScheduleBuild(main, _p, query) {
+  const kind = query.kind === 'CALLCENTER' ? 'CALLCENTER' : 'BRANCH';
+  const o = await GET('/api/schedules/build/options?' + qs({ kind, base: query.base ?? '' }));
+  const base = o.bases.find((b) => b.id === o.base_id) || null;
+  const status = (b) => (b.status === 'ARCHIVED' ? 'Put away' : b.draft ? 'Draft' : 'In use');
+  const needFrom = { facts: 'From the call center\'s facts', last: 'What the last schedule had on most days' };
+  main.innerHTML = head('Build the next schedule', 'Makes a draft for the next period from the last schedule, the staffing facts and the rules. Nothing is guessed: what is not recorded is listed. The draft is not used until you check it and press "Start using it".', '<a class="btn" href="#/staff/schedules">Back</a>') + stNav('#/staff/schedules') + `<div class="stack">
+    <div class="card card-b"><div class="seg" style="flex-wrap:wrap">${[['BRANCH', 'Cashiers and support services'], ['CALLCENTER', 'Call center']].map(([k, l]) => `<a href="#/staff/schedules/build?kind=${k}" class="${kind === k ? 'on' : ''}">${l}</a>`).join('')}</div>
+      <div class="form-grid" style="margin-top:12px">
+        <label class="f">Start from<select class="input" id="sbbase"><option value="0" ${base ? '' : 'selected'}>Nothing earlier: only the facts and the rules</option>${o.bases.map((b) => `<option value="${b.id}" ${b.id === o.base_id ? 'selected' : ''} data-noi18n>${esc(b.name)} · ${scDM(b.start_date)} – ${scDM(b.end_date)}</option>`).join('')}</select></label>
+        <label class="f">First day<input class="input" type="date" id="sbstart" value="${esc(o.start || '')}"></label>
+        <label class="f">Weeks<input class="input" type="number" id="sbweeks" min="1" max="8" step="1" value="${o.weeks}"></label>
+        <label class="f">Name of the draft<input class="input" id="sbname" maxlength="120" placeholder="${kind === 'BRANCH' ? 'Cashiers and support services' : 'Call center'}"></label></div>
+      ${base ? `<div style="margin-top:8px"><span class="badge ${base.status === 'ARCHIVED' ? 'b-DRAFT' : base.draft ? 'b-SUBMITTED' : 'b-RECEIVED'}">${status(base)}</span> <span class="muted"><span>Version</span> <span data-noi18n>${base.version}</span> · <span data-noi18n>${fmtDate(base.start_date)} – ${fmtDate(base.end_date)}</span></span></div>` : ''}
+      <div class="muted" style="margin-top:8px">${base ? 'Each person carries on from the schedule it starts from: own shifts, the rotation and, for the call center, who had fewer day shifts. A shift with a note there is treated as a cover and is worked out again.' : 'Without an earlier schedule only what is recorded in the facts is used.'}</div></div>
+    ${kind === 'CALLCENTER' ? `<div class="card"><div class="card-h"><h2>Agents</h2></div><div class="card-b">
+        <label class="f" style="max-width:340px">Agents on the day shift each day<input class="input" type="number" id="sbneed" min="0" step="1" value="${o.day_need ?? ''}"></label>
+        <div class="muted">${o.day_need_from ? `<span>${needFrom[o.day_need_from]}</span>` : '<span>Not recorded. Write it here, or record it for the call center under Workplaces.</span>'}</div>
+        <div class="muted" style="margin-top:10px">The agents in the last schedule who have not left are ticked. Whoever had fewer day shifts than the others last time is given at least one more this time. You can change or clear any of these numbers.</div></div>
+      ${o.agents.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>Person</th><th class="num">Day shifts last time</th><th>At least this many day shifts</th><th></th></tr></thead><tbody>
+        ${o.agents.map((a) => `<tr><td><input type="checkbox" class="sbag" value="${a.staff_id}" ${a.ticked ? 'checked' : ''} ${a.left ? 'disabled' : ''}></td><td>${sbWho(a)}</td><td class="num" data-noi18n>${a.day_shifts_last ?? '—'}</td>
+          <td>${a.left ? '' : `<input class="input sbmin" data-id="${a.staff_id}" type="number" min="0" max="56" step="1" style="width:96px" value="${a.min_day ?? ''}">`}</td>
+          <td>${a.left ? `<span class="badge b-DRAFT">Left</span> <span data-noi18n>${fmtDate(a.left_on)}</span>` : a.in_base ? '' : '<span class="badge b-SUBMITTED">Not in the last schedule</span>'}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="card-b"><div class="empty">No call center agents were found. Record "Call center agent" in their facts, or start from an earlier call center schedule.</div></div>'}</div>`
+    : `<div class="card card-b"><div class="f full"><span>Days a relief on standby works as support services</span>${sfChips('sbsb', Object.entries(SF_DAY), o.standby_days || [])}</div>
+        <div class="muted" style="margin-top:8px">On these days a relief cashier with nothing to cover works as support services at the highest-priority branch that has none. The days nobody may take off, from the rules, are chosen to start with.</div></div>`}
+    ${sbRules(o.rules, kind)}
+    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="sbcheck">Check</button></div>
+    <div id="sbprev"></div></div>`;
+  const box = $('#sbprev', main), val = (sel) => $(sel, main)?.value ?? '';
+  const num = (v) => (v === '' ? null : Number(v));
+  const bodyOf = () => {
+    const b = { kind, base_id: Number(val('#sbbase')) || null, start: val('#sbstart'), weeks: num(val('#sbweeks')), name: val('#sbname') };
+    if (kind === 'CALLCENTER') {
+      b.day_need = num(val('#sbneed'));
+      b.agents = $$('.sbag', main).filter((c) => c.checked).map((c) => ({ staff_id: Number(c.value), min_day: num($(`.sbmin[data-id="${c.value}"]`, main).value) }));
+    } else b.standby_days = $$('input[name="sbsb"]', main).filter((c) => c.checked).map((c) => c.value);
+    return b;
+  };
+  const render = (r) => {
+    const s = r.summary;
+    box.innerHTML = `<div class="stack">
+      ${r.errors.length ? `<div class="card"><div class="card-h"><h2>This must be put right before the draft can be made</h2></div><div class="tbl-wrap"><table class="t"><tbody>${r.errors.map((x) => `<tr><td>${esc(x)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+      ${s ? `<div class="tiles"><div class="card tile"><div class="v" data-noi18n style="font-size:24px">${scDM(r.start)} – ${scDM(r.end)}</div><div class="l">Days (${r.days})</div></div>
+        ${Object.entries(s.people).filter(([, n]) => n).map(([j, n]) => `<div class="card tile"><div class="v">${n}</div><div class="l">${SC_JOB[j]}</div></div>`).join('')}<div class="card tile"><div class="v">${s.shifts}</div><div class="l">Shifts</div></div>
+        ${kind === 'BRANCH' ? `<div class="card tile${s.gaps ? ' hot' : ''}"><div class="v">${s.gaps}</div><div class="l">Shifts with no cashier</div></div><div class="card tile"><div class="v" data-noi18n>${s.support_total ? `${s.support_open} / ${s.support_total}` : '—'}</div><div class="l">Support nights open</div></div><div class="card tile${s.kitchen_nights ? ' hot' : ''}"><div class="v">${s.kitchen_nights}</div><div class="l">Kitchen worker nights with no support</div></div>` : ''}</div>
+        ${sbReport(r.report)}` : ''}
+      ${r.ready ? '<div class="row" style="justify-content:flex-end;gap:10px;flex-wrap:wrap"><span class="muted">Nothing is saved until you press "Save as a draft".</span><button class="btn primary" id="sbsave">Save as a draft</button></div>' : ''}</div>`;
+    const sv = $('#sbsave', box);
+    if (sv) sv.onclick = () => busy(sv, async () => {
+      if (!(await modal({ title: 'Save this draft?', body: '<span>It is saved as a draft exactly as shown. It is not used until you press "Start using it" on the schedule.</span>', ok: 'Save as a draft' }))) return;
+      const x = await api('POST', '/api/schedules/build', { ...bodyOf(), confirm: true }); toast('Saved'); location.hash = '#/staff/schedules/' + x.id;
+    });
+  };
+  $('#sbcheck', main).onclick = (e) => busy(e.target, async () => {
+    box.innerHTML = '<div class="muted">Working it out…</div>';
+    let r; try { r = await api('POST', '/api/schedules/build', bodyOf()); } catch (er) { box.innerHTML = `<div class="note bad">${esc(er.message)}</div>`; return; }
+    render(r);
+  });
+  $('#sbbase', main).onchange = (e) => { location.hash = '#/staff/schedules/build?' + qs({ kind, base: e.target.value }); };
+  main.addEventListener('input', (e) => { if (!box.contains(e.target) && e.target.id !== 'sbbase' && box.innerHTML) box.innerHTML = '<div class="muted">Something was changed. Press Check to see the draft again.</div>'; });
 }
 
 // ───────────────────────── one schedule ─────────────────────────
@@ -117,8 +248,8 @@ function scEditDay(d, p, day, cur) {
 }
 
 async function ScheduleView(main, { id }, query) {
-  const d = await GET('/api/schedules/' + id), s = d.schedule, L = d.look, live = s.status === 'ACTIVE';
-  const view = ['people', 'places', 'person', 'look', 'log'].includes(query.view) && (query.view !== 'places' || s.kind === 'BRANCH') ? query.view : 'people';
+  const d = await GET('/api/schedules/' + id), s = d.schedule, L = d.look, live = s.status === 'ACTIVE', draft = live && s.draft;
+  const view = ['people', 'places', 'person', 'look', 'log', 'build'].includes(query.view) && (query.view !== 'places' || s.kind === 'BRANCH') && (query.view !== 'build' || d.build) ? query.view : 'people';
   let job = d.jobs.includes(query.job) ? query.job : d.jobs[0];
   if (query.person && !d.people.some((p) => p.job === job && String(p.staff_id) === String(query.person))) job = d.people.find((p) => String(p.staff_id) === String(query.person))?.job || job;
   const weeks = scWeeks(d.days), today = state.me.today, nowWeek = weeks.findIndex((w) => w.includes(today));
@@ -181,9 +312,18 @@ async function ScheduleView(main, { id }, query) {
         ${L.kitchen_nights.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th class="num">Nights</th><th>Which nights</th></tr></thead><tbody>${group(L.kitchen_nights).sort((a, b) => b[1].length - a[1].length).map(([label, l]) => `<tr><td data-noi18n>${esc(label)}</td><td class="num">${l.length}</td><td>${dates(l)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card-b"><span class="muted">None.</span></div>'}
         ${L.roles_unknown ? `<div class="card-b"><div class="note warn"><span data-noi18n>${L.roles_unknown}</span> <span>people on the cashier schedule have no jobs recorded in their facts, so the system cannot tell whether they are kitchen workers.</span></div></div>` : ''}</div>` : ''}
       <div class="card"><div class="card-h"><h2>Shifts for people who have left</h2></div>${L.left.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Number</th><th>Day</th></tr></thead><tbody>${L.left.map((x) => `<tr><td><a href="#/staff/schedules/${s.id}?${qs({ view: 'person', job: x.job, person: x.staff_id })}" data-noi18n>${esc(x.staff_no)}</a></td><td data-noi18n>${fmtDate(x.day)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card-b"><span class="muted">None.</span></div>'}</div></div>`;
+  } else if (view === 'build') {
+    const b = d.build, op = b.options || {};
+    body = `<div class="stack"><div class="card card-b doc"><div class="form-grid">
+        <div><div class="k">Made by the schedule builder</div><div>${fmtTime(b.made_at)}${s.created_by_name ? ` <span>by</span> <span data-noi18n>${esc(s.created_by_name)}</span>` : ''}</div></div>
+        <div><div class="k">Started from</div><div>${b.base ? `<a href="#/staff/schedules/${b.base.id}" data-noi18n>${esc(b.base.name)}</a> · <span>Version</span> <span data-noi18n>${b.base.version}</span>` : '<span>Only the facts and the rules</span>'}</div></div>
+        <div><div class="k">Weeks</div><div data-noi18n>${b.weeks}</div></div>
+        ${s.kind === 'CALLCENTER' ? `<div><div class="k">Agents on the day shift each day</div><div data-noi18n>${esc(op.day_need ?? '—')}</div></div>` : `<div><div class="k">Days a relief on standby works as support services</div><div>${op.standby_days && op.standby_days.length ? sfList(op.standby_days, SF_DAY) : '<span class="muted">None</span>'}</div></div>`}</div>
+        <div class="muted" style="margin-top:10px">This is what the builder found when it made the draft. Changes made since then are in the change log.</div></div>
+      ${sbReport(b.report)}</div>`;
   } else {
     const c = await GET(`/api/schedules/${id}/changes`);
-    body = `<div class="card"><div class="card-b"><span>Loaded from</span> <span data-noi18n>${esc(s.source_file || '')}</span> <span>on</span> ${fmtTime(s.created_at)}${s.created_by_name ? ` <span>by</span> <span data-noi18n>${esc(s.created_by_name)}</span>` : ''}${s.source_updated ? ` · <span>The file says it was last changed</span> <span data-noi18n>${esc(s.source_updated)}</span>` : ''}</div>
+    body = `<div class="card"><div class="card-b">${d.build ? `<span>Made by the schedule builder</span> <span>on</span> ${fmtTime(s.created_at)}` : `<span>Loaded from</span> <span data-noi18n>${esc(s.source_file || '')}</span> <span>on</span> ${fmtTime(s.created_at)}`}${s.created_by_name ? ` <span>by</span> <span data-noi18n>${esc(s.created_by_name)}</span>` : ''}${s.source_updated ? ` · <span>The file says it was last changed</span> <span data-noi18n>${esc(s.source_updated)}</span>` : ''}</div>
       ${c.changes.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th class="num">Version</th><th>When</th><th>By</th><th>What changed</th><th class="num">Days changed</th>${live ? '<th></th>' : ''}</tr></thead><tbody>
       ${c.changes.map((x) => { const de = x.details; return `<tr><td class="num">${x.version}</td><td>${x.from_file ? `<span data-noi18n>${esc(x.when_text || '')}</span>` : fmtTime(x.changed_at)}</td><td>${x.from_file ? '<span class="badge b-DRAFT">From the file</span>' : `<span data-noi18n>${esc(x.by_name || '')}</span>`}</td>
         <td>${de && de.day ? `<span class="code" data-noi18n>${esc(de.staff_no)}</span> · <span>${SC_JOB1[de.job] || ''}</span> · <span data-noi18n>${fmtDate(de.day)}</span><div>${scSaid(de.before)} <span data-noi18n>→</span> ${scSaid(de.after)}</div>${de.reason ? `<div class="muted" data-noi18n>${esc(de.reason)}</div>` : ''}` : `<span data-noi18n>${esc(x.text)}</span>`}</td>
@@ -191,11 +331,12 @@ async function ScheduleView(main, { id }, query) {
     main._scChanges = c.changes;
   }
 
-  main.innerHTML = head(`<span data-noi18n>${esc(s.name)}</span>`, `${SC_FOR[s.kind]} · <span data-noi18n>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span> · ${live ? '<span class="badge b-RECEIVED">In use</span>' : '<span class="badge b-DRAFT">Put away</span>'}`,
-    `<a class="btn" href="#/staff/schedules">All schedules</a><a class="btn" href="#/staff/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put it away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}`) + stNav('#/staff/schedules') + `<div class="stack">
+  main.innerHTML = head(`<span data-noi18n>${esc(s.name)}</span>`, `${SC_FOR[s.kind]} · <span data-noi18n>${fmtDate(s.start_date)} – ${fmtDate(s.end_date)}</span> · <span>Version</span> <span data-noi18n>${s.version}</span> · ${draft ? '<span class="badge b-SUBMITTED">Draft</span>' : live ? '<span class="badge b-RECEIVED">In use</span>' : '<span class="badge b-DRAFT">Put away</span>'}`,
+    `<a class="btn" href="#/staff/schedules">All schedules</a><a class="btn" href="#/staff/schedules/${s.id}/print">Print</a>${live ? '<button class="btn" id="scset">Name</button><button class="btn" id="scarch">Put it away</button>' : '<button class="btn" id="scunarch">Bring back into use</button>'}${draft ? '<button class="btn primary" id="scstart">Start using it</button>' : ''}`) + stNav('#/staff/schedules') + `<div class="stack">
     ${live ? '' : '<div class="note warn">This schedule was put away. It is kept as it was and can no longer be changed.</div>'}
+    ${draft ? '<div class="note warn no-print">This is a draft made by the schedule builder. It is not in use yet. Check it, change any day you need, then press "Start using it".</div>' : ''}
     ${s.kind === 'BRANCH' ? `<div class="tiles no-print">${tile(L.gaps.length, 'Shifts with no cashier', true)}${tile(L.support_places ? `${L.support_open.length} / ${L.support_places * d.days.length}` : '—', 'Support nights open', false)}${tile(L.kitchen_nights.length, 'Kitchen worker nights with no support', true)}${tile(L.left.length, 'Shifts for people who left', true)}</div>` : L.left.length ? `<div class="tiles no-print">${tile(L.left.length, 'Shifts for people who left', true)}</div>` : ''}
-    <div class="row no-print" style="gap:12px;flex-wrap:wrap"><div class="seg" style="flex-wrap:wrap">${tab('people', 'By person')}${s.kind === 'BRANCH' ? tab('places', 'By branch') : ''}${tab('person', 'One person')}${tab('look', 'To look at')}${tab('log', 'Change log')}</div>${jobSeg}${weekSel}</div>
+    <div class="row no-print" style="gap:12px;flex-wrap:wrap"><div class="seg" style="flex-wrap:wrap">${tab('people', 'By person')}${s.kind === 'BRANCH' ? tab('places', 'By branch') : ''}${tab('person', 'One person')}${tab('look', 'To look at')}${tab('log', 'Change log')}${d.build ? tab('build', 'How it was built') : ''}</div>${jobSeg}${weekSel}</div>
     ${body}</div>`;
 
   const save = async (p, day, payload) => {
@@ -259,6 +400,10 @@ async function ScheduleView(main, { id }, query) {
     if (!v) return;
     toast('Saved'); router();
   });
+  on('#scstart', async (e) => {
+    if (!(await modal({ title: 'Start using this schedule?', body: '<span>From now on it is the schedule in use for these days. If another schedule for the same days is in use, put that one away first.</span>', ok: 'Start using it' }))) return;
+    busy(e.target, async () => { await api('POST', `/api/schedules/${s.id}/start`, {}); toast('Saved'); router(); });
+  });
   on('#scunarch', async () => {
     if (!(await modal({ title: 'Bring this schedule back into use?', body: '<span>It can then be changed again.</span>', ok: 'Bring back' }))) return;
     try { await api('POST', `/api/schedules/${s.id}/archive`, { archived: false }); toast('Saved'); router(); } catch (e) { toast(e.message, true); }
@@ -277,7 +422,7 @@ async function SchedulePrint(main, { id }, query) {
     const nameOf = (p) => (!ar && p.name_en ? p.name_en : p.name);
     const note = (x) => (o.notes && x.note && !hideNos.some((n) => x.note.includes(n)) ? `<div class="sp-n">${E(x.note)}</div>` : '');
     const time = (x) => (o.times && x.from && x.to ? `<div class="sp-t">${E(x.from)}–${E(x.to)}</div>` : '');
-    const top = (title, sub) => `<div class="sp-h"><div><div class="sp-co">SpicyMeal</div><div class="sp-s">${E(s.name)} · ${fmtDate(s.start_date)} – ${fmtDate(s.end_date)} · ${E(P('Version'))} ${s.version}</div></div><div class="sp-ti"><div class="sp-nm">${title}</div>${sub ? `<div class="sp-s">${sub}</div>` : ''}</div></div>`;
+    const top = (title, sub) => `<div class="sp-h"><div><div class="sp-co">SpicyMeal</div><div class="sp-s">${E(s.name)} · ${fmtDate(s.start_date)} – ${fmtDate(s.end_date)} · ${E(P('Version'))} ${s.version}${s.draft ? ` · ${E(P('Draft'))}` : ''}</div></div><div class="sp-ti"><div class="sp-nm">${title}</div>${sub ? `<div class="sp-s">${sub}</div>` : ''}</div></div>`;
     const dayHead = (w) => `<tr>${w.map((day) => `<th>${E(P(SC_DOW[scDow(day)]))}<br>${scDM(day)}</th>`).join('')}</tr>`;
     let html = '';
     if (o.layout === 'person') {

@@ -42,7 +42,7 @@ function listSchedules(db, user, q = {}) {
       (SELECT COUNT(DISTINCT staff_id) FROM schedule_people WHERE schedule_id=s.id) AS people,
       (SELECT COUNT(*) FROM schedule_shifts WHERE schedule_id=s.id) AS shifts
     FROM schedules s LEFT JOIN users u ON u.id=s.created_by ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY s.status, s.start_date DESC, s.id DESC LIMIT 500`).all(...p);
-  return { schedules: rows.map(({ extra, ...r }) => r) };
+  return { schedules: rows.map(({ extra, ...r }) => ({ ...r, draft: !!r.draft })) };
 }
 
 function load(db, s) {
@@ -104,7 +104,8 @@ function getSchedule(db, user, sid) {
   const s = sched(db, sid), d = load(db, s);
   const { extra, ...schedule } = s;
   const inIt = new Set(d.people.map((p) => p.staff_id));
-  return { schedule: { ...schedule, created_by_name: db.prepare('SELECT name FROM users WHERE id=?').get(s.created_by)?.name ?? null }, days: daysOf(s.start_date, s.end_date), ...d, look: lookAt(s, d), usual: usualTimes(db, d),
+  const build = J(extra, {}).build || null;
+  return { build, schedule: { ...schedule, draft: !!s.draft, created_by_name: db.prepare('SELECT name FROM users WHERE id=?').get(s.created_by)?.name ?? null }, days: daysOf(s.start_date, s.end_date), ...d, look: lookAt(s, d), usual: usualTimes(db, d),
     jobs: JOBS[s.kind], kinds: KINDS_FOR,
     options: { places: db.prepare('SELECT id, branch_name, active FROM branches ORDER BY branch_name').all().map((b) => ({ ref: `b${b.id}`, label: b.branch_name, active: !!b.active })),
       staff: db.prepare("SELECT id, staff_no, name FROM staff WHERE status='ACTIVE' ORDER BY staff_no COLLATE NOCASE").all().map((x) => ({ ...x, in: inIt.has(x.id) })) },
@@ -127,7 +128,8 @@ function exportCells(db, sid) {
 }
 
 // ───────────────────────── loading a plan file ─────────────────────────
-function overlapping(db, kind, start, end, notId = 0) { return db.prepare("SELECT id, name FROM schedules WHERE kind=? AND status='ACTIVE' AND start_date<=? AND end_date>=? AND id<>?").get(kind, end, start, notId); }
+// drafts never block: only schedules in use may not overlap
+function overlapping(db, kind, start, end, notId = 0) { return db.prepare("SELECT id, name FROM schedules WHERE kind=? AND status='ACTIVE' AND draft=0 AND start_date<=? AND end_date>=? AND id<>?").get(kind, end, start, notId); }
 function readDays(plan, errors) {
   const days = Array.isArray(plan.days) ? plan.days : [];
   if (!days.length) { errors.push('The file has no list of days'); return []; }
@@ -398,11 +400,26 @@ function setArchived(db, user, sid, body) {
   return db.tx(() => {
     const s = sched(db, sid), want = body.archived === true || body.archived === 1 ? 'ARCHIVED' : 'ACTIVE';
     if (s.status === want) return { status: want };
-    if (want === 'ACTIVE') { const c = overlapping(db, s.kind, s.start_date, s.end_date, s.id); if (c) throw conflict(`Another schedule for these days is in use ("${c.name}"). Put that one away first.`); }
+    if (want === 'ACTIVE' && !s.draft) { const c = overlapping(db, s.kind, s.start_date, s.end_date, s.id); if (c) throw conflict(`Another schedule for these days is in use ("${c.name}"). Put that one away first.`); }
     db.prepare('UPDATE schedules SET status=?, updated_at=? WHERE id=?').run(want, now(), s.id);
     audit(db, user, want === 'ARCHIVED' ? 'SCHEDULE_PUT_AWAY' : 'SCHEDULE_BROUGHT_BACK', 'staff_schedule', s.id, `Schedule "${s.name}" ${want === 'ARCHIVED' ? 'put away' : 'brought back into use'}`, text(body.reason, 'Reason', 300) ? { reason: text(body.reason, 'Reason', 300) } : undefined);
     return { status: want };
   });
 }
 
-module.exports = { listSchedules, getSchedule, listChanges, importSchedule, saveDay, addPerson, removePerson, saveSettings, setArchived, internal: { exportCells, lookAt, load } };
+// A draft made by the schedule builder is taken into use once it has been checked.
+function startUsing(db, user, sid) {
+  admOnly(user);
+  return db.tx(() => {
+    const s = sched(db, sid); active(s);
+    if (!s.draft) throw conflict('This schedule is already in use');
+    const c = overlapping(db, s.kind, s.start_date, s.end_date, s.id);
+    if (c) throw conflict(`Another schedule for these days is in use ("${c.name}"). Put that one away first.`);
+    db.prepare('UPDATE schedules SET draft=0, updated_at=? WHERE id=?').run(now(), s.id);
+    const version = bump(db, user, s, 'Taken into use (it was a draft)', 0, null);
+    audit(db, user, 'SCHEDULE_STARTED', 'staff_schedule', s.id, `Draft schedule "${s.name}" taken into use (version ${version})`);
+    return { version };
+  });
+}
+
+module.exports = { startUsing, listSchedules, getSchedule, listChanges, importSchedule, saveDay, addPerson, removePerson, saveSettings, setArchived, internal: { exportCells, lookAt, load } };

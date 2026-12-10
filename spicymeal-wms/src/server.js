@@ -16,6 +16,7 @@ const PR = require('./payreports');
 const ST = require('./staff');
 const SF = require('./stafffacts');
 const SC = require('./schedules');
+const SB = require('./schedbuild');
 const N = require('./notify');
 const IB = require('./inbox');
 const CA = require('./calendar');
@@ -367,6 +368,9 @@ route('POST', '/api/whatsapp/webhook', null, ({ db, body, req }) => WA.receiveHo
 
 // Schedules (administrator only; checked again inside schedules.js)
 route('GET', '/api/schedules', [ADM], ({ db, user, query }) => SC.listSchedules(db, user, query));
+route('GET', '/api/schedules/build/options', [ADM], ({ db, user, query }) => SB.buildOptions(db, user, query));
+route('POST', '/api/schedules/build', [ADM], ({ db, user, body }) => SB.buildSchedule(db, user, body));
+route('POST', '/api/schedules/:id/start', [ADM], ({ db, user, params }) => SC.startUsing(db, user, params.id));
 route('POST', '/api/schedules/import', [ADM], ({ db, user, body }) => SC.importSchedule(db, user, body), { maxBody: 4 * 1024 * 1024 });
 route('GET', '/api/schedules/:id', [ADM], ({ db, user, params }) => SC.getSchedule(db, user, params.id));
 route('PUT', '/api/schedules/:id', [ADM], ({ db, user, params, body }) => SC.saveSettings(db, user, params.id, body));

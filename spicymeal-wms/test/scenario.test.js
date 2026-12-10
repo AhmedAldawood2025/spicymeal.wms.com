@@ -3338,3 +3338,145 @@ test('upgrade: requests kept by the previous version get the new kind of request
     db.close();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Staff stage 4 — schedule builder, call center: days off and the day shift shared out under the rules, a draft until taken into use', () => {
+  const ST = require('../src/staff'), SF = require('../src/stafffacts'), SC = require('../src/schedules'), SB = require('../src/schedbuild');
+  const { db, acc, user } = setup();
+  const admin = user('admin');
+  for (const fn of [() => SB.buildOptions(db, acc, { kind: 'CALLCENTER' }), () => SB.buildSchedule(db, acc, { kind: 'CALLCENTER' }), () => SC.startUsing(db, acc, 1)]) assert.throws(fn, /Only the administrator/);
+  // TEST DATA — not real people
+  ST.importStaff(db, admin, { file_name: 'TEST.json', confirm: true, places: { callcenter: 0 }, rows: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ staff_no: `TA-${n}`, name: `TEST Agent ${'ABCDEFG'[n - 1]}`, job_title: 'Call Center Agent', location: 'Call Center' })) });
+  const sid = (no) => db.prepare('SELECT id FROM staff WHERE staff_no=?').get(no).id;
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) SF.saveFacts(db, admin, sid(`TA-${n}`), { scheduling: 'SCHEDULED', roles: ['AGENT'], shifts: ['DAY', 'EVENING'], day_off: n === 3 ? 'Sat' : 'ROTATING' });
+  // the last schedule: one week, each agent with one day off
+  const days = Array.from({ length: 7 }, (_, i) => S.addDays('2026-01-04', i)); // Sunday to Saturday
+  const row = (off, ds) => Object.fromEntries(days.map((d, i) => [i, d]).filter(([i]) => i !== off).map(([i, d]) => [d, ds.includes(i) ? 'D' : 'N']));
+  const cc = { agents: ['A1', 'A2', 'A3', 'A4', 'A6'], days, plan: { A1: row(1, [2, 6]), A2: row(2, [0, 3]), A3: row(6, [1]), A4: row(3, [4, 6]), A6: row(0, [1, 5]) } };
+  const base = SC.importSchedule(db, admin, { plan: cc, agents: { A1: sid('TA-1'), A2: sid('TA-2'), A3: sid('TA-3'), A4: sid('TA-4'), A6: sid('TA-6') }, name: 'TEST call center', confirm: true }).id;
+  ST.markLeft(db, admin, sid('TA-6'), { left_on: '2026-01-08' });
+  const baseVersion = SC.getSchedule(db, admin, base).schedule.version;
+  // what is missing is said, never guessed
+  let r = SB.buildSchedule(db, admin, { kind: 'CALLCENTER', base_id: base, start: '2026-01-11', weeks: 2 });
+  assert.equal(r.ready, false);
+  assert.deepEqual(r.errors, ['Choose the agents for this schedule', 'Write how many agents work the day shift each day', 'Days off per week is not recorded in the rules. Record it under Staff → Rules first.']);
+  assert.throws(() => SB.buildSchedule(db, admin, {}), /Choose what to build/);
+  assert.throws(() => SB.buildSchedule(db, admin, { kind: 'BRANCH', base_id: base, start: '2026-01-11', weeks: 1 }), /same kind/);
+  assert.throws(() => SB.buildSchedule(db, admin, { kind: 'CALLCENTER', start: '2026-01-11', weeks: 9 }), /Weeks must be a whole number from 1 to 8/);
+  let o = SB.buildOptions(db, admin, { kind: 'CALLCENTER' });
+  assert.deepEqual([o.base_id, o.start, o.weeks, o.day_need, o.day_need_from], [base, '2026-01-11', 1, 1, 'last']); // nothing recorded: what the last schedule did most days
+  SF.saveRules(db, admin, { off_per_week: 1, no_off_days: ['Thu', 'Fri'], day_before_off: 'NO', fair_day: 'YES', max_days_in_row: 10 });
+  SF.savePlace(db, admin, 'w:Call Center', { needs: { agent_day: 2 }, busy: { Sun: 3, Mon: 4, Tue: 3, Wed: 2, Sat: 1 } });
+  o = SB.buildOptions(db, admin, { kind: 'CALLCENTER' });
+  assert.deepEqual([o.day_need, o.day_need_from, o.busy.Mon], [2, 'facts', 4]);
+  // who had fewer day shifts last time gets one more this time; leavers and new agents are not ticked
+  assert.deepEqual(o.agents.map((a) => [a.staff_no, a.in_base, a.ticked, a.left, a.day_shifts_last, a.min_day]), [
+    ['TA-1', true, true, false, 2, null], ['TA-2', true, true, false, 2, null], ['TA-3', true, true, false, 1, 2], ['TA-4', true, true, false, 2, null], ['TA-6', true, false, true, 2, null], ['TA-5', false, false, false, null, null], ['TA-7', false, false, false, null, null]]);
+  const body = (extra = {}) => ({ kind: 'CALLCENTER', base_id: base, start: '2026-01-11', weeks: 2, day_need: 2, agents: ['TA-1', 'TA-2', 'TA-3', 'TA-4', 'TA-5', 'TA-7'].map((no) => ({ staff_id: sid(no), min_day: no === 'TA-3' ? 5 : null })), ...extra });
+  assert.ok(SB.buildSchedule(db, admin, body({ agents: [{ staff_id: sid('TA-6') }] })).errors.includes('TA-6 is marked as left'));
+  assert.ok(SB.buildSchedule(db, admin, body({ agents: [{ staff_id: sid('TA-1') }, { staff_id: sid('TA-1') }] })).errors.includes('TA-1 is chosen twice'));
+  assert.ok(SB.buildSchedule(db, admin, body({ day_need: 9 })).errors.includes('More agents on the day shift than agents chosen'));
+  r = SB.buildSchedule(db, admin, body());
+  assert.deepEqual([r.ready, r.saved, r.days, r.end, r.summary.people.AGENT, r.summary.shifts, r.errors], [true, false, 14, '2026-01-24', 6, 72, []]);
+  const rc = r.report.cc;
+  assert.deepEqual(r.report.notes_cc, []);
+  for (const a of rc.agents) {
+    assert.ok(a.days_off.every((w) => w.length === 1 && !['Thu', 'Fri'].includes(w[0])), a.staff_no); // one day off a week, never Thursday or Friday
+    assert.deepEqual([a.before_off, a.back_to_back, a.same_weekday, a.min_met], [0, 0, 0, true], a.staff_no);
+    assert.ok(a.longest_run <= 10, a.staff_no);
+  }
+  const ag = (no) => rc.agents.find((a) => a.staff_no === no);
+  assert.deepEqual(ag('TA-3').days_off, [['Sat'], ['Sat']]); assert.ok(ag('TA-3').day_shifts >= 5); // the carry-over: more than the others' share
+  assert.notDeepEqual(ag('TA-1').days_off[0], ['Mon']); assert.notDeepEqual(ag('TA-2').days_off[0], ['Tue']); assert.notDeepEqual(ag('TA-4').days_off[0], ['Wed']); // not the same weekday as last week
+  assert.equal(rc.agents.reduce((s, a) => s + a.day_shifts, 0), 28);
+  assert.deepEqual(SB.buildSchedule(db, admin, body()).report, r.report); // the same choices give the same draft
+  // saved as a draft: seen and changed like any schedule, not in use yet
+  const one = SB.buildSchedule(db, admin, body({ confirm: true, name: 'TEST next call center' }));
+  assert.equal(one.saved, true);
+  let g = SC.getSchedule(db, admin, one.id);
+  assert.deepEqual([g.schedule.name, g.schedule.draft, g.schedule.version, g.schedule.status, g.days.length, g.people.length, g.build.weeks, g.build.base.id, g.build.report.cc.agents.length], ['TEST next call center', true, 1, 'ACTIVE', 14, 6, 2, base, 6]);
+  const perDay = new Map(); for (const s of g.shifts) if (s.kind === 'D') perDay.set(s.day, (perDay.get(s.day) || 0) + 1);
+  assert.deepEqual([perDay.size, [...new Set(perDay.values())]], [14, [2]]);
+  assert.ok(!g.shifts.some((s) => s.staff_id === sid('TA-1') && s.day === '2026-01-11' && s.kind === 'D')); // a day shift on the last day before: not again the next day
+  assert.ok(!g.shifts.some((s) => s.staff_id === sid('TA-3') && ['2026-01-17', '2026-01-24'].includes(s.day)));
+  assert.match(SC.listChanges(db, admin, one.id).changes[0].text, /^Draft made by the schedule builder from "TEST call center"/);
+  assert.equal(SC.listSchedules(db, admin).schedules.find((s) => s.id === one.id).draft, true);
+  assert.throws(() => SB.buildSchedule(db, admin, body({ confirm: true, day_need: 9 })), /cannot be saved yet/);
+  // drafts never block each other; only one schedule for the same days can be in use
+  const two = SB.buildSchedule(db, admin, body({ confirm: true })).id;
+  assert.equal(SC.startUsing(db, admin, one.id).version, 2);
+  g = SC.getSchedule(db, admin, one.id); assert.deepEqual([g.schedule.draft, g.schedule.version], [false, 2]);
+  assert.match(SC.listChanges(db, admin, one.id).changes[0].text, /Taken into use/);
+  assert.throws(() => SC.startUsing(db, admin, one.id), /already in use/);
+  assert.throws(() => SC.startUsing(db, admin, two), /Another schedule for these days is in use/);
+  SC.setArchived(db, admin, two, { archived: true });
+  assert.equal(SC.getSchedule(db, admin, base).schedule.version, baseVersion); // the last schedule is not touched
+  const au = db.prepare("SELECT action, summary FROM audit_log WHERE entity='staff_schedule'").all();
+  assert.ok(au.some((a) => a.action === 'SCHEDULE_BUILT') && au.some((a) => a.action === 'SCHEDULE_STARTED'));
+  assert.ok(!au.some((a) => /TEST Agent/.test(a.summary)));
+});
+
+test('Staff stage 4 — schedule builder, branches: own shifts carried on, day off moved, leavers dropped, covers, support services, Thursday and Friday support', () => {
+  const ST = require('../src/staff'), SF = require('../src/stafffacts'), SC = require('../src/schedules'), SB = require('../src/schedbuild');
+  const { db, user } = setup();
+  const admin = user('admin');
+  const [b0, b1, b2] = db.prepare('SELECT id, branch_name FROM branches ORDER BY id').all();
+  // TEST DATA — not real people
+  const C = 'Cashier', SS = 'Support Services';
+  ST.importStaff(db, admin, { file_name: 'TEST.json', confirm: true, rows: [['TC-1', C, b0], ['TC-2', C, b1], ['TC-3', C, b0], ['TL-1', C, b2], ['TR-1', C, b0], ['TN-1', C, b1], ['TK-1', 'Kitchen Worker', b2], ['TS-1', SS, b0], ['TS-2', SS, b1]]
+    .map(([no, j, b], n) => ({ staff_no: no, name: `TEST Person ${n + 1}`, job_title: j, location: b.branch_name })) });
+  const sid = (no) => db.prepare('SELECT id FROM staff WHERE staff_no=?').get(no).id;
+  const fx = (no, f) => SF.saveFacts(db, admin, sid(no), { scheduling: 'SCHEDULED', ...f });
+  fx('TC-1', { roles: ['CASHIER'], shifts: ['DAY'], day_off: 'Sat' });
+  fx('TC-2', { roles: ['CASHIER'], shifts: ['EVENING'], day_off: 'Mon' });
+  fx('TC-3', { roles: ['CASHIER'], shifts: ['EVENING'], day_off: 'Tue' }); // was Wednesday in the last schedule
+  fx('TR-1', { roles: ['CASHIER'], shifts: ['DAY', 'EVENING'], day_off: 'Sun', relief: 'YES', pref: [`b${b0.id}`, `b${b1.id}`], cover: [`b${b0.id}`, `b${b1.id}`] });
+  fx('TN-1', { roles: ['CASHIER'], shifts: ['EVENING'] }); // no day off recorded
+  SF.saveFacts(db, admin, sid('TK-1'), { roles: ['KITCHEN', 'CASHIER'] }); // shifts and branches not recorded
+  fx('TS-1', { roles: ['SUPPORT'], shifts: ['EVENING'], day_off: 'Sat', pref: [`b${b0.id}`, `b${b1.id}`] });
+  fx('TS-2', { scheduling: 'LEAVE', roles: ['SUPPORT'], shifts: ['EVENING'], day_off: 'Sun', pref: [`b${b1.id}`] });
+  // the last schedule: one week
+  const days = Array.from({ length: 7 }, (_, i) => S.addDays('2026-01-04', i)), Dt = '12:00-17:00', E = '17:00-01:00';
+  const all = (off, kind, b, t) => Object.fromEntries(days.filter((_, i) => i !== off).map((d) => [d, [[kind, b.branch_name, t, '']]]));
+  const plan = { days, version: 3, branches: [{ name: b0.branch_name, two: true }, { name: b1.branch_name, two: false }, { name: b2.branch_name, two: false }],
+    jobs: { Cashier: { people: ['TC-1', 'TC-2', 'TC-3', 'TL-1', 'TK-1'].map((no) => ({ no, name: 'x', hours: 8 })),
+      cells: { 'TC-1': all(6, 'D', b0, Dt), 'TC-2': all(1, 'N', b1, E), 'TC-3': all(3, 'N', b0, E), 'TL-1': all(0, 'N', b2, E), 'TK-1': { [days[0]]: [['N', b2.branch_name, E, "covers TL-1's day off"]] } } },
+    'Support Services': { people: ['TS-1', 'TS-2'].map((no) => ({ no, name: 'x', hours: 8 })), needed: [b0.branch_name, b1.branch_name], cells: { 'TS-1': all(6, 'N', b0, E), 'TS-2': all(0, 'N', b1, E) } } } };
+  const base = SC.importSchedule(db, admin, { plan, file_name: 'TEST plan.json', name: 'TEST branches', confirm: true }).id;
+  ST.markLeft(db, admin, sid('TL-1'), { left_on: '2026-01-08' });
+  assert.ok(SB.buildSchedule(db, admin, { kind: 'BRANCH', start: '2026-01-11', weeks: 1 }).errors.some((e) => /There are no branches to plan for/.test(e)));
+  SF.savePlace(db, admin, `b${b0.id}`, { shift_pattern: 'TWO', ss_rank: 1 });
+  SF.savePlace(db, admin, `b${b1.id}`, { shift_pattern: 'EVENING', ss_rank: 2 });
+  SF.saveRules(db, admin, { off_per_week: 1, no_off_days: ['Thu', 'Fri'], min_rest_hours: 8, max_days_in_row: 6, kw_cashier: 'NEED_SS', day_start: '12:00', day_end: '17:00', eve_start: '17:00', eve_end: '01:00' });
+  const o = SB.buildOptions(db, admin, {});
+  assert.deepEqual([o.kind, o.base_id, o.start, o.weeks, o.standby_days], ['BRANCH', base, '2026-01-11', 1, ['Thu', 'Fri']]);
+  const body = { kind: 'BRANCH', base_id: base, start: '2026-01-11', weeks: 2 };
+  const r = SB.buildSchedule(db, admin, body), rp = r.report;
+  assert.deepEqual([r.ready, r.days, r.summary.people, r.summary.places], [true, 14, { CASHIER: 5, SUPPORT: 1, AGENT: 0 }, 3]);
+  assert.deepEqual(rp.dropped.map((x) => [x.staff_no, x.why]), [['TL-1', 'LEFT'], ['TS-2', 'LEAVE']]);
+  assert.deepEqual(rp.moved.map((x) => [x.staff_no, x.from, x.to]), [['TC-3', ['Wed'], 'Tue']]);
+  assert.deepEqual(rp.not_placed.map((x) => [x.staff_no, x.missing]), [['TN-1', ['DAY_OFF']]]);
+  assert.deepEqual(rp.fallback.map((x) => [x.staff_no, x.what]), [['TK-1', ['SHIFTS', 'BRANCHES']]]);
+  assert.deepEqual([rp.rule_gaps, rp.open, rp.few_offs, rp.long_runs, rp.as_support], [['DOUBLE'], [], [], [], 4]);
+  assert.deepEqual(rp.covers.map((c) => [c.staff_no, c.covers, c.kitchen]), [['TK-1', 14, true], ['TR-1', 6, false]]);
+  assert.deepEqual([r.summary.gaps, r.summary.support_open, r.summary.support_total, r.summary.kitchen_nights], [0, 12, 28, 14]);
+  assert.deepEqual(SB.buildSchedule(db, admin, body).report, rp); // the same choices give the same draft
+  assert.equal(SB.buildSchedule(db, admin, { ...body, standby_days: [] }).report.as_support, 0);
+  assert.throws(() => SB.buildSchedule(db, admin, { ...body, standby_days: ['Someday'] }), /Invalid days/);
+  // saved: every shift as worked out
+  const one = SB.buildSchedule(db, admin, { ...body, confirm: true });
+  const g = SC.getSchedule(db, admin, one.id);
+  const at = (no, day) => g.shifts.filter((s) => s.staff_id === sid(no) && s.day === day).map((s) => [s.job, s.kind, s.place_label, s.from, s.note]);
+  assert.deepEqual(g.people.map((p) => [p.job, p.staff_no]), [['CASHIER', 'TC-1'], ['CASHIER', 'TC-2'], ['CASHIER', 'TC-3'], ['CASHIER', 'TK-1'], ['CASHIER', 'TR-1'], ['SUPPORT', 'TS-1']]);
+  assert.deepEqual([at('TC-3', '2026-01-13'), at('TC-3', '2026-01-14')], [[], [['CASHIER', 'N', b0.branch_name, '17:00', null]]]); // the day off moved to Tuesday
+  assert.deepEqual([at('TC-1', '2026-01-17'), at('TC-1', '2026-01-18')], [[], [['CASHIER', 'D', b0.branch_name, '12:00', null]]]);
+  assert.deepEqual(['2026-01-11', '2026-01-12', '2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17'].map((d) => at('TR-1', d)), [[],
+    [['CASHIER', 'N', b1.branch_name, '17:00', "covers TC-2's day off"]], [['CASHIER', 'N', b0.branch_name, '17:00', "covers TC-3's day off"]], [['CASHIER', 'SB', null, null, null]],
+    [['CASHIER', 'SP', b1.branch_name, '17:00', null]], [['CASHIER', 'SP', b1.branch_name, '17:00', null]], [['CASHIER', 'D', b0.branch_name, '12:00', "covers TC-1's day off"]]]);
+  assert.deepEqual(at('TK-1', '2026-01-20'), [['CASHIER', 'N', b2.branch_name, '17:00', 'covers an open shift (the branch needs support services)']]);
+  assert.deepEqual([at('TS-1', '2026-01-15'), at('TS-1', '2026-01-17')], [[['SUPPORT', 'N', b0.branch_name, '17:00', null]], []]);
+  assert.deepEqual([g.look.gaps.length, g.look.support_open.length, g.look.kitchen_nights.length, g.schedule.draft], [0, 12, 14, true]);
+  // a closed branch is left out and said
+  db.prepare('UPDATE branches SET active=0 WHERE id=?').run(b2.id);
+  const r2 = SB.buildSchedule(db, admin, body);
+  assert.deepEqual([r2.report.closed, r2.summary.places], [[b2.branch_name], 2]);
+});
