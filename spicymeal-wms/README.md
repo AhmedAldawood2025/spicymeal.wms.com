@@ -18,6 +18,14 @@ flow, sample data, open assumptions, and recommendations that were not built.
 
 **On Windows:** double-click **`Start SpicyMeal (Windows).bat`** in this folder. It installs Node.js the first time if needed, starts the system and opens http://localhost:3000. Keep its window open while you use the system.
 
+**To look around with sample data (Windows):** double-click **`Start SpicyMeal DEMO (Windows).bat`**. It keeps
+its own database in `data\demo` (your real data in `data\wms.db` is never touched), loads made-up TEST data into
+every part of the system the first time, and opens http://127.0.0.1:3001. The window shows one password that works
+for every account (also saved in `data\demo\demo-logins.txt`), so you can sign in as admin, cfo, accounts,
+warehouse, factory, maintenance, tech1, driver1 or any branch and see what each person sees. To start the demo
+again from scratch, close the window, delete the `data\demo` folder and double-click the file again. The real
+system and the demo can run at the same time.
+
 **Other computers:**
 
 ```bash
@@ -44,8 +52,18 @@ To see a working example, load the demo data **into a new database** before
 the first start:
 
 ```bash
-npm run demo               # 10 days of history + the Section 24 "complete day"
+npm run demo               # 10 days of history + the Section 24 "complete day" + sample data in every module
 npm start
+```
+
+Besides orders, stock and production, the demo fills purchase orders, branch counts and transfers, recipes,
+payment requests, recurring payments (one waiting for the CFO), bank statements (matched, set aside and still to
+match), budgets, messages, teams, the calendar, maintenance, and staff with schedules and two builder drafts.
+Everything is marked TEST and made up. To use the demo without touching real data, give it its own database:
+
+```bash
+DB_FILE=data/demo/wms.db DEMO_LOGIN=1 npm run demo    # DEMO_LOGIN=1: one shared password, see data/demo/demo-logins.txt
+DB_FILE=data/demo/wms.db PORT=3001 npm start
 ```
 
 Settings (environment variables): `PORT` (default 3000), `HOST` (default all
