@@ -2294,6 +2294,10 @@ const AR = {
   'This schedule is already in use': 'هذا الجدول مستخدَم بالفعل',
   'Taken into use (it was a draft)': 'بدأ استخدامه (كان مسودة)',
   'Draft made by the schedule builder from the staffing facts and the rules': 'مسودة أعدّها منشئ الجداول من بيانات التوظيف والقواعد',
+  // the 2026 look: menu headings and the sign-in page
+  'Stock and purchasing': 'المخزون والمشتريات', 'Closing and records': 'الإقفال والسجلات',
+  'Purchasing and payments': 'المشتريات والمدفوعات', 'Stock and factory': 'المخزون والمصنع',
+  'People and setup': 'الموظفون والإعدادات', 'Welcome back': 'أهلًا بعودتك',
 };
 
 // Patterns with a variable part (item names etc.)

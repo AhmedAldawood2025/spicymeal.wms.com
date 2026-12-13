@@ -263,6 +263,23 @@ for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) wind
 setInterval(liveCheck, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
 
+/** Headings in the side bar for the long menus: a heading shows where its group starts. */
+const NAV_GROUPS = {
+  ACCOUNTANT: { 'Payments': ['invoices', 'requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'statement-check'],
+    'Stock and purchasing': ['po', 'summary', 'report', 'costs', 'stock-value', 'losses', 'branch-stock'],
+    'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-bills', 'audit', 'settings'] },
+  CFO: { 'Payments': ['requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'statement-check'],
+    'Stock and purchasing': ['summary', 'report', 'invoices', 'po', 'stock-value', 'losses', 'branch-stock', 'costs'],
+    'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-costs', 'audit', 'settings'] },
+  ADMIN: { 'Purchasing and payments': ['po', 'requests', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'expense-categories'],
+    'Stock and factory': ['losses', 'branch-stock', 'yield-check', 'recipes'], 'People and setup': ['staff', 'users', 'branches', 'items', 'settings'] },
+};
+function navGroupOf(role, href) {
+  for (const [g, list] of Object.entries(NAV_GROUPS[role] || {})) if (list.includes(href.slice(2))) return g;
+  return '';
+}
+// (the initials in the account box come from initials() in comms.js)
+
 /** The menu of the person signed in (the factory manager's differs from the warehouse manager's). */
 function navFor(me) {
   let nav = NAV[me.role];
@@ -398,7 +415,7 @@ function renderShell(path) {
         <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
         <button type="button" class="quick" id="quick1" data-quick><span>${icon('search')}<span>Go to…</span></span><kbd data-noi18n>Ctrl K</kbd></button>
         <nav class="nav" id="nav"></nav>
-        <div class="side-foot"><b>${esc(me.name)}</b>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}
+        <div class="side-foot"><div class="me-card"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(me.name))}</span><span><b>${esc(me.name)}</b><small>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}</small></span></div>
           <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a><a href="#/help">User manual</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
       </aside>
       <div>
@@ -416,10 +433,16 @@ function renderShell(path) {
     $('.brand-tools')?.insertAdjacentHTML('beforeend', '<button type="button" class="bell" data-theme-btn></button>');
     $$('[data-theme-btn]').forEach(themeIcon);
   }
-  const links = nav.map(([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`).join('');
+  const link = ([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`;
+  let group = '';
+  $('#nav').innerHTML = nav.map((n) => {
+    const g = navGroupOf(me.role, n[0]), heading = g && g !== group ? `<div class="nav-sec" role="presentation">${esc(g)}</div>` : '';
+    group = g;
+    return heading + link(n);
+  }).join('');
+  $('#tabbar').innerHTML = nav.map(link).join('');
   if (cm.last) applyCounts(cm.last);
-  $('#nav').innerHTML = links;
-  $('#tabbar').innerHTML = links;
+  for (const on of $$('#nav a.on, #tabbar a.on')) if (on.offsetParent) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the open screen stays in view in a long menu
   if (me.role === 'WAREHOUSE_MANAGER') {
     GET('/api/reorder-count').then((r) => $$('[data-reorder]').forEach((b) => { b.hidden = !r.count; b.textContent = r.count; b.title = `${r.count} item(s) to reorder`; })).catch(() => {});
   }
@@ -430,10 +453,11 @@ function renderLogin() {
     <div class="login-art">
       <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
       <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>ERP System</h1><p>Warehouse, purchasing, production, branches and payments — in one place.</p>
+      <div class="login-chips">${[['box', 'Warehouse'], ['file', 'Purchases'], ['cut', 'Production'], ['grid', 'Branches'], ['money', 'Payments']].map(([i, t]) => `<span>${icon(i)}<span>${t}</span></span>`).join('')}</div>
       <div class="ar-line">نظام إدارة مستودع سبايسي ميل</div></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="lf" autocomplete="on">
-      <div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
+      <div><div class="login-eyebrow">Welcome back</div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
       <label class="f">Username<input class="input" name="email" type="text" autocomplete="username" required autofocus></label>
       <label class="f">Password<input class="input" name="password" type="password" autocomplete="current-password" required></label>
       <div id="lerr" class="note bad" hidden></div>

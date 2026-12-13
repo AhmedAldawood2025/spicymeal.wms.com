@@ -560,6 +560,17 @@ The workforce-planning work done in a separate application (Python / React / Pos
 - **Arabic:** all screen text, the server's messages for the builder and the lines the system writes in a schedule's change log are translated; the file's own change-log lines and notes stay as written.
 - **Limits:** a draft is only as good as the facts; nothing about leave, pay or attendance is used; one day at a time is still the only way to change a draft.
 
+## 33. The 2026 look — v21.0
+
+A visual refresh only: no screen, rule, permission or saved data changed.
+
+- **Fonts served by the system itself** (`public/fonts`, SIL Open Font Licence): Inter for English and numbers, Cairo for Arabic. No outside sites are contacted, so the security headers stay as they are.
+- **Side bar**: a smaller logo with the bell, new request, help and light/dark buttons in one row; the open screen is a white pill with a gold marker; the long menus (administrator, accounts, CFO) have group headings (Payments, Stock and purchasing, Factory, Closing and records; for the administrator: Purchasing and payments, Stock and factory, People and setup); the menu scrolls to the open screen; the account box shows the person's initials.
+- **Screens**: a red-to-gold mark over every page title, softer cards with depth, number tiles in a red gradient (tiles that need attention are tinted gold), tables with a hover marker, buttons with depth, rounded fields with a soft focus ring, status badges with a coloured dot, a blurred background behind pop-ups.
+- **Phone**: the bottom menu is frosted glass with a pill behind the open screen's icon.
+- **Sign-in page**: a lit, patterned red panel with a gently floating logo and the five areas of the system; the form sits on a card.
+- Kept: every id and class the guides point at, right-to-left Arabic, dark colours, printing (always plain and light), and reduced motion for people who turn animations off.
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.
