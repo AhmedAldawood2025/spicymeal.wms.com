@@ -463,6 +463,7 @@ function lockPeriod(db, user, { month }) {
   if (month > today().slice(0, 7)) throw bad('You cannot close a future month');
   return db.tx(() => {
     if (S.isLocked(db, `${month}-01`)) throw conflict(`${month} is already closed`);
+    require('./ledger').sync(db, { force: true }); // the books first, so what is closed is exactly what the month holds
     db.prepare(`INSERT INTO periods (month, locked, locked_by, locked_at) VALUES (?,1,?,?)
       ON CONFLICT(month) DO UPDATE SET locked=1, locked_by=excluded.locked_by, locked_at=excluded.locked_at`).run(month, user.id, now());
     audit(db, user, 'PERIOD_LOCKED', 'period', null, `Closed ${month}`);

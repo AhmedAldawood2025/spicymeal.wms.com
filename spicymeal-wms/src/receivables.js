@@ -1,0 +1,334 @@
+'use strict';
+// Customers who buy on credit (catering, companies): their invoices, credit notes, the money received, what is still owed.
+//   • The official tax invoice (e-invoice) comes from the company's e-invoicing system. Here accounts record it (with its
+//     e-invoice number) so the books and the money owed are right. Nothing here is sent to ZATCA.
+//   • Money received is set against the oldest open invoices automatically, unless accounts choose the invoices.
+//   • Nothing is deleted. A wrong invoice is cancelled by the CFO with a reason while nothing was received against it;
+//     after that it is corrected with a credit note.
+const S = require('./services');
+
+const { AppError, bad, notFound, conflict, id, money, reqDate, audit, now, today, addDays } = S;
+const ACC = 'ACCOUNTANT', CFO = 'CFO', ADM = 'ADMIN';
+const str = (v, max) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
+const sar = (h) => (h / 100).toFixed(2);
+const readOnly = (u) => { if (![ACC, CFO, ADM].includes(u.role)) throw new AppError(403, 'Accounts access only'); };
+const accOnly = (u) => { if (u.role !== ACC) throw new AppError(403, 'Only accounts can do this'); };
+const cfoOnly = (u) => { if (u.role !== CFO) throw new AppError(403, 'Only the CFO can do this'); };
+
+// ───────────────────────── customers ─────────────────────────
+const CFIELDS = ['name', 'vat_number', 'cr_number', 'contact_name', 'phone', 'email', 'address'];
+function listCustomers(db, user) {
+  readOnly(user);
+  const open = openByCustomer(db);
+  return db.prepare('SELECT * FROM customers ORDER BY active DESC, name').all().map((c) => ({ ...c, ...(open.get(c.id) || { owed_h: 0, overdue_h: 0, open_invoices: 0 }) }));
+}
+function saveCustomer(db, user, custId, body) {
+  accOnly(user);
+  const v = {};
+  for (const k of CFIELDS) v[k] = str(body[k], k === 'address' ? 300 : 120);
+  if (!v.name) throw bad('Enter the customer name');
+  if (v.vat_number && !/^\d{15}$/.test(v.vat_number)) throw bad('A Saudi VAT number has 15 digits');
+  const days = body.credit_days === '' || body.credit_days == null ? null : Number(body.credit_days);
+  if (days != null && (!Number.isInteger(days) || days < 0 || days > 365)) throw bad('Credit days must be between 0 and 365');
+  const limit = money(body.credit_limit, 'credit limit');
+  return db.tx(() => {
+    if (custId) {
+      const c = db.prepare('SELECT * FROM customers WHERE id=?').get(id(custId, 'customer'));
+      if (!c) throw notFound('Customer not found');
+      if (db.prepare('SELECT 1 FROM customers WHERE name=? AND id<>?').get(v.name, c.id)) throw conflict('Another customer has this name');
+      const active = body.active === undefined ? c.active : body.active ? 1 : 0;
+      db.prepare(`UPDATE customers SET ${CFIELDS.map((k) => `${k}=?`).join(', ')}, credit_days=?, credit_limit_h=?, active=? WHERE id=?`).run(...CFIELDS.map((k) => v[k]), days, limit, active, c.id);
+      audit(db, user, 'CUSTOMER_UPDATED', 'customer', c.id, `Customer ${v.name} updated`);
+      return { id: c.id };
+    }
+    if (db.prepare('SELECT 1 FROM customers WHERE name=?').get(v.name)) throw conflict('Another customer has this name');
+    const nid = Number(db.prepare(`INSERT INTO customers (${CFIELDS.join(', ')}, credit_days, credit_limit_h, created_by, created_at) VALUES (${CFIELDS.map(() => '?').join(',')},?,?,?,?)`)
+      .run(...CFIELDS.map((k) => v[k]), days, limit, user.id, now()).lastInsertRowid);
+    audit(db, user, 'CUSTOMER_CREATED', 'customer', nid, `Customer ${v.name} added`);
+    return { id: nid };
+  });
+}
+
+// ───────────────────────── what is still owed ─────────────────────────
+// open = total − credit notes against it − money set against it (cancelled receipts no longer count)
+function invoiceOpen(db) {
+  const credits = new Map(db.prepare("SELECT credit_of, SUM(total_h) s FROM cust_invoices WHERE kind='CREDIT' AND status='ISSUED' GROUP BY credit_of").all().map((r) => [r.credit_of, r.s]));
+  const paid = new Map(db.prepare("SELECT a.invoice_id, SUM(a.amount_h) s FROM cust_allocations a JOIN cust_receipts r ON r.id=a.receipt_id WHERE r.status='POSTED' GROUP BY a.invoice_id").all().map((r) => [r.invoice_id, r.s]));
+  return (inv) => ({ credited_h: credits.get(inv.id) || 0, received_h: paid.get(inv.id) || 0, open_h: inv.status === 'ISSUED' ? inv.total_h - (credits.get(inv.id) || 0) - (paid.get(inv.id) || 0) : 0 });
+}
+function openByCustomer(db) {
+  const t = today(), open = invoiceOpen(db), m = new Map();
+  for (const i of db.prepare("SELECT * FROM cust_invoices WHERE kind='INVOICE' AND status='ISSUED'").all()) {
+    const o = open(i).open_h;
+    if (!m.has(i.customer_id)) m.set(i.customer_id, { owed_h: 0, overdue_h: 0, open_invoices: 0 });
+    const x = m.get(i.customer_id);
+    if (o > 0) { x.owed_h += o; x.open_invoices++; if ((i.due_date || i.invoice_date) < t) x.overdue_h += o; }
+  }
+  for (const r of db.prepare(`SELECT r.customer_id, r.amount_h - COALESCE((SELECT SUM(a.amount_h) FROM cust_allocations a WHERE a.receipt_id=r.id),0) u FROM cust_receipts r WHERE r.status='POSTED'`).all()) {
+    if (!r.u) continue;
+    if (!m.has(r.customer_id)) m.set(r.customer_id, { owed_h: 0, overdue_h: 0, open_invoices: 0 });
+    m.get(r.customer_id).owed_h -= r.u; // money received and not yet set against an invoice
+  }
+  return m;
+}
+
+// ───────────────────────── invoices and credit notes ─────────────────────────
+function nextNumber(db, table, prefix) {
+  const y = today().slice(0, 4);
+  const last = db.prepare(`SELECT number FROM ${table} WHERE number LIKE ? ORDER BY id DESC LIMIT 1`).get(`${prefix}-${y}-%`);
+  return `${prefix}-${y}-${String(last ? Number(last.number.split('-')[2]) + 1 : 1).padStart(4, '0')}`;
+}
+function readLines(db, list) {
+  const lines = S.arr(list, 'lines');
+  if (!lines.length) throw bad('Add at least one line');
+  if (lines.length > 100) throw bad('At most 100 lines');
+  const rate = require('./finance').getCompany(db).vat_rate_bp;
+  return lines.map((l, i) => {
+    const description = str(l?.description, 200);
+    if (!description) throw bad(`Line ${i + 1}: describe what was sold`);
+    const q = Number(String(l.quantity ?? '1').replace(/,/g, ''));
+    if (!(q > 0) || q > 1e6 || Math.round(q * 1000) !== q * 1000) throw bad(`Line ${i + 1}: invalid quantity`);
+    const price = money(l.unit_price, 'price');
+    if (price == null) throw bad(`Line ${i + 1}: enter the price`);
+    const vr = l.vat_rate === undefined || l.vat_rate === '' || l.vat_rate === null ? rate : Math.round(Number(l.vat_rate) * 100);
+    if (!(vr >= 0 && vr <= 10000)) throw bad(`Line ${i + 1}: invalid VAT rate`);
+    const amount = Math.round(q * price), vat = Math.round((amount * vr) / 10000);
+    return { description, quantity: q, unit_price_h: price, vat_rate_bp: vr, amount_h: amount, vat_h: vat };
+  });
+}
+const INV_SELECT = `SELECT i.*, c.name AS customer_name, c.vat_number AS customer_vat, br.branch_name, a.code AS account_code, a.name_en AS account_en, a.name_ar AS account_ar,
+    o.number AS credit_of_number, uc.name AS created_by_name FROM cust_invoices i JOIN customers c ON c.id=i.customer_id LEFT JOIN branches br ON br.id=i.branch_id
+    LEFT JOIN gl_accounts a ON a.id=i.account_id LEFT JOIN cust_invoices o ON o.id=i.credit_of LEFT JOIN users uc ON uc.id=i.created_by`;
+function listInvoices(db, user, { customer_id, status, from, to, open: onlyOpen } = {}) {
+  readOnly(user);
+  const w = [], p = [];
+  if (customer_id) { w.push('i.customer_id=?'); p.push(id(customer_id, 'customer')); }
+  if (status) { w.push('i.status=?'); p.push(String(status)); }
+  if (from) { w.push('i.invoice_date>=?'); p.push(reqDate(from, 'from')); }
+  if (to) { w.push('i.invoice_date<=?'); p.push(reqDate(to, 'to')); }
+  const open = invoiceOpen(db), t = today();
+  return db.prepare(`${INV_SELECT} ${w.length ? `WHERE ${w.join(' AND ')}` : ''} ORDER BY i.invoice_date DESC, i.id DESC LIMIT 1000`).all(...p)
+    .map((i) => { const o = open(i); return { ...i, lines: undefined, ...o, overdue: i.kind === 'INVOICE' && o.open_h > 0 && (i.due_date || i.invoice_date) < t }; })
+    .filter((i) => !onlyOpen || (i.kind === 'INVOICE' && i.open_h > 0));
+}
+function getInvoice(db, user, invId) {
+  readOnly(user);
+  const i = db.prepare(`${INV_SELECT} WHERE i.id=?`).get(id(invId, 'invoice'));
+  if (!i) throw notFound('Invoice not found');
+  i.lines = JSON.parse(i.lines);
+  Object.assign(i, invoiceOpen(db)(i));
+  i.receipts = db.prepare(`SELECT r.id, r.number, r.receipt_date, r.status, a.amount_h FROM cust_allocations a JOIN cust_receipts r ON r.id=a.receipt_id WHERE a.invoice_id=? ORDER BY r.receipt_date`).all(i.id);
+  i.credits = db.prepare(`SELECT id, number, invoice_date, total_h, status FROM cust_invoices WHERE credit_of=? ORDER BY id`).all(i.id);
+  i.company = require('./finance').getCompany(db);
+  i.customer = db.prepare('SELECT * FROM customers WHERE id=?').get(i.customer_id);
+  i.can = { cancel: user.role === CFO && i.status === 'ISSUED' && !i.receipts.some((r) => r.status === 'POSTED') && !i.credits.some((c) => c.status === 'ISSUED'),
+    credit: user.role === ACC && i.kind === 'INVOICE' && i.status === 'ISSUED' && i.open_h > 0 };
+  return i;
+}
+function incomeAccount(db, v) {
+  if (v === undefined || v === null || v === '') return require('./ledger').accountFor(db, 'SALES_CATERING');
+  const a = db.prepare('SELECT id, type, active FROM gl_accounts WHERE id=?').get(id(v, 'account'));
+  if (!a || !a.active || a.type !== 'INCOME') throw bad('Choose an income account');
+  return a.id;
+}
+function createInvoice(db, user, body) {
+  accOnly(user);
+  const c = db.prepare('SELECT * FROM customers WHERE id=?').get(id(body.customer_id, 'customer'));
+  if (!c || !c.active) throw bad('Customer not found');
+  const date = reqDate(body.date || today(), 'invoice date');
+  S.assertOpen(db, date);
+  const due = body.due_date ? reqDate(body.due_date, 'due date') : addDays(date, c.credit_days ?? 0);
+  if (due < date) throw bad('The due date cannot be before the invoice date');
+  const branch = body.branch_id ? id(body.branch_id, 'branch') : null;
+  if (branch && !db.prepare('SELECT 1 FROM branches WHERE id=?').get(branch)) throw bad('Branch not found');
+  const lines = readLines(db, body.lines);
+  const subtotal = lines.reduce((s, l) => s + l.amount_h, 0), vat = lines.reduce((s, l) => s + l.vat_h, 0);
+  if (subtotal <= 0) throw bad('The invoice total must be more than zero');
+  const ein = str(body.einvoice_no, 60);
+  return db.tx(() => {
+    const acc = incomeAccount(db, body.account_id);
+    if (ein && db.prepare("SELECT 1 FROM cust_invoices WHERE einvoice_no=? AND status='ISSUED'").get(ein)) throw conflict(`E-invoice ${ein} is already recorded`);
+    const number = nextNumber(db, 'cust_invoices', 'CI');
+    const nid = Number(db.prepare(`INSERT INTO cust_invoices (number, kind, einvoice_no, customer_id, invoice_date, due_date, branch_id, account_id, lines, subtotal_h, vat_h, total_h, notes, status, created_by, created_at)
+      VALUES (?, 'INVOICE', ?,?,?,?,?,?,?,?,?,?,?, 'ISSUED', ?,?)`).run(number, ein, c.id, date, due, branch, acc, JSON.stringify(lines), subtotal, vat, subtotal + vat, str(body.notes, 500), user.id, now()).lastInsertRowid);
+    audit(db, user, 'CUSTOMER_INVOICE', 'cust_invoice', nid, `${number} for ${c.name}: SAR ${sar(subtotal + vat)}`);
+    applyUnallocated(db, user, c.id);
+    return getInvoice(db, user, nid);
+  });
+}
+// A credit note lowers what an invoice is owed (returned food, a discount after the fact, a mistake).
+function createCredit(db, user, invId, body) {
+  accOnly(user);
+  return db.tx(() => {
+    const inv = getInvoice(db, user, invId);
+    if (inv.kind !== 'INVOICE' || inv.status !== 'ISSUED') throw conflict('A credit note is made against an issued invoice');
+    const date = reqDate(body.date || today(), 'date');
+    if (date < inv.invoice_date) throw bad('The credit note cannot be dated before the invoice');
+    S.assertOpen(db, date);
+    const lines = readLines(db, body.lines);
+    const subtotal = lines.reduce((s, l) => s + l.amount_h, 0), vat = lines.reduce((s, l) => s + l.vat_h, 0);
+    if (subtotal + vat > inv.open_h) throw conflict(`The credit note is more than what is still owed on ${inv.number} (SAR ${sar(inv.open_h)})`);
+    const reason = str(body.reason, 300);
+    if (!reason) throw bad('Say why the credit note is given');
+    const number = nextNumber(db, 'cust_invoices', 'CN');
+    const nid = Number(db.prepare(`INSERT INTO cust_invoices (number, kind, credit_of, einvoice_no, customer_id, invoice_date, due_date, branch_id, account_id, lines, subtotal_h, vat_h, total_h, notes, status, created_by, created_at)
+      VALUES (?, 'CREDIT', ?,?,?,?,?,?,?,?,?,?,?,?, 'ISSUED', ?,?)`).run(number, inv.id, str(body.einvoice_no, 60), inv.customer_id, date, date, inv.branch_id, inv.account_id, JSON.stringify(lines), subtotal, vat, subtotal + vat, reason, user.id, now()).lastInsertRowid);
+    audit(db, user, 'CUSTOMER_CREDIT', 'cust_invoice', nid, `${number} against ${inv.number}: SAR ${sar(subtotal + vat)} — ${reason}`);
+    return getInvoice(db, user, nid);
+  });
+}
+function cancelInvoice(db, user, invId, { reason }) {
+  cfoOnly(user);
+  return db.tx(() => {
+    const i = getInvoice(db, user, invId);
+    if (!i.can.cancel) throw conflict('Only an issued invoice with no money received and no credit notes can be cancelled — give a credit note instead');
+    const why = str(reason, 300);
+    if (!why) throw bad('Say why it is cancelled');
+    S.assertOpen(db, i.invoice_date);
+    db.prepare("UPDATE cust_invoices SET status='CANCELLED', cancelled_by=?, cancelled_at=?, cancel_reason=? WHERE id=?").run(user.id, now(), why, i.id);
+    audit(db, user, 'CUSTOMER_INVOICE_CANCELLED', 'cust_invoice', i.id, `${i.number} cancelled: ${why}`);
+    return getInvoice(db, user, i.id);
+  });
+}
+
+// ───────────────────────── money received ─────────────────────────
+function cashAccount(db, v) {
+  const a = db.prepare('SELECT id, grp, active FROM gl_accounts WHERE id=?').get(id(v, 'bank or cash account'));
+  if (!a || !a.active || a.grp !== 'CASH') throw bad('Choose the bank or cash account the money went into');
+  return a.id;
+}
+function listReceipts(db, user, { customer_id } = {}) {
+  readOnly(user);
+  return db.prepare(`SELECT r.*, c.name AS customer_name, a.code AS account_code, a.name_en AS account_en, a.name_ar AS account_ar,
+      COALESCE((SELECT SUM(x.amount_h) FROM cust_allocations x WHERE x.receipt_id=r.id),0) AS allocated_h
+    FROM cust_receipts r JOIN customers c ON c.id=r.customer_id JOIN gl_accounts a ON a.id=r.account_id ${customer_id ? 'WHERE r.customer_id=?' : ''} ORDER BY r.receipt_date DESC, r.id DESC LIMIT 1000`)
+    .all(...(customer_id ? [id(customer_id, 'customer')] : []));
+}
+function addReceipt(db, user, body) {
+  accOnly(user);
+  const c = db.prepare('SELECT * FROM customers WHERE id=?').get(id(body.customer_id, 'customer'));
+  if (!c) throw bad('Customer not found');
+  const date = reqDate(body.date || today(), 'date');
+  if (date > today()) throw bad('The date cannot be in the future');
+  S.assertOpen(db, date);
+  const amount = money(body.amount, 'amount');
+  if (!amount) throw bad('Enter the amount received');
+  return db.tx(() => {
+    const acc = cashAccount(db, body.account_id);
+    const number = nextNumber(db, 'cust_receipts', 'RV');
+    const rid = Number(db.prepare(`INSERT INTO cust_receipts (number, customer_id, receipt_date, amount_h, account_id, reference, notes, status, created_by, created_at) VALUES (?,?,?,?,?,?,?, 'POSTED', ?,?)`)
+      .run(number, c.id, date, amount, acc, str(body.reference, 80), str(body.notes, 300), user.id, now()).lastInsertRowid);
+    const open = invoiceOpen(db);
+    let left = amount;
+    const ins = db.prepare('INSERT INTO cust_allocations (receipt_id, invoice_id, amount_h) VALUES (?,?,?)');
+    if (Array.isArray(body.allocations) && body.allocations.length) {
+      for (const x of body.allocations) {
+        const inv = db.prepare("SELECT * FROM cust_invoices WHERE id=? AND customer_id=? AND kind='INVOICE' AND status='ISSUED'").get(id(x.invoice_id, 'invoice'), c.id);
+        if (!inv) throw bad('Invoice not found for this customer');
+        const a = money(x.amount, 'amount');
+        if (!a) continue;
+        if (a > open(inv).open_h) throw conflict(`More than is owed on ${inv.number}`);
+        if (a > left) throw conflict('The amounts set against invoices are more than the money received');
+        ins.run(rid, inv.id, a); left -= a;
+      }
+    }
+    audit(db, user, 'CUSTOMER_RECEIPT', 'cust_receipt', rid, `${number} from ${c.name}: SAR ${sar(amount)}`);
+    applyUnallocated(db, user, c.id);
+    return { id: rid, number };
+  });
+}
+// Money received and not yet set against an invoice goes to the oldest open invoices of that customer.
+function applyUnallocated(db, user, customerId) {
+  const receipts = db.prepare(`SELECT r.id, r.amount_h - COALESCE((SELECT SUM(a.amount_h) FROM cust_allocations a WHERE a.receipt_id=r.id),0) AS u
+    FROM cust_receipts r WHERE r.customer_id=? AND r.status='POSTED' ORDER BY r.receipt_date, r.id`).all(customerId).filter((r) => r.u > 0);
+  if (!receipts.length) return 0;
+  const open = invoiceOpen(db);
+  const invs = db.prepare("SELECT * FROM cust_invoices WHERE customer_id=? AND kind='INVOICE' AND status='ISSUED' ORDER BY COALESCE(due_date, invoice_date), id").all(customerId)
+    .map((i) => ({ ...i, left: open(i).open_h })).filter((i) => i.left > 0);
+  const ins = db.prepare('INSERT INTO cust_allocations (receipt_id, invoice_id, amount_h) VALUES (?,?,?) ON CONFLICT(receipt_id, invoice_id) DO UPDATE SET amount_h=amount_h+excluded.amount_h');
+  let n = 0;
+  for (const r of receipts) {
+    for (const i of invs) {
+      if (r.u <= 0) break;
+      if (i.left <= 0) continue;
+      const a = Math.min(r.u, i.left);
+      ins.run(r.id, i.id, a); r.u -= a; i.left -= a; n++;
+    }
+  }
+  return n;
+}
+function cancelReceipt(db, user, recId, { reason }) {
+  cfoOnly(user);
+  return db.tx(() => {
+    const r = db.prepare('SELECT * FROM cust_receipts WHERE id=?').get(id(recId, 'receipt'));
+    if (!r) throw notFound('Receipt not found');
+    if (r.status !== 'POSTED') throw conflict('Already cancelled');
+    const why = str(reason, 300);
+    if (!why) throw bad('Say why it is cancelled');
+    S.assertOpen(db, r.receipt_date);
+    db.prepare("UPDATE cust_receipts SET status='CANCELLED', cancelled_by=?, cancelled_at=?, cancel_reason=? WHERE id=?").run(user.id, now(), why, r.id);
+    audit(db, user, 'CUSTOMER_RECEIPT_CANCELLED', 'cust_receipt', r.id, `${r.number} cancelled: ${why}`);
+    return { ok: true };
+  });
+}
+
+// ───────────────────────── reports ─────────────────────────
+// What each customer owes, by how late it is.
+function aging(db, user, { date } = {}) {
+  readOnly(user);
+  const t = date ? reqDate(date, 'date') : today();
+  const open = invoiceOpen(db);
+  const rows = new Map();
+  const B = ['current', 'd30', 'd60', 'd90', 'older'];
+  for (const i of db.prepare(`SELECT i.*, c.name AS customer_name FROM cust_invoices i JOIN customers c ON c.id=i.customer_id WHERE i.kind='INVOICE' AND i.status='ISSUED' AND i.invoice_date<=?`).all(t)) {
+    const o = open(i).open_h;
+    if (o <= 0) continue;
+    const late = Math.round((Date.parse(t) - Date.parse(i.due_date || i.invoice_date)) / 86400000);
+    const b = late <= 0 ? 'current' : late <= 30 ? 'd30' : late <= 60 ? 'd60' : late <= 90 ? 'd90' : 'older';
+    if (!rows.has(i.customer_id)) rows.set(i.customer_id, { customer_id: i.customer_id, customer_name: i.customer_name, total_h: 0, unapplied_h: 0, invoices: [], ...Object.fromEntries(B.map((k) => [k, 0])) });
+    const r = rows.get(i.customer_id);
+    r[b] += o; r.total_h += o; r.invoices.push({ id: i.id, number: i.number, invoice_date: i.invoice_date, due_date: i.due_date, open_h: o, days_late: Math.max(0, late) });
+  }
+  for (const [cid, x] of openByCustomer(db)) {
+    const u = x.owed_h - (rows.get(cid)?.total_h || 0);
+    if (u < 0 && rows.has(cid)) rows.get(cid).unapplied_h = -u;
+  }
+  const list = [...rows.values()].sort((a, b) => b.total_h - a.total_h);
+  const totals = Object.fromEntries([...B, 'total_h'].map((k) => [k, list.reduce((s, r) => s + r[k], 0)]));
+  return { date: t, buckets: B, rows: list, totals };
+}
+// A customer's account: invoices, credit notes and money received, with the running balance.
+function statement(db, user, custId, { from, to } = {}) {
+  readOnly(user);
+  const c = db.prepare('SELECT * FROM customers WHERE id=?').get(id(custId, 'customer'));
+  if (!c) throw notFound('Customer not found');
+  const f = from ? reqDate(from, 'from') : '0000-01-01', t = to ? reqDate(to, 'to') : today();
+  const moves = [];
+  for (const i of db.prepare("SELECT * FROM cust_invoices WHERE customer_id=? AND status='ISSUED'").all(c.id)) moves.push({ date: i.invoice_date, ref: i.number, kind: i.kind, id: i.id, amount_h: i.kind === 'INVOICE' ? i.total_h : -i.total_h, einvoice_no: i.einvoice_no });
+  for (const r of db.prepare("SELECT * FROM cust_receipts WHERE customer_id=? AND status='POSTED'").all(c.id)) moves.push({ date: r.receipt_date, ref: r.number, kind: 'RECEIPT', id: r.id, amount_h: -r.amount_h, reference: r.reference });
+  moves.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.ref < b.ref ? -1 : 1));
+  let bal = 0, opening = 0;
+  const out = [];
+  for (const m of moves) {
+    if (m.date < f) { opening += m.amount_h; bal += m.amount_h; continue; }
+    if (m.date > t) continue;
+    bal += m.amount_h; out.push({ ...m, balance_h: bal });
+  }
+  return { customer: c, from: f === '0000-01-01' ? null : f, to: t, opening_h: opening, closing_h: bal, moves: out, company: require('./finance').getCompany(db) };
+}
+
+function glEntries(ctx) {
+  const { db } = ctx;
+  for (const i of db.prepare("SELECT i.*, c.name AS customer_name FROM cust_invoices i JOIN customers c ON c.id=i.customer_id WHERE i.status='ISSUED'").all()) {
+    const s = i.kind === 'INVOICE' ? 1 : -1;
+    ctx.add({ source: `CI:${i.id}`, date: i.invoice_date, ref: i.number, memo: `${i.kind === 'INVOICE' ? 'Invoice' : 'Credit note'} ${i.number} — ${i.customer_name}${i.einvoice_no ? ` (e-invoice ${i.einvoice_no})` : ''}`,
+      lines: [{ a: ctx.acc('AR'), v: s * i.total_h, p: `C:${i.customer_id}` }, { a: i.account_id, v: -s * i.subtotal_h, b: i.branch_id },
+        { a: ctx.acc('VAT_OUTPUT'), v: -s * i.vat_h, vb: 'SALES', base: s * i.subtotal_h }] });
+  }
+  for (const r of db.prepare("SELECT r.*, c.name AS customer_name FROM cust_receipts r JOIN customers c ON c.id=r.customer_id WHERE r.status='POSTED'").all()) {
+    ctx.add({ source: `CR:${r.id}`, date: r.receipt_date, ref: r.number, memo: `Money received from ${r.customer_name}${r.reference ? ` (ref ${r.reference})` : ''}`,
+      lines: [{ a: r.account_id, v: r.amount_h }, { a: ctx.acc('AR'), v: -r.amount_h, p: `C:${r.customer_id}` }] });
+  }
+}
+
+module.exports = { listCustomers, saveCustomer, listInvoices, getInvoice, createInvoice, createCredit, cancelInvoice, listReceipts, addReceipt, cancelReceipt, aging, statement, applyUnallocated, invoiceOpen, glEntries };

@@ -1085,6 +1085,267 @@ CREATE TABLE IF NOT EXISTS cal_reminders_sent (
   sent_at TEXT NOT NULL,
   PRIMARY KEY (event_id, occ_start)
 );
+-- ───── General ledger (v13): chart of accounts, entries (automatic and manual), journals, and the pieces that feed them ─────
+CREATE TABLE IF NOT EXISTS gl_accounts (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  sys_key TEXT UNIQUE,                         -- used by automatic entries: renamed freely, never switched off
+  type TEXT NOT NULL CHECK (type IN ('ASSET','LIABILITY','EQUITY','INCOME','COST','EXPENSE')),
+  grp TEXT NOT NULL,                           -- the statement line it adds up into
+  name_en TEXT NOT NULL,
+  name_ar TEXT,
+  note TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gl_journals (
+  id INTEGER PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,                 -- JV-YYYY-NNNN, OB-YYYY-NNNN for opening balances
+  kind TEXT NOT NULL CHECK (kind IN ('JOURNAL','OPENING')),
+  entry_date TEXT NOT NULL,
+  memo TEXT NOT NULL,
+  lines TEXT NOT NULL,                         -- JSON [{account_id, amount_h (debit +), branch_id, cost_center_id, party, memo}]
+  status TEXT NOT NULL CHECK (status IN ('PENDING','POSTED','RETURNED','WITHDRAWN')),
+  total_h INTEGER NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT,
+  decision_note TEXT,
+  reversal_of INTEGER REFERENCES gl_journals(id),
+  reversed_by INTEGER REFERENCES gl_journals(id)
+);
+CREATE TRIGGER IF NOT EXISTS gl_journal_no_delete BEFORE DELETE ON gl_journals BEGIN SELECT RAISE(ABORT, 'journals are never deleted'); END;
+CREATE TABLE IF NOT EXISTS gl_entries (
+  id INTEGER PRIMARY KEY,
+  entry_date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('AUTO','MANUAL','OPENING')),
+  source TEXT,                                 -- AUTO: the record it is built from, e.g. SR:12
+  seq INTEGER NOT NULL DEFAULT 0,              -- 1, 2… for corrections booked after the record's month was closed
+  ref TEXT,
+  memo TEXT NOT NULL,
+  hash TEXT,
+  lhash TEXT,
+  journal_id INTEGER REFERENCES gl_journals(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_gle_src ON gl_entries(source, seq) WHERE source IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_gle_date ON gl_entries(entry_date);
+CREATE TABLE IF NOT EXISTS gl_lines (
+  id INTEGER PRIMARY KEY,
+  entry_id INTEGER NOT NULL REFERENCES gl_entries(id),
+  d TEXT NOT NULL,                             -- the entry's date, kept on the line for quick totals
+  account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+  amount_h INTEGER NOT NULL,                   -- debit +, credit −
+  branch_id INTEGER REFERENCES branches(id),
+  warehouse_id INTEGER REFERENCES warehouses(id),
+  cost_center_id INTEGER REFERENCES cost_centers(id),
+  party TEXT,                                  -- S:supplier, C:customer, R:recurring payee
+  vat_box TEXT,                                -- on a VAT line: SALES / PURCHASES, with base_h the amount the VAT is on
+  base_h INTEGER,
+  memo TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_gll_acc ON gl_lines(account_id, d);
+CREATE INDEX IF NOT EXISTS ix_gll_entry ON gl_lines(entry_id);
+CREATE INDEX IF NOT EXISTS ix_gll_d ON gl_lines(d);
+CREATE INDEX IF NOT EXISTS ix_gll_party ON gl_lines(party);
+-- posted journals are never changed or deleted; nothing dated in a closed month is either
+CREATE TRIGGER IF NOT EXISTS gle_keep BEFORE DELETE ON gl_entries WHEN OLD.kind<>'AUTO' OR EXISTS (SELECT 1 FROM periods WHERE month=substr(OLD.entry_date,1,7) AND locked=1)
+BEGIN SELECT RAISE(ABORT, 'entries in a closed month and posted journals are never deleted'); END;
+CREATE TRIGGER IF NOT EXISTS gle_fixed BEFORE UPDATE ON gl_entries WHEN OLD.kind<>'AUTO' OR EXISTS (SELECT 1 FROM periods WHERE month=substr(OLD.entry_date,1,7) AND locked=1)
+BEGIN SELECT RAISE(ABORT, 'entries in a closed month and posted journals are never changed'); END;
+CREATE TRIGGER IF NOT EXISTS gll_keep BEFORE DELETE ON gl_lines WHEN EXISTS (SELECT 1 FROM gl_entries e WHERE e.id=OLD.entry_id AND e.kind<>'AUTO') OR EXISTS (SELECT 1 FROM periods WHERE month=substr(OLD.d,1,7) AND locked=1)
+BEGIN SELECT RAISE(ABORT, 'entries in a closed month and posted journals are never deleted'); END;
+CREATE TRIGGER IF NOT EXISTS gll_fixed BEFORE UPDATE ON gl_lines BEGIN SELECT RAISE(ABORT, 'entry lines are never changed'); END;
+CREATE TABLE IF NOT EXISTS gl_maps (
+  kind TEXT NOT NULL,                          -- EXPCAT (category → account), CC_BRANCH (cost center → branch), PAIDFROM (text → bank account)
+  ref TEXT NOT NULL,
+  value INTEGER,
+  PRIMARY KEY (kind, ref)
+);
+CREATE TABLE IF NOT EXISTS gl_bank_posts (
+  line_id INTEGER PRIMARY KEY REFERENCES bank_lines(id),
+  kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT','REQUEST','IGNORE')),
+  account_id INTEGER REFERENCES gl_accounts(id),
+  pr_id INTEGER REFERENCES payment_requests(id),
+  note TEXT,
+  rule_id INTEGER,
+  by_user INTEGER REFERENCES users(id),
+  at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gl_bank_rules (
+  id INTEGER PRIMARY KEY,
+  contains TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('DEBIT','CREDIT','ANY')),
+  account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gl_budgets (
+  id INTEGER PRIMARY KEY,
+  month TEXT NOT NULL,
+  account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+  branch_id INTEGER REFERENCES branches(id),   -- empty: the whole company
+  amount_h INTEGER NOT NULL CHECK (amount_h >= 0),
+  set_by INTEGER NOT NULL REFERENCES users(id),
+  set_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_glbud ON gl_budgets(month, account_id, COALESCE(branch_id, 0));
+-- Petty cash: a box of cash at a branch or head office, topped up from the bank, spent with receipts, counted.
+CREATE TABLE IF NOT EXISTS pc_boxes (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  branch_id INTEGER REFERENCES branches(id),   -- empty: head office
+  float_h INTEGER NOT NULL DEFAULT 0 CHECK (float_h >= 0),
+  low_h INTEGER NOT NULL DEFAULT 0 CHECK (low_h >= 0),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pc_moves (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,                   -- PC-YYYY-NNNN
+  box_id INTEGER NOT NULL REFERENCES pc_boxes(id),
+  kind TEXT NOT NULL CHECK (kind IN ('TOPUP','EXPENSE','COUNT','RETURN')),
+  move_date TEXT NOT NULL,
+  amount_h INTEGER NOT NULL CHECK (amount_h >= 0),   -- COUNT: the cash counted
+  vat_h INTEGER NOT NULL DEFAULT 0 CHECK (vat_h >= 0),
+  category_id INTEGER REFERENCES expense_categories(id),
+  account_id INTEGER REFERENCES gl_accounts(id),
+  description TEXT,
+  receipt_no TEXT,
+  supplier_vat_no TEXT,
+  book_h INTEGER,                              -- COUNT: what the books said the box held
+  status TEXT NOT NULL CHECK (status IN ('PENDING','POSTED','RETURNED','CANCELLED')),
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT,
+  decision_note TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_pcm_box ON pc_moves(box_id, move_date);
+CREATE TRIGGER IF NOT EXISTS pcm_no_delete BEFORE DELETE ON pc_moves BEGIN SELECT RAISE(ABORT, 'petty cash records are never deleted'); END;
+-- Customers (catering, companies): invoices recorded here, money received, credit notes.
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  vat_number TEXT,
+  cr_number TEXT,
+  contact_name TEXT,
+  phone TEXT,
+  email TEXT,
+  address TEXT,
+  credit_days INTEGER CHECK (credit_days IS NULL OR credit_days BETWEEN 0 AND 365),
+  credit_limit_h INTEGER CHECK (credit_limit_h IS NULL OR credit_limit_h >= 0),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cust_invoices (
+  id INTEGER PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,                 -- CI-YYYY-NNNN invoices, CN-YYYY-NNNN credit notes
+  kind TEXT NOT NULL CHECK (kind IN ('INVOICE','CREDIT')),
+  credit_of INTEGER REFERENCES cust_invoices(id),
+  einvoice_no TEXT,                            -- the number of the official e-invoice from the e-invoicing system
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  invoice_date TEXT NOT NULL,
+  due_date TEXT,
+  branch_id INTEGER REFERENCES branches(id),
+  account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+  lines TEXT NOT NULL,                         -- JSON [{description, quantity, unit_price_h, vat_rate_bp, amount_h, vat_h}]
+  subtotal_h INTEGER NOT NULL,
+  vat_h INTEGER NOT NULL,
+  total_h INTEGER NOT NULL,
+  notes TEXT,
+  status TEXT NOT NULL CHECK (status IN ('ISSUED','CANCELLED')),
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  cancelled_by INTEGER REFERENCES users(id),
+  cancelled_at TEXT,
+  cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_ci_cust ON cust_invoices(customer_id);
+CREATE TRIGGER IF NOT EXISTS ci_no_delete BEFORE DELETE ON cust_invoices BEGIN SELECT RAISE(ABORT, 'customer invoices are never deleted'); END;
+CREATE TABLE IF NOT EXISTS cust_receipts (
+  id INTEGER PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,                 -- RV-YYYY-NNNN
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  receipt_date TEXT NOT NULL,
+  amount_h INTEGER NOT NULL CHECK (amount_h > 0),
+  account_id INTEGER NOT NULL REFERENCES gl_accounts(id),
+  reference TEXT,
+  notes TEXT,
+  status TEXT NOT NULL CHECK (status IN ('POSTED','CANCELLED')),
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  cancelled_by INTEGER REFERENCES users(id),
+  cancelled_at TEXT,
+  cancel_reason TEXT
+);
+CREATE TRIGGER IF NOT EXISTS cr_no_delete BEFORE DELETE ON cust_receipts BEGIN SELECT RAISE(ABORT, 'money received is never deleted'); END;
+CREATE TABLE IF NOT EXISTS cust_allocations (
+  id INTEGER PRIMARY KEY,
+  receipt_id INTEGER NOT NULL REFERENCES cust_receipts(id),
+  invoice_id INTEGER NOT NULL REFERENCES cust_invoices(id),
+  amount_h INTEGER NOT NULL CHECK (amount_h > 0),
+  UNIQUE (receipt_id, invoice_id)
+);
+-- Equipment and vehicles the company owns: cost, life, depreciation every month, sale or write-off.
+CREATE TABLE IF NOT EXISTS fa_assets (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,                   -- FA-0001
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('VEHICLES','KITCHEN','FURNITURE','IT','LEASEHOLD','OTHER')),
+  branch_id INTEGER REFERENCES branches(id),
+  location TEXT,                               -- when not at a branch: HEAD_OFFICE, WAREHOUSE or FACTORY
+  maint_asset_id INTEGER REFERENCES maint_assets(id),
+  supplier_id INTEGER REFERENCES suppliers(id),
+  invoice_no TEXT,
+  acquired_date TEXT NOT NULL,
+  cost_h INTEGER NOT NULL CHECK (cost_h > 0),
+  vat_h INTEGER NOT NULL DEFAULT 0 CHECK (vat_h >= 0),
+  salvage_h INTEGER NOT NULL DEFAULT 0 CHECK (salvage_h >= 0),
+  life_months INTEGER NOT NULL CHECK (life_months BETWEEN 1 AND 600),
+  funding TEXT NOT NULL CHECK (funding IN ('SUPPLIER','PAID','OPENING')),
+  paid_account_id INTEGER REFERENCES gl_accounts(id),
+  opening_accum_h INTEGER NOT NULL DEFAULT 0 CHECK (opening_accum_h >= 0),
+  status TEXT NOT NULL CHECK (status IN ('IN_USE','DISPOSED','CANCELLED')),
+  disposed_date TEXT,
+  disposal_proceeds_h INTEGER,
+  disposal_account_id INTEGER REFERENCES gl_accounts(id),
+  disposal_note TEXT,
+  notes TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS fa_no_delete BEFORE DELETE ON fa_assets BEGIN SELECT RAISE(ABORT, 'assets are never deleted'); END;
+-- VAT returns filed with ZATCA: the figures as filed, and the payment.
+CREATE TABLE IF NOT EXISTS vat_returns (
+  id INTEGER PRIMARY KEY,
+  period_from TEXT NOT NULL,
+  period_to TEXT NOT NULL,
+  output_h INTEGER NOT NULL,
+  input_h INTEGER NOT NULL,
+  net_h INTEGER NOT NULL,
+  boxes TEXT NOT NULL,
+  filed_date TEXT NOT NULL,
+  reference TEXT,
+  status TEXT NOT NULL CHECK (status IN ('FILED','CANCELLED')),
+  paid_date TEXT,
+  paid_account_id INTEGER REFERENCES gl_accounts(id),
+  paid_ref TEXT,
+  paid_by INTEGER REFERENCES users(id),
+  paid_at TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  cancelled_by INTEGER REFERENCES users(id),
+  cancelled_at TEXT,
+  cancel_reason TEXT
+);
+CREATE TRIGGER IF NOT EXISTS vat_no_delete BEFORE DELETE ON vat_returns BEGIN SELECT RAISE(ABORT, 'VAT returns are never deleted'); END;
 `;
 
 const DEFAULT_PASSWORD = '1234';
@@ -1485,6 +1746,7 @@ function openDb(file) {
   if (version < 5) seedV5(db);
   if (version < 6) { seedV6(db); db.exec('PRAGMA user_version = 6'); }
   db.tx = transaction(db);
+  require('./ledger').ensureChart(db);
   return { db, seeded, migrated, itemsSynced };
 }
 

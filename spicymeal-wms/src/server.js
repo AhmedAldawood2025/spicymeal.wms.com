@@ -27,6 +27,12 @@ const AD = require('./admin');
 const P = require('./purchasing');
 const BS = require('./branchstock');
 const FA = require('./factory');
+const GL = require('./ledger');
+const GR = require('./glreports');
+const PC = require('./pettycash');
+const AR = require('./receivables');
+const FX = require('./fixedassets');
+const VT = require('./vat');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -288,6 +294,78 @@ route('GET', '/api/finance/budgets', FIN, ({ db, user, query }) => PY.budgetRepo
 route('PUT', '/api/finance/budgets', [CFO], ({ db, user, body }) => PY.setBudgets(db, user, body));
 route('POST', '/api/finance/statement-check', FIN, ({ db, user, body }) => PY.statementCheck(db, user, body));
 
+// The books (general ledger): statements are worked out from the automatic entries each time they are opened.
+// Role checks are repeated inside ledger.js, glreports.js, pettycash.js, receivables.js, fixedassets.js and vat.js.
+const BOOKS = [ACC, CFO, ADM];
+route('GET', '/api/gl/dashboard', BOOKS, ({ db, user }) => GR.dashboard(db, user));
+route('POST', '/api/gl/refresh', FIN, ({ db, user }) => { GL.internal.finOnly(user); GL.applyRules(db, user); return GL.sync(db, { force: true }); });
+route('GET', '/api/gl/trial-balance', BOOKS, ({ db, user, query }) => GR.trialBalance(db, user, query));
+route('GET', '/api/gl/profit-loss', BOOKS, ({ db, user, query }) => GR.profitLoss(db, user, query));
+route('GET', '/api/gl/balance-sheet', BOOKS, ({ db, user, query }) => GR.balanceSheet(db, user, query));
+route('GET', '/api/gl/cash-flow', BOOKS, ({ db, user, query }) => GR.cashFlow(db, user, query));
+route('GET', '/api/gl/account', BOOKS, ({ db, user, query }) => GR.accountLedger(db, user, query));
+route('GET', '/api/gl/journal', BOOKS, ({ db, user, query }) => GR.journal(db, user, query));
+route('GET', '/api/gl/entries/:id', BOOKS, ({ db, user, params }) => GR.getEntry(db, user, params.id));
+route('GET', '/api/gl/parties', BOOKS, ({ db, user, query }) => GR.partyBalances(db, user, query));
+route('GET', '/api/gl/party', BOOKS, ({ db, user, query }) => GR.partyLedger(db, user, query));
+route('GET', '/api/gl/branches', BOOKS, ({ db, user, query }) => GR.branchResults(db, user, query));
+route('GET', '/api/gl/budgets', BOOKS, ({ db, user, query }) => GR.budgets(db, user, query));
+route('PUT', '/api/gl/budgets', [CFO], ({ db, user, body }) => GR.setBudgets(db, user, body));
+route('GET', '/api/gl/health', BOOKS, ({ db, user, query }) => GR.health(db, user, query));
+route('GET', '/api/gl/export', BOOKS, ({ db, user, query }) => GR.exportLines(db, user, query));
+route('GET', '/api/gl/accounts', BOOKS, ({ db, user, query }) => GL.listAccounts(db, user, query));
+route('POST', '/api/gl/accounts', FIN, ({ db, user, body }) => GL.saveAccount(db, user, null, body));
+route('PUT', '/api/gl/accounts/:id', FIN, ({ db, user, params, body }) => GL.saveAccount(db, user, params.id, body));
+route('GET', '/api/gl/mappings', BOOKS, ({ db, user }) => GL.getMappings(db, user));
+route('PUT', '/api/gl/mappings', FIN, ({ db, user, body }) => GL.setMapping(db, user, body));
+route('GET', '/api/gl/journals', BOOKS, ({ db, user, query }) => GL.listJournals(db, user, query));
+route('POST', '/api/gl/journals', FIN, ({ db, user, body }) => GL.createJournal(db, user, body));
+route('GET', '/api/gl/journals/:id', BOOKS, ({ db, user, params }) => GL.getJournal(db, user, params.id));
+route('POST', '/api/gl/journals/:id/decide', [CFO], ({ db, user, params, body }) => GL.decideJournal(db, user, params.id, { approve: !!body.approve, note: body.note }));
+route('POST', '/api/gl/journals/:id/withdraw', [ACC], ({ db, user, params }) => GL.withdrawJournal(db, user, params.id));
+route('POST', '/api/gl/journals/:id/reverse', [CFO], ({ db, user, params, body }) => GL.reverseJournal(db, user, params.id, body));
+route('GET', '/api/gl/bank', BOOKS, ({ db, user, query }) => GL.unbookedLines(db, user, query));
+route('POST', '/api/gl/bank/:id/book', FIN, ({ db, user, params, body }) => GL.bookLine(db, user, params.id, body));
+route('POST', '/api/gl/bank/:id/unbook', FIN, ({ db, user, params }) => GL.unbookLine(db, user, params.id));
+route('POST', '/api/gl/bank-rules', FIN, ({ db, user, body }) => GL.saveRule(db, user, null, body));
+route('PUT', '/api/gl/bank-rules/:id', FIN, ({ db, user, params, body }) => GL.saveRule(db, user, params.id, body));
+// petty cash: branches record what they spent from their own box; accounts post it
+route('GET', '/api/petty/boxes', [...BOOKS, BR], ({ db, user }) => PC.listBoxes(db, user));
+route('POST', '/api/petty/boxes', [ACC], ({ db, user, body }) => PC.saveBox(db, user, null, body));
+route('PUT', '/api/petty/boxes/:id', [ACC], ({ db, user, params, body }) => PC.saveBox(db, user, params.id, body));
+route('GET', '/api/petty/moves', [...BOOKS, BR], ({ db, user, query }) => PC.listMoves(db, user, query));
+route('POST', '/api/petty/moves', [ACC, BR], ({ db, user, body }) => PC.addMove(db, user, body));
+route('POST', '/api/petty/moves/:id/decide', [ACC], ({ db, user, params, body }) => PC.decideMove(db, user, params.id, { approve: !!body.approve, note: body.note }));
+route('POST', '/api/petty/moves/:id/cancel', [ACC, CFO, BR], ({ db, user, params, body }) => PC.cancelMove(db, user, params.id, body));
+// customers, their invoices and the money received (records only: the official e-invoice comes from the e-invoicing system)
+route('GET', '/api/ar/customers', BOOKS, ({ db, user }) => AR.listCustomers(db, user));
+route('POST', '/api/ar/customers', [ACC], ({ db, user, body }) => AR.saveCustomer(db, user, null, body));
+route('PUT', '/api/ar/customers/:id', [ACC], ({ db, user, params, body }) => AR.saveCustomer(db, user, params.id, body));
+route('GET', '/api/ar/customers/:id/statement', BOOKS, ({ db, user, params, query }) => AR.statement(db, user, params.id, query));
+route('POST', '/api/ar/customers/:id/apply', [ACC], ({ db, user, params }) => AR.applyUnallocated(db, user, params.id));
+route('GET', '/api/ar/invoices', BOOKS, ({ db, user, query }) => AR.listInvoices(db, user, query));
+route('POST', '/api/ar/invoices', [ACC], ({ db, user, body }) => AR.createInvoice(db, user, body));
+route('GET', '/api/ar/invoices/:id', BOOKS, ({ db, user, params }) => AR.getInvoice(db, user, params.id));
+route('POST', '/api/ar/invoices/:id/credit', [ACC], ({ db, user, params, body }) => AR.createCredit(db, user, params.id, body));
+route('POST', '/api/ar/invoices/:id/cancel', [CFO], ({ db, user, params, body }) => AR.cancelInvoice(db, user, params.id, body));
+route('GET', '/api/ar/receipts', BOOKS, ({ db, user, query }) => AR.listReceipts(db, user, query));
+route('POST', '/api/ar/receipts', [ACC], ({ db, user, body }) => AR.addReceipt(db, user, body));
+route('POST', '/api/ar/receipts/:id/cancel', [CFO], ({ db, user, params, body }) => AR.cancelReceipt(db, user, params.id, body));
+route('GET', '/api/ar/aging', BOOKS, ({ db, user, query }) => AR.aging(db, user, query));
+// fixed assets and their monthly depreciation
+route('GET', '/api/assets', BOOKS, ({ db, user, query }) => FX.listAssets(db, user, query));
+route('POST', '/api/assets', [ACC], ({ db, user, body }) => FX.createAsset(db, user, body));
+route('GET', '/api/assets/:id', BOOKS, ({ db, user, params }) => FX.getAsset(db, user, params.id));
+route('PUT', '/api/assets/:id', [ACC], ({ db, user, params, body }) => FX.updateAsset(db, user, params.id, body));
+route('POST', '/api/assets/:id/dispose', [ACC], ({ db, user, params, body }) => FX.disposeAsset(db, user, params.id, body));
+route('POST', '/api/assets/:id/cancel', [CFO], ({ db, user, params, body }) => FX.cancelAsset(db, user, params.id, body));
+// VAT return worked out from the books (recorded here; it is filed with ZATCA outside the system)
+route('GET', '/api/vat', BOOKS, ({ db, user, query }) => VT.vatReturn(db, user, query));
+route('POST', '/api/vat/returns', [CFO], ({ db, user, body }) => VT.fileReturn(db, user, body));
+route('POST', '/api/vat/returns/:id/pay', [CFO], ({ db, user, params, body }) => VT.payReturn(db, user, params.id, body));
+route('POST', '/api/vat/returns/:id/cancel', [CFO], ({ db, user, params, body }) => VT.cancelReturn(db, user, params.id, body));
+route('PUT', '/api/vat/period', [CFO], ({ db, user, body }) => VT.setPeriodKind(db, user, body));
+
 // Recurring payments: cost centers, expense categories, the register and its due periods (role checks are inside recurring.js)
 const RSEE = [ACC, CFO, ADM];
 route('GET', '/api/expense-categories', RSEE, ({ db, user }) => RC.listCategories(db, user));
@@ -510,7 +588,10 @@ function createServer({ dbFile }) {
   // photos live in an uploads folder next to the database (a temporary folder for an in-memory test database)
   db.uploadsDir = dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
   const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); }
-    try { RC.generateAll(db); } catch (e) { console.error('Recurring payments check failed:', e.message); } };
+    try { RC.generateAll(db); } catch (e) { console.error('Recurring payments check failed:', e.message); }
+    // the books: bank rules, then the automatic entries (so statements open fast), then the daily reminders
+    try { GL.applyRules(db); GL.sync(db); } catch (e) { console.error('Books update failed:', e.message); }
+    try { GR.reminders(db); } catch (e) { console.error('Books reminders failed:', e.message); } };
   let changes = 0; const boot = Date.now().toString(36);
   route('GET', '/api/changes', [], () => ({ v: `${boot}-${changes}` }));
   tick();
