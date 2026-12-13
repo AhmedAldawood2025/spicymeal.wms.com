@@ -213,7 +213,8 @@ H("_intro", "ACCOUNTANT", {
     ["Check **Payables Calendar** and **Due Payments**, and record recurring payments as you pay them.","راجع **تقويم المستحقات** و**المدفوعات المستحقة**، وسجّل المدفوعات المتكررة عند دفعها."],
     ["Import the bank file in **Bank Statement** and match each line to its payment.","استورد ملف البنك في **كشف الحساب البنكي** وطابق كل حركة مع دفعتها."],
     ["Each week, check **Payment Reports** and compare supplier statements in **Statement Check**.","كل أسبوع، راجع **تقارير المدفوعات** وقارن كشوف الموردين في **مطابقة كشف الحساب**."],
-    ["At month end, update **Item Costs**, then close the month in **Month-End**.","في نهاية الشهر، حدّث **تكاليف الأصناف**، ثم أقفل الشهر من **إقفال الشهر**."]
+    ["At month end, update **Item Costs**, run the **Books Check**, then close the month in **Month-End**.","في نهاية الشهر، حدّث **تكاليف الأصناف**، وشغّل **فحص الدفاتر**، ثم أقفل الشهر من **إقفال الشهر**."],
+    ["The books keep themselves: the **Balance Sheet**, **Profit & Loss** and **Cash Flow** are ready at any time. You post petty cash, customer invoices, assets and manual journals.","الدفاتر تُحدَّث تلقائيًا: **الميزانية العمومية** و**الأرباح والخسائر** و**التدفقات النقدية** جاهزة في أي وقت. وأنت ترحّل العهدة النقدية وفواتير العملاء والأصول والقيود اليدوية."]
   ],
   tips: [
     ["The CFO approves and pays. To adjust an amount, cancel a due payment or reverse a payment, you ask the CFO.","المدير المالي يوافق ويدفع. لتعديل مبلغ أو إلغاء دفعة مستحقة أو عكس دفعة، تطلب ذلك من المدير المالي."]
@@ -815,6 +816,301 @@ H("maint-bills", "ACCOUNTANT", {
     ["It stays **Needs invoice no.** until it has an invoice number and the work is done.","تبقى **تحتاج رقم فاتورة** حتى يُدخل رقم الفاتورة ويُنجز العمل."],
     ["Only checked bills can go into a payment request.","لا يدخل طلب الدفع إلا الفواتير المدققة."]
   ],
+});
+H("books", "ACCOUNTANT CFO ADMIN", {
+  title: ["Books Dashboard","لوحة الدفاتر"],
+  what: ["The company in numbers, from the books: cash, what customers owe, what we owe suppliers, VAT, stock, assets and the result of each month.","الشركة بالأرقام من الدفاتر: النقد، وما يدين به العملاء، وما ندين به للموردين، والضريبة، والمخزون، والأصول، ونتيجة كل شهر."],
+  steps: [
+    ["Nothing has to be entered: every delivery, branch order, count, payment, bank line, petty cash record, customer invoice and asset is booked by itself.","لا يلزم إدخال شيء: كل توريد وطلب فرع وجرد ودفعة وحركة بنكية وعهدة نقدية وفاتورة عميل وأصل يُقيَّد تلقائيًا."],
+    ["Press a tile to open the statement or list behind it.","اضغط أي مربع لفتح القائمة أو الكشف الذي خلفه."],
+    ["Gold tiles need attention: journals waiting, petty cash waiting, payments the books cannot tie to a bank, and the books check of last month.","المربعات الذهبية تحتاج انتباهًا: قيود بانتظار الاعتماد، وعهدة بانتظار الترحيل، ومدفوعات لم تُربط ببنك، وفحص دفاتر الشهر الماضي."],
+    ["**Bring the books up to date** books the latest records at once (the system also does it every hour).","زر **تحديث الدفاتر الآن** يقيّد آخر السجلات فورًا (والنظام يفعل ذلك كل ساعة أيضًا).","#bk-refresh"]
+  ],
+  tips: [
+    ["Restaurant sales are not in the books yet: they will come from the tills (LazyWait) once that link is set up.","مبيعات المطاعم ليست في الدفاتر بعد: ستأتي من أجهزة الكاشير (ليزي ويت) عند إعداد الربط."],
+    ["Closed months never change. Anything changed later is booked as a correction in the first open month.","الأشهر المقفلة لا تتغير أبدًا. وأي تعديل لاحق يُقيَّد كتصحيح في أول شهر مفتوح."]
+  ],
+});
+H("balance-sheet", "ACCOUNTANT CFO ADMIN", {
+  title: ["Balance Sheet","الميزانية العمومية"],
+  what: ["What the company owns, what it owes and the owners’ equity on any date.","ما تملكه الشركة وما عليها وحقوق الملاك في أي تاريخ."],
+  steps: [
+    ["Choose the date in **On**; add a second date in **Compare with** to see two columns side by side.","اختر التاريخ في **في تاريخ**؛ وأضف تاريخًا ثانيًا في **مقارنة مع** لرؤية عمودين جنبًا إلى جنب."],
+    ["Press an account to see every entry behind its balance.","اضغط أي حساب لرؤية كل القيود خلف رصيده."],
+    ["The result of the year so far appears under equity until the year is closed.","نتيجة السنة حتى الآن تظهر ضمن حقوق الملكية إلى أن تُقفل السنة."],
+    ["Use **Excel** or **Print / PDF** to send it.","استخدم **إكسل** أو **طباعة / PDF** لإرساله."]
+  ],
+  tips: [
+    ["Amounts in brackets are negative (for example money paid from a bank the books do not know yet).","المبالغ بين قوسين سالبة (مثل مبالغ دُفعت من بنك لا تعرفه الدفاتر بعد)."]
+  ],
+});
+H("profit-loss", "ACCOUNTANT CFO ADMIN", {
+  title: ["Profit & Loss","الأرباح والخسائر"],
+  what: ["Income, cost of sales and expenses for any period, for the whole company or one branch.","الإيرادات وتكلفة المبيعات والمصروفات لأي فترة، للشركة كلها أو لفرع واحد."],
+  steps: [
+    ["Choose **From** and **To**.","اختر **من** و**إلى**."],
+    ["In **Show**, pick one column, a column per month or a column per branch.","في **العرض**، اختر عمودًا واحدًا أو عمودًا لكل شهر أو عمودًا لكل فرع."],
+    ["In **Compare with**, pick the previous period or the same period last year to see the change.","في **مقارنة مع**، اختر الفترة السابقة أو نفس الفترة من العام الماضي لرؤية الفرق."],
+    ["Press an account to see the entries behind it.","اضغط أي حساب لرؤية القيود خلفه."]
+  ],
+  tips: [
+    ["Until the till sales are linked, the result shows costs and expenses only and will look like a loss.","إلى أن تُربط مبيعات الكاشير، تُظهر النتيجة التكاليف والمصروفات فقط وستبدو خسارة."]
+  ],
+});
+H("cash-flow", "ACCOUNTANT CFO ADMIN", {
+  title: ["Cash Flow","التدفقات النقدية"],
+  what: ["Where the money in the banks and cash boxes came from and where it went, in a period.","من أين جاءت الأموال في البنوك والصناديق وإلى أين ذهبت خلال فترة."],
+  steps: [
+    ["Choose **From** and **To**.","اختر **من** و**إلى**."],
+    ["Read it top to bottom: money from day-to-day work, from buying or selling equipment, and from the owners or loans.","اقرأه من الأعلى للأسفل: أموال العمل اليومي، وشراء أو بيع المعدات، والملاك أو القروض."],
+    ["The last table shows each bank and cash account at the start and the end.","الجدول الأخير يُظهر كل حساب بنكي ونقدي في البداية والنهاية."]
+  ],
+  tips: [],
+});
+H("trial-balance", "ACCOUNTANT CFO ADMIN", {
+  title: ["Trial Balance","ميزان المراجعة"],
+  what: ["Every account with its opening balance, debits, credits and closing balance. Debits always equal credits.","كل الحسابات برصيدها الافتتاحي والمدين والدائن والرصيد الختامي. المدين يساوي الدائن دائمًا."],
+  steps: [
+    ["Choose **From** and **To**.","اختر **من** و**إلى**."],
+    ["Press an account to open its account statement.","اضغط أي حساب لفتح كشف حسابه."],
+    ["Use **Excel** to give it to the auditor.","استخدم **إكسل** لتسليمه للمراجع الخارجي."]
+  ],
+  tips: [],
+});
+H("gl-account", "ACCOUNTANT CFO ADMIN", {
+  title: ["Account statement","كشف الحساب"],
+  what: ["Every entry in one account, with the running balance.","كل القيود في حساب واحد مع الرصيد المتراكم."],
+  steps: [
+    ["Choose the period, and a branch if you want one branch only.","اختر الفترة، وفرعًا إن أردت فرعًا واحدًا فقط."],
+    ["Press a line to open the entry and the record it came from.","اضغط أي سطر لفتح القيد والسجل الذي جاء منه."]
+  ],
+  tips: [],
+});
+H("gl-journal", "ACCOUNTANT CFO ADMIN", {
+  title: ["General Journal","دفتر اليومية العام"],
+  what: ["Every entry in the books, newest first: automatic ones, manual journals and opening balances.","كل القيود في الدفاتر، الأحدث أولًا: التلقائية والقيود اليدوية والأرصدة الافتتاحية."],
+  steps: [
+    ["Filter by period, kind or words.","صفِّ حسب الفترة أو النوع أو الكلمات."],
+    ["Press an entry to see its lines.","اضغط أي قيد لرؤية سطوره."],
+    ["**Export all lines** gives every line of the period in one Excel file, for the auditor or another system.","زر **تصدير كل السطور** يعطيك كل سطور الفترة في ملف إكسل واحد، للمراجع أو لنظام آخر."]
+  ],
+  tips: [],
+});
+H("gl-entry/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Entry","القيد"],
+  what: ["The lines of one entry, with the branch, cost center and supplier or customer of each line.","سطور قيد واحد، مع الفرع ومركز التكلفة والمورد أو العميل لكل سطر."],
+  steps: [
+    ["Press **Open the record** to go to the delivery, payment or invoice it came from.","اضغط **فتح السجل** للذهاب إلى التوريد أو الدفعة أو الفاتورة التي جاء منها."]
+  ],
+  tips: [
+    ["Automatic entries cannot be edited: change the record they came from and the books follow.","القيود التلقائية لا تُعدَّل: عدّل السجل الذي جاءت منه وستتبعه الدفاتر."]
+  ],
+});
+H("branch-results", "ACCOUNTANT CFO ADMIN", {
+  title: ["Branch Results","نتائج الفروع"],
+  what: ["What each branch costs in a period: food sent, shelf stock change, waste, short deliveries, maintenance, depreciation and other costs.","تكلفة كل فرع خلال فترة: البضاعة المرسلة، وتغيّر مخزون الرف، والهدر، والنقص في التوريد، والصيانة، والإهلاك، والتكاليف الأخرى."],
+  steps: [
+    ["Choose **From** and **To**.","اختر **من** و**إلى**."],
+    ["Press a branch to open its own Profit & Loss.","اضغط فرعًا لفتح قائمة الأرباح والخسائر الخاصة به."]
+  ],
+  tips: [
+    ["Food cost % appears once the branch sales come from the tills.","نسبة تكلفة الطعام تظهر عندما تأتي مبيعات الفرع من الكاشير."]
+  ],
+});
+H("profit-plan", "ACCOUNTANT ADMIN", {
+  title: ["Profit Plan","خطة الأرباح"],
+  what: ["The budget of each income and expense account by month, next to what really happened.","ميزانية كل حساب إيرادات ومصروفات لكل شهر، بجانب ما حدث فعلًا."],
+  steps: [
+    ["Choose the year, and a branch or the whole company.","اختر السنة، وفرعًا أو الشركة كلها."],
+    ["In each month you see the actual amount, the budget in grey and the difference (green is better than planned).","في كل شهر ترى المبلغ الفعلي، والميزانية بالرمادي، والفرق (الأخضر أفضل من المخطط)."]
+  ],
+  tips: [
+    ["Only the CFO sets the profit plan. The spending limits by area are in **Budgets**.","المدير المالي وحده يحدد خطة الأرباح. أما حدود الصرف لكل قسم فهي في **الميزانيات**."]
+  ],
+});
+H("parties", "ACCOUNTANT CFO ADMIN", {
+  title: ["Supplier & Customer Balances","أرصدة الموردين والعملاء"],
+  what: ["What the company owes each supplier and what each customer owes, from the books, on any date.","ما تدين به الشركة لكل مورد وما يدين به كل عميل، من الدفاتر، في أي تاريخ."],
+  steps: [
+    ["Choose the date in **On**.","اختر التاريخ في **في تاريخ**."],
+    ["Press a name to see its account: deliveries, VAT, payments, invoices and money received.","اضغط أي اسم لرؤية حسابه: التوريدات والضريبة والمدفوعات والفواتير والمبالغ المستلمة."]
+  ],
+  tips: [
+    ["Use it with **Statement Check** to agree a supplier’s statement.","استخدمه مع **مطابقة كشف الحساب** لمطابقة كشف المورد."]
+  ],
+});
+H("party", "ACCOUNTANT CFO ADMIN", {
+  title: ["Supplier or customer account","حساب المورد أو العميل"],
+  what: ["Every entry with this supplier or customer, with the running balance.","كل القيود مع هذا المورد أو العميل، مع الرصيد المتراكم."],
+  steps: [
+    ["Choose the period and press **Show**.","اختر الفترة واضغط **عرض**."],
+    ["A balance in brackets is owed by us; without brackets it is owed to us.","الرصيد بين قوسين مستحق علينا؛ وبدون أقواس مستحق لنا."]
+  ],
+  tips: [],
+});
+H("journals", "ACCOUNTANT", {
+  title: ["Manual Journals","القيود اليدوية"],
+  what: ["Entries the system cannot make by itself: accruals, prepayments, zakat, opening balances, corrections.","القيود التي لا يستطيع النظام إنشاءها بنفسه: المستحقات والمدفوعات مقدمًا والزكاة والأرصدة الافتتاحية والتصحيحات."],
+  steps: [
+    ["Press **New journal**, choose the date and say what it is for.","اضغط **قيد جديد**، واختر التاريخ واكتب الغرض منه."],
+    ["Add the lines: account, debit or credit, and the branch or cost center if it belongs to one.","أضف السطور: الحساب، مدين أو دائن، والفرع أو مركز التكلفة إن كان يخصه."],
+    ["When debits equal credits, send it. The CFO posts it or returns it to you.","عندما يتساوى المدين والدائن، أرسله. المدير المالي يرحّله أو يعيده إليك."],
+    ["You can withdraw a journal while it is waiting.","يمكنك سحب القيد ما دام بانتظار الاعتماد."]
+  ],
+  tips: [
+    ["Opening balances: choose **Opening balance** as the kind, so they are kept apart from day-to-day journals.","الأرصدة الافتتاحية: اختر **رصيد افتتاحي** كنوع للقيد، لتبقى منفصلة عن القيود اليومية."]
+  ],
+});
+H("journals/new", "ACCOUNTANT CFO", {
+  title: ["New journal","قيد جديد"],
+  what: ["Write a journal: at least two lines, debits equal to credits.","اكتب قيدًا: سطران على الأقل، والمدين يساوي الدائن."],
+  steps: [
+    ["Choose the kind, the date and say what it is for.","اختر النوع والتاريخ واكتب الغرض منه."],
+    ["For each line choose the account and type the debit or the credit.","لكل سطر اختر الحساب واكتب المدين أو الدائن."],
+    ["The totals at the bottom must be equal before you can save.","يجب أن يتساوى المجموعان في الأسفل قبل الحفظ."]
+  ],
+  tips: [
+    ["A date in a closed month is refused: closed months never change.","التاريخ في شهر مقفل مرفوض: الأشهر المقفلة لا تتغير."]
+  ],
+});
+H("journals/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Journal","القيد اليدوي"],
+  what: ["One manual journal, its lines and what happened to it.","قيد يدوي واحد وسطوره وما حدث له."],
+  steps: [
+    ["The buttons at the top show what you can do now: post, return, withdraw or reverse.","الأزرار في الأعلى تُظهر ما يمكنك فعله الآن: ترحيل أو إعادة أو سحب أو عكس."]
+  ],
+  tips: [],
+});
+H("petty", "ACCOUNTANT", {
+  title: ["Petty Cash","العهدة النقدية"],
+  what: ["The cash boxes at the branches and head office: top-ups, spending with receipts, counts and money taken back.","صناديق النقد في الفروع والمكتب الرئيسي: التعبئة، والصرف بالإيصالات، والجرد، وسحب المبالغ."],
+  steps: [
+    ["Press **New box** once for each branch or office that keeps cash; set its usual amount and the reminder level.","اضغط **صندوق جديد** مرة لكل فرع أو مكتب يحتفظ بنقد؛ وحدد مبلغه المعتاد وحد التذكير.","#pc-box"],
+    ["Branches record their spending; it waits for you. Check the receipt and press **Post** or **Return**.","الفروع تسجّل صرفها وينتظرك. راجع الإيصال واضغط **ترحيل** أو **إعادة**."],
+    ["Press **Top up** to put money back into a box from a bank or cash account.","اضغط **تعبئة** لإعادة المال إلى الصندوق من حساب بنكي أو نقدي.","#pc-top"],
+    ["Press **Count the box** and enter the cash counted: any shortage or extra is booked by itself.","اضغط **جرد الصندوق** وأدخل النقد المعدود: أي عجز أو زيادة يُقيَّد تلقائيًا.","#pc-count"]
+  ],
+  tips: [
+    ["Nothing is deleted. A mistake is cancelled with a reason.","لا يُحذف شيء. الخطأ يُلغى مع ذكر السبب."],
+    ["You get a reminder when a box falls below its reminder level.","يصلك تذكير عندما ينخفض الصندوق تحت حد التذكير."]
+  ],
+});
+H("receivables", "ACCOUNTANT", {
+  title: ["Customers","العملاء"],
+  what: ["Companies you invoice (catering, events, corporate meals), their invoices, the money they pay and who is late.","الشركات التي تصدر لها فواتير (التموين، المناسبات، وجبات الشركات)، وفواتيرها، وما تدفعه، ومن تأخر في السداد."],
+  steps: [
+    ["Press **New customer** and enter the name, VAT number and days to pay.","اضغط **عميل جديد** وأدخل الاسم والرقم الضريبي ومدة السداد.","#c-new"],
+    ["Press **New invoice** to record an invoice; keep the e-invoice number from the e-invoicing system on it.","اضغط **فاتورة جديدة** لتسجيل فاتورة؛ واحتفظ برقم الفاتورة الإلكترونية من نظام الفوترة الإلكترونية عليها."],
+    ["When a customer pays, press **Money received**: it is set against the oldest open invoices by itself.","عندما يدفع العميل، اضغط **مبلغ مستلم**: يُخصم من أقدم الفواتير المفتوحة تلقائيًا.","#r-new"],
+    ["Open **Aging** to see who is late and by how much.","افتح **أعمار الديون** لترى من تأخر وبكم."]
+  ],
+  tips: [
+    ["You get a reminder when an invoice becomes overdue, and every week after.","يصلك تذكير عندما تتأخر فاتورة، ثم كل أسبوع بعد ذلك."],
+    ["The official e-invoice (ZATCA) is not sent from here.","الفاتورة الإلكترونية الرسمية (هيئة الزكاة) لا تُرسل من هنا."]
+  ],
+});
+H("customers/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Statement of account","كشف حساب العميل"],
+  what: ["A customer’s invoices, credit notes and payments with the running balance — ready to print and send.","فواتير العميل وإشعارات الدائن والمدفوعات مع الرصيد المتراكم — جاهز للطباعة والإرسال."],
+  steps: [
+    ["Choose the period and press **Show**.","اختر الفترة واضغط **عرض**."],
+    ["Press **Print / PDF** to send it to the customer.","اضغط **طباعة / PDF** لإرساله إلى العميل."]
+  ],
+  tips: [],
+});
+H("cust-invoices/new", "ACCOUNTANT", {
+  title: ["New customer invoice","فاتورة عميل جديدة"],
+  what: ["Record an invoice to a customer. Prices are before VAT; VAT is added per line.","سجّل فاتورة لعميل. الأسعار قبل الضريبة؛ وتُضاف الضريبة لكل سطر."],
+  steps: [
+    ["Choose the customer, the date and the branch if the work was done by a branch.","اختر العميل والتاريخ والفرع إن كان العمل من فرع."],
+    ["Leave the due date empty to use the customer’s days to pay.","اترك تاريخ الاستحقاق فارغًا لاستخدام مدة السداد الخاصة بالعميل."],
+    ["Add the lines and check the totals, then press **Save invoice**.","أضف السطور وراجع المجاميع، ثم اضغط **حفظ الفاتورة**."]
+  ],
+  tips: [
+    ["Enter the number of the official e-invoice so both records can be matched.","أدخل رقم الفاتورة الإلكترونية الرسمية لتتم مطابقة السجلين."]
+  ],
+});
+H("cust-invoices/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Customer invoice","فاتورة العميل"],
+  what: ["One invoice or credit note, what was paid against it and what is still owed.","فاتورة أو إشعار دائن واحد، وما دُفع مقابله وما زال مستحقًا."],
+  steps: [
+    ["Accounts press **Credit note** to lower what is owed (returns, discounts).","يضغط المحاسب **إشعار دائن** لتخفيض المستحق (المرتجعات والخصومات)."],
+    ["Press **Print / PDF** for a copy.","اضغط **طباعة / PDF** للحصول على نسخة."]
+  ],
+  tips: [
+    ["Only the CFO cancels an invoice, and only when nothing has been paid or credited on it.","المدير المالي وحده يلغي الفاتورة، وفقط إن لم يُدفع أو يُخصم منها شيء."]
+  ],
+});
+H("fixed-assets", "ACCOUNTANT", {
+  title: ["Fixed Assets","الأصول الثابتة"],
+  what: ["Equipment, vehicles and fit-out the company owns. Depreciation is booked at the end of every month by itself.","المعدات والمركبات والتجهيزات التي تملكها الشركة. ويُقيَّد الإهلاك في نهاية كل شهر تلقائيًا."],
+  steps: [
+    ["Press **New asset**: name, kind, where it is, the date it went into use, cost, VAT and useful life in months.","اضغط **أصل جديد**: الاسم والنوع والمكان وتاريخ بدء الاستخدام والتكلفة والضريبة والعمر الإنتاجي بالأشهر.","#fa-new"],
+    ["Say how it was paid for: on credit from a supplier, paid from a bank, or already owned when the books started.","حدّد طريقة الدفع: آجل من مورد، أو مدفوع من بنك، أو مملوك قبل بدء الدفاتر."],
+    ["When it is sold or thrown away, open it and press **Sold or written off**.","عند بيعه أو التخلص منه، افتحه واضغط **بيع أو شطب**."]
+  ],
+  tips: [
+    ["Nothing is assumed: the useful life is always what you enter.","لا يُفترض شيء: العمر الإنتاجي هو دائمًا ما تدخله أنت."]
+  ],
+});
+H("fixed-assets/:id", "ACCOUNTANT CFO ADMIN", {
+  title: ["Fixed asset","الأصل الثابت"],
+  what: ["One asset: what it cost, how much is depreciated, its book value and the full depreciation plan.","أصل واحد: تكلفته، وما أُهلك منه، وقيمته الدفترية، وخطة الإهلاك كاملة."],
+  steps: [
+    ["Grey months are still to come; **Booked** months are in the books.","الأشهر الرمادية لم تأتِ بعد؛ والأشهر المكتوب عليها **مُقيَّد** موجودة في الدفاتر."],
+    ["Accounts can **Change** it or record it as **Sold or written off**; the gain or loss is booked by itself.","يمكن للمحاسب **تعديله** أو تسجيله **بيع أو شطب**؛ ويُقيَّد الربح أو الخسارة تلقائيًا."]
+  ],
+  tips: [],
+});
+H("vat", "ACCOUNTANT ADMIN", {
+  title: ["VAT Return","إقرار ضريبة القيمة المضافة"],
+  what: ["The VAT return worked out from the books, box by box, with every document behind it.","إقرار ضريبة القيمة المضافة محسوبًا من الدفاتر، خانة بخانة، مع كل مستند خلفه."],
+  steps: [
+    ["Choose the period and check the figures and the documents.","اختر الفترة وراجع الأرقام والمستندات."],
+    ["Press a document to open its entry in the books.","اضغط أي مستند لفتح قيده في الدفاتر."]
+  ],
+  tips: [
+    ["The CFO records the return as filed and as paid.","المدير المالي يسجّل الإقرار كمُقدَّم وكمدفوع."]
+  ],
+});
+H("bank-book", "ACCOUNTANT CFO", {
+  title: ["Bank Lines to Book","حركات بنكية للقيد"],
+  what: ["Bank lines that are not a supplier or recurring payment (bank charges, card settlements, transfers): choose where each one goes.","الحركات البنكية التي ليست دفعة مورد أو دفعة متكررة (رسوم بنكية، تسويات بطاقات، تحويلات): اختر أين تذهب كل منها."],
+  steps: [
+    ["For each line press **Book** and choose an account or a paid payment request, or **Leave out** of the books with a reason.","لكل حركة اضغط **قيد** واختر حسابًا أو طلب دفع مدفوعًا، أو **استبعاد** من الدفاتر مع ذكر السبب."],
+    ["Press **New rule** to book every future line with the same words by itself.","اضغط **قاعدة جديدة** لقيد كل حركة مستقبلية بنفس الكلمات تلقائيًا."]
+  ],
+  tips: [],
+});
+H("books-check", "ACCOUNTANT CFO ADMIN", {
+  title: ["Books Check","فحص الدفاتر"],
+  what: ["A check list before closing a month: what is still missing or does not agree.","قائمة فحص قبل إقفال الشهر: ما زال ناقصًا أو غير مطابق."],
+  steps: [
+    ["Choose the month.","اختر الشهر."],
+    ["Each red line says what is wrong and has a link to fix it.","كل سطر أحمر يقول ما الخطأ وفيه رابط لإصلاحه."],
+    ["When everything is green, close the month in **Month-End**.","عندما يصبح كل شيء أخضر، أقفل الشهر من **إقفال الشهر**."]
+  ],
+  tips: [
+    ["Accounts get a reminder between the 3rd and the 10th if last month is still open.","يصل المحاسب تذكير بين اليوم 3 واليوم 10 إن كان الشهر الماضي ما زال مفتوحًا."]
+  ],
+});
+H("chart", "ACCOUNTANT CFO", {
+  title: ["Chart of Accounts","دليل الحسابات"],
+  what: ["The list of accounts of the books. The main accounts are made by the system; you can add your own.","قائمة حسابات الدفاتر. الحسابات الرئيسية ينشئها النظام؛ ويمكنك إضافة حساباتك."],
+  steps: [
+    ["Press **New account**, choose the kind and group, and give it a code and a name in English and Arabic.","اضغط **حساب جديد**، واختر النوع والمجموعة، وأعطه رمزًا واسمًا بالعربية والإنجليزية."],
+    ["Switch off an account you no longer use; accounts with entries are never deleted.","أوقف الحساب الذي لم تعد تستخدمه؛ والحسابات التي لها قيود لا تُحذف أبدًا."]
+  ],
+  tips: [],
+});
+H("gl-mappings", "ACCOUNTANT CFO", {
+  title: ["Books Settings","إعدادات الدفاتر"],
+  what: ["Where things go in the books: the account of each expense category, the branch of each cost center, the bank each payment was paid from, and the first month of the financial year.","أين تذهب الأشياء في الدفاتر: حساب كل فئة مصروفات، وفرع كل مركز تكلفة، والبنك الذي دُفعت منه كل دفعة، وأول شهر في السنة المالية."],
+  steps: [
+    ["Change a choice and it is saved at once; the books are updated by themselves.","غيّر أي اختيار وسيُحفظ فورًا؛ وتُحدَّث الدفاتر تلقائيًا."],
+    ["Tie every “paid from” text to its bank, so no payment is left in “Payments not yet tied to a bank account”.","اربط كل نص \"مدفوع من\" ببنكه، حتى لا تبقى أي دفعة في \"مدفوعات لم تُربط بحساب بنكي\"."]
+  ],
+  tips: [],
 });
 H("panel", "*", {
   title: ["Control panel","لوحة التحكم"],

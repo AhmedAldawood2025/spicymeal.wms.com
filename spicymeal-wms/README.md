@@ -260,6 +260,14 @@ Rent, salaries, electricity, government fees and every other payment that repeat
 - The administrator sets the first day of the week and which reminders are shown under Settings.
 - Not included: a separate General Manager login. The administrator login already sees all of these screens read-only.
 
+## The books (general ledger) and bookkeeping
+
+The books keep themselves: every delivery, branch order, count, payment, bank line, petty cash record, customer invoice and fixed asset is booked automatically (checked every hour, and at once with *Bring the books up to date*). Closed months never change — a later change is booked as a correction in the first open month.
+
+- **Statements, ready any time** (accounts, CFO; the administrator reads): Books Dashboard, Balance Sheet, Profit & Loss (by month or branch, compared with the previous period or last year), Cash Flow, Trial Balance, account statements, General Journal (Excel export of every line for the auditor), Supplier & Customer Balances, Branch Results, Profit Plan (budget by account against actual).
+- **Bookkeeping:** Manual Journals (accounts write, the CFO posts; reversed, never deleted), Petty Cash (branches record spending and counts, accounts post), Customers (invoices with VAT, credit notes, money received, aging, statements), Fixed Assets (monthly depreciation by itself), VAT Return (worked out from the books; the CFO records it as filed and paid), Bank Lines to Book (with rules), Books Check (before closing a month), Chart of Accounts and Books Settings.
+- **Not yet:** restaurant sales and tills from LazyWait (the statements say so until the link is set up), payroll, a General Manager login, sending e-invoices to ZATCA, petty cash receipt photos.
+
 ## Ordering rules for branches
 
 * **Cut-off** (administrator → Settings): e.g. 22:00 the day before delivery. After it, branches cannot send
@@ -338,6 +346,9 @@ drafts and requests never move stock, the stock guard, supplier receipts,
 stock-count variance, the append-only ledger, status guards, and HTTP role
 permissions. Finance tests cover costs, valued reports, invoices, payment
 requests (accounts → CFO), factory yield, month-end lock and the change log.
+The books tests (`test/books.test.js`) check that statements agree (balance sheet balances, cash flow
+adds up), that closed months are frozen and corrected in the next open month, manual journals, petty
+cash, customers, the VAT return, the profit plan and who may open what.
 
 ## Project layout
 
@@ -355,9 +366,15 @@ src/dashboard.js   owner dashboard, branch scorecard, barcode lookup
 src/recurring.js   recurring payments: cost centers (file import), expense categories, register, due periods, payments
 src/purchasing.js purchase orders, receiving against them, invoice comparison, reorder suggestions, write-offs & returns
 src/accounts.js   temporary passwords and the first-sign-in rule
+src/ledger.js     the books: chart of accounts, automatic entries from every record, manual journals, bank booking rules
+src/glreports.js  balance sheet, profit & loss, cash flow, trial balance, ledgers, branch results, profit plan, books check, reminders
+src/pettycash.js  petty cash boxes and records
+src/receivables.js customers, invoices, credit notes, money received, aging, statements
+src/fixedassets.js fixed assets and depreciation
+src/vat.js        VAT return from the books, filed and paid
 src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet
-public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, xlsx.js = Excel export, xlsxread.js = Excel/CSV import)
+public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, ledger.js + bookkeeping.js = the books, xlsx.js = Excel export, xlsxread.js = Excel/CSV import)
 scripts/          demo data, users, password reset, backup now
 test/             automated scenario and permission tests
 docs/DESIGN.md    design document

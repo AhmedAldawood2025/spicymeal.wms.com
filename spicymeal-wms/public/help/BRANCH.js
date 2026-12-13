@@ -287,6 +287,18 @@ H("maintenance/:id", "BRANCH WAREHOUSE_MANAGER DRIVER", {
     ["Notes cannot be added to rejected or cancelled jobs.","لا يمكن إضافة ملاحظات إلى عمل مرفوض أو ملغى."]
   ],
 });
+H("petty", "BRANCH", {
+  title: ["Petty Cash","العهدة النقدية"],
+  what: ["What your branch spends from its petty cash box, with the receipt.","ما يصرفه فرعك من صندوق العهدة النقدية، مع الإيصال."],
+  steps: [
+    ["Press **Record spending**: date, amount with VAT, the VAT in it, what was bought and the receipt number.","اضغط **تسجيل صرف**: التاريخ، والمبلغ شاملًا الضريبة، والضريبة فيه، وما تم شراؤه، ورقم الإيصال.","#pc-spend"],
+    ["Keep the paper receipt for accounts. They post the spending or return it to you with a note.","احتفظ بالإيصال الورقي للحسابات. سيرحّلون الصرف أو يعيدونه إليك مع ملاحظة."],
+    ["When accounts ask, press **Count the box** and enter the cash in the box.","عندما تطلب الحسابات، اضغط **جرد الصندوق** وأدخل النقد الموجود في الصندوق.","#pc-count"]
+  ],
+  tips: [
+    ["You can cancel your own record while it is waiting or after it was returned.","يمكنك إلغاء سجلك ما دام بانتظار الحسابات أو بعد إعادته إليك."]
+  ],
+});
 H("panel", "*", {
   title: ["Control panel","لوحة التحكم"],
   what: ["Your starting screen: every screen you can open, in areas, with today’s numbers on top.","شاشة البداية: كل شاشة يمكنك فتحها مرتّبة في أقسام، مع أرقام اليوم في الأعلى."],

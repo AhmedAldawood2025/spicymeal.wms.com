@@ -11,7 +11,8 @@ H('_intro', 'ACCOUNTANT', {
     ['Check **Payables Calendar** and **Due Payments**, and record recurring payments as you pay them.', 'راجع **تقويم المستحقات** و**المدفوعات المستحقة**، وسجّل المدفوعات المتكررة عند دفعها.'],
     ['Import the bank file in **Bank Statement** and match each line to its payment.', 'استورد ملف البنك في **كشف الحساب البنكي** وطابق كل حركة مع دفعتها.'],
     ['Each week, check **Payment Reports** and compare supplier statements in **Statement Check**.', 'كل أسبوع، راجع **تقارير المدفوعات** وقارن كشوف الموردين في **مطابقة كشف الحساب**.'],
-    ['At month end, update **Item Costs**, then close the month in **Month-End**.', 'في نهاية الشهر، حدّث **تكاليف الأصناف**، ثم أقفل الشهر من **إقفال الشهر**.'],
+    ['At month end, update **Item Costs**, run the **Books Check**, then close the month in **Month-End**.', 'في نهاية الشهر، حدّث **تكاليف الأصناف**، وشغّل **فحص الدفاتر**، ثم أقفل الشهر من **إقفال الشهر**.'],
+    ['The books keep themselves: the **Balance Sheet**, **Profit & Loss** and **Cash Flow** are ready at any time. You post petty cash, customer invoices, assets and manual journals.', 'الدفاتر تُحدَّث تلقائيًا: **الميزانية العمومية** و**الأرباح والخسائر** و**التدفقات النقدية** جاهزة في أي وقت. وأنت ترحّل العهدة النقدية وفواتير العملاء والأصول والقيود اليدوية.'],
   ],
   tips: [
     ['The CFO approves and pays. To adjust an amount, cancel a due payment or reverse a payment, you ask the CFO.', 'المدير المالي يوافق ويدفع. لتعديل مبلغ أو إلغاء دفعة مستحقة أو عكس دفعة، تطلب ذلك من المدير المالي.'],
@@ -29,6 +30,7 @@ H('_intro', 'CFO', {
     ['Look at **Dashboard** and **Branch Scorecard** for the overall picture.', 'راجع **لوحة المتابعة** و**تقييم الفروع** لرؤية الصورة العامة.'],
     ['Set the monthly figures in **Budgets** and compare spending with them.', 'حدّد أرقام الشهر في **الميزانيات** وقارن الصرف بها.'],
     ['After each month, close the bank month in **Reconciliation**.', 'بعد كل شهر، أغلق شهر البنك من **المطابقة**.'],
+    ['The books keep themselves: open the **Books Dashboard**, **Balance Sheet** or **Profit & Loss** at any time; post the journals accounts send you and record the VAT return.', 'الدفاتر تُحدَّث تلقائيًا: افتح **لوحة الدفاتر** أو **الميزانية العمومية** أو **الأرباح والخسائر** في أي وقت؛ ورحّل القيود التي يرسلها المحاسب وسجّل إقرار الضريبة.'],
   ],
   tips: [
     ['Payments above the limit also need the administrator to approve them before you can mark them as paid.', 'الدفعات التي تتجاوز الحد تحتاج اعتماد مدير النظام قبل أن تحددها كمدفوعة.'],

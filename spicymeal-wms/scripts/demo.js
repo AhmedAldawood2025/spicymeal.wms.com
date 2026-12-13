@@ -355,6 +355,45 @@ const ob = SB.buildOptions(db, admin, {}), oc = SB.buildOptions(db, admin, { kin
 SB.buildSchedule(db, admin, { kind: 'BRANCH', base_id: ob.base_id, start: ob.start, weeks: 2, name: 'TEST Next two weeks – branches', confirm: true });
 SB.buildSchedule(db, admin, { kind: 'CALLCENTER', base_id: oc.base_id, start: oc.start, weeks: 2, day_need: oc.day_need, name: 'TEST Next two weeks – call center', confirm: true,
   agents: oc.agents.filter((a) => !a.left).map((a) => ({ staff_id: a.staff_id, min_day: a.min_day })) });
+// ───── The books: TEST customers, invoices, money received, petty cash, fixed assets and journals ─────
+// (sample records only; the books themselves are worked out by the system from every record above)
+{
+  const GL = require('../src/ledger'), PC = require('../src/pettycash'), AR = require('../src/receivables'), FX = require('../src/fixedassets');
+  GL.sync(db, { force: true });
+  const gl = (k) => db.prepare('SELECT id FROM gl_accounts WHERE sys_key=?').get(k).id;
+  const bank = gl(`BANK:${account.id}`);
+  const open = (d) => (S.isLocked(db, d) ? `${MON}-01` : d); // nothing is recorded in a closed month
+  const catId = (n) => db.prepare('SELECT id FROM expense_categories WHERE name_en=?').get(n).id;
+  // money paid in by the owners, so the balance sheet has equity (written by the CFO, so it posts at once)
+  GL.createJournal(db, cfo, { kind: 'OPENING', date: `${MON}-01`, memo: 'TEST Capital paid into the bank', lines: [
+    { account_id: bank, debit: '250000', memo: 'TEST' }, { account_id: gl('CAPITAL'), credit: '250000', memo: 'TEST' }] });
+  // a journal written by accounts, waiting for the CFO
+  GL.createJournal(db, acc, { date: open(dayOffset(-1)), memo: 'TEST Electricity used this month, bill not received yet', lines: [
+    { account_id: gl(`EXPCAT:${cat('Utilities').id}`), debit: '2900', cost_center_id: ccId('0010'), memo: 'TEST Factory' }, { account_id: gl('ACCRUED'), credit: '2900' }] });
+  // customers (catering, events)
+  const cA = AR.saveCustomer(db, acc, null, { name: 'TEST Catering Client A', vat_number: '300000000000003', contact_name: 'TEST Contact', phone: '0500000000', credit_days: '30', credit_limit: '50000', address: 'TEST address' }).id;
+  const cB = AR.saveCustomer(db, acc, null, { name: 'TEST Events Company B', credit_days: '7' }).id;
+  AR.createInvoice(db, acc, { customer_id: cA, date: open(dayOffset(-9)), branch_id: bid('Jish'), einvoice_no: 'TEST-EINV-0001', notes: 'TEST',
+    lines: [{ description: 'TEST Lunch boxes for 120 staff', quantity: '120', unit_price: '35.00' }, { description: 'TEST Delivery', quantity: '1', unit_price: '150.00' }] });
+  const ib = AR.createInvoice(db, acc, { customer_id: cB, date: `${MON}-01`, einvoice_no: 'TEST-EINV-0002', lines: [{ description: 'TEST Event catering, 300 guests', quantity: '300', unit_price: '28.00' }] });
+  AR.createInvoice(db, acc, { customer_id: cA, date: open(dayOffset(-2)), lines: [{ description: 'TEST Breakfast trays', quantity: '40', unit_price: '22.50' }] });
+  AR.addReceipt(db, acc, { customer_id: cB, date: open(dayOffset(-3)), amount: '5000', account_id: bank, reference: 'TEST-TRF-0001' });
+  AR.createCredit(db, acc, ib.id, { date: open(dayOffset(-3)), reason: 'TEST 10 guests fewer than invoiced', lines: [{ description: 'TEST 10 guests fewer', quantity: '10', unit_price: '28.00' }] });
+  // petty cash: a box for one branch, topped up, two spendings (one posted, one waiting) and a count
+  const box = PC.saveBox(db, acc, null, { name: 'TEST Jish petty cash', branch_id: bid('Jish'), float: '2000', low: '500' }).id;
+  PC.addMove(db, acc, { box_id: box, kind: 'TOPUP', date: `${MON}-01`, amount: '2000', account_id: bank, description: 'TEST' });
+  const sp = PC.addMove(db, branchUser('Jish'), { box_id: box, kind: 'EXPENSE', date: open(dayOffset(-4)), amount: '230', vat: '30', category_id: catId('Office supplies'), description: 'TEST Cleaning supplies', receipt_no: 'TEST-R-11' });
+  PC.decideMove(db, acc, sp.id, { approve: true });
+  PC.addMove(db, branchUser('Jish'), { box_id: box, kind: 'EXPENSE', date: open(dayOffset(-1)), amount: '85', category_id: catId('Other administrative expenses'), description: 'TEST Gas cylinder refill', receipt_no: 'TEST-R-12' });
+  const ct = PC.addMove(db, branchUser('Jish'), { box_id: box, kind: 'COUNT', date: open(dayOffset(-2)), amount: '1750', description: 'TEST' });
+  PC.decideMove(db, acc, ct.id, { approve: true });
+  // fixed assets: kitchen equipment bought this month and the delivery van from the maintenance list
+  FX.createAsset(db, acc, { name: 'TEST Combi oven – Jish', category: 'KITCHEN', branch_id: bid('Jish'), acquired_date: `${MON}-01`, cost: '24000', vat: '3600', salvage: '2000', life_months: '84', funding: 'PAID', paid_account_id: bank, invoice_no: 'TEST-INV-77' });
+  FX.createAsset(db, acc, { name: 'TEST Delivery van 1', category: 'VEHICLES', location: 'WAREHOUSE', acquired_date: `${MON}-01`, cost: '92000', vat: '13800', salvage: '15000', life_months: '60', funding: 'PAID', paid_account_id: bank, maint_asset_id: vans[0] });
+  // the bank account the CFO paid supplier requests from is this bank in the books
+  for (const r of db.prepare("SELECT DISTINCT paid_from FROM payment_requests WHERE status='PAID' AND paid_from IS NOT NULL").all()) GL.setMapping(db, acc, { kind: 'PAIDFROM', ref: r.paid_from, value: bank });
+  GL.applyRules(db); GL.sync(db, { force: true });
+}
 }
 console.log('Demo data loaded.');
 

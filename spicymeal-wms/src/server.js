@@ -297,6 +297,7 @@ route('POST', '/api/finance/statement-check', FIN, ({ db, user, body }) => PY.st
 // The books (general ledger): statements are worked out from the automatic entries each time they are opened.
 // Role checks are repeated inside ledger.js, glreports.js, pettycash.js, receivables.js, fixedassets.js and vat.js.
 const BOOKS = [ACC, CFO, ADM];
+route('GET', '/api/gl/options', [...BOOKS, BR], ({ db, user }) => GR.options(db, user));
 route('GET', '/api/gl/dashboard', BOOKS, ({ db, user }) => GR.dashboard(db, user));
 route('POST', '/api/gl/refresh', FIN, ({ db, user }) => { GL.internal.finOnly(user); GL.applyRules(db, user); return GL.sync(db, { force: true }); });
 route('GET', '/api/gl/trial-balance', BOOKS, ({ db, user, query }) => GR.trialBalance(db, user, query));

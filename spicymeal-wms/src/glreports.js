@@ -499,4 +499,21 @@ function reminders(db) {
   return { sent };
 }
 
-module.exports = { reminders, trialBalance, profitLoss, balanceSheet, cashFlow, accountLedger, journal, getEntry, partyBalances, partyLedger, branchResults, budgets, setBudgets, health, dashboard, exportLines, fyStart };
+// The lists the books screens choose from. A branch only gets the expense categories (for its petty cash).
+function options(db, user) {
+  const categories = db.prepare('SELECT id, parent_id, name_en, name_ar FROM expense_categories WHERE active=1 ORDER BY COALESCE(parent_id, id), parent_id IS NOT NULL, sort_order').all();
+  if (user.role === 'BRANCH') return { categories };
+  readOnly(user);
+  GL.sync(db);
+  return {
+    categories,
+    branches: db.prepare('SELECT id, branch_code, branch_name FROM branches ORDER BY branch_name').all(),
+    accounts: db.prepare('SELECT id, code, name_en, name_ar, type, grp, active, sys_key FROM gl_accounts ORDER BY code').all(),
+    cost_centers: db.prepare('SELECT id, code, name FROM cost_centers WHERE active=1 ORDER BY code').all(),
+    suppliers: db.prepare('SELECT id, supplier_name AS name FROM suppliers ORDER BY supplier_name').all(),
+    customers: db.prepare('SELECT id, name FROM customers ORDER BY name').all(),
+    types: GL.TYPES, groups: GL.GROUPS, fy_start_month: fyStartMonth(db), today: today(),
+  };
+}
+
+module.exports = { options, reminders, trialBalance, profitLoss, balanceSheet, cashFlow, accountLedger, journal, getEntry, partyBalances, partyLedger, branchResults, budgets, setBudgets, health, dashboard, exportLines, fyStart };

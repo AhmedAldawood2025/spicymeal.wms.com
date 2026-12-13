@@ -293,5 +293,13 @@ test('books: budgets by account, the books check, export and who may open what',
     assert.equal(await call(a, 'POST', '/api/vat/returns', {}), 403);
     assert.equal(await call(cf, 'POST', '/api/ar/invoices', {}), 403);
     assert.equal(await call(a, 'POST', '/api/gl/refresh'), 200);
+    // the lists behind the forms: a branch gets the expense categories only, never accounts, suppliers or customers
+    const opts = (c) => fetch(base + '/api/gl/options', { headers: { cookie: c } }).then((r) => r.json());
+    const ob = await opts(br), oa = await opts(a), od = await opts(ad);
+    assert.ok(ob.categories.length > 0);
+    assert.deepEqual(Object.keys(ob), ['categories'], 'a branch sees the categories only');
+    assert.ok(oa.accounts.length > 20 && oa.branches.length > 0 && Array.isArray(oa.customers), 'accounts get the full lists');
+    assert.ok(od.accounts.length > 20, 'the administrator can read them');
+    assert.equal(await call(mgr, 'GET', '/api/gl/options'), 403, 'the warehouse has no books');
   } finally { server.close(); }
 });
