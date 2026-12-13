@@ -204,9 +204,9 @@ The list of everyone who works for the company. **Only the administrator can ope
 - **Facts check** — how many people have facts, and what does not fit together (a day off on a day the rules block, a day shift at an evening-only branch, support staff with no branch list, missing facts, branches without hours). It only points; it never changes anything.
 - **Import staffing facts** — reads the staffing facts sheet folder (people, branches, rules, added people) and, optionally, a schedule file for which branches have a day shift. Preview first; only what a file contains is applied; a leaver without a date is not changed.
 
-Not built yet: schedules (stage 3), the schedule builder (stage 4). Not planned yet: leave, pay and labor cost, a separate HR login.
+Not planned yet: leave, pay and labor cost, a separate HR login.
 
-**Schedules (stage 3).** Staff → Schedules (address `#/staff/schedules`; the maintenance supervisor's own Schedules screen is separate). A schedule is loaded from the owner's own plan file (the cashier and support-services plan, or the call-center plan) **exactly as it is**: nothing is worked out, filled in or corrected, and a file that does not fit is refused whole with the reasons. The file's version number and change log come with it.
+**Schedules (stage 3).** Staff → Schedules (address `#/staff/schedules`; the maintenance supervisor's own Schedules screen is separate). A schedule is loaded from the owner's own plan file (the cashier and support-services plan, or the call-center plan) **exactly as it is**, or made as a draft by the schedule builder (stage 4, below). A loaded file is taken as it is: nothing is worked out, filled in or corrected, and a file that does not fit is refused whole with the reasons. The file's version number and change log come with it.
 
 - **See it** by person (a grid of days), by branch (day cashier, evening cashier, support), or one person at a time.
 - **Change it** one person's day at a time. Every change raises the version and is written to the change log with what it was before, who changed it and why. "Put back" restores a day as one more change; nothing is erased.
@@ -215,7 +215,16 @@ Not built yet: schedules (stage 3), the schedule builder (stage 4). Not planned 
 - A schedule is **never deleted**. It can be put away (kept whole, closed to changes) and brought back.
 - Call-center files carry first names only, so the administrator matches each name to a person; the system suggests one only when exactly one person fits.
 
-Not built yet: making next period's schedule (stage 4), leave, pay, attendance, a separate HR login.
+**Schedule builder (stage 4).** Staff → Schedules → **Build the next schedule** (address `#/staff/schedules/build`, administrator only) makes a **draft** for the next period, for the cashiers and support services or for the call center.
+
+- It starts from the last schedule (or from nothing), the scheduling facts and the rules. **Nothing is guessed**: a fact that is not recorded is taken from the last schedule and listed; where neither says anything the shift is left open and listed.
+- **Branches:** regular cashiers keep their own shifts, with the recorded day off; reliefs (and kitchen workers, when the rules allow them as cashier) cover days off and open shifts, first at the branches they prefer, then at the branches they can cover (any branch when that list is not recorded); support services are planned night by night in the branches' support priority; on chosen days a relief who is only on standby works as support services.
+- **Call center:** one day off a week (or what the rules say) on the days allowed, more days off on the quiet days, the day shift shared fairly with no day shift the day before a day off where the rules say so, and at least the number of day shifts asked for each agent (to carry on from who had fewer last time).
+- **Check the draft** shows what it would make, what it found (people left out and why, facts taken from the last schedule, rules not recorded, notes to read by hand) and what still needs a look. Nothing is saved until **Save as a draft**.
+- A draft can be changed day by day like any schedule. It is **not in use** until someone presses **Start using it**; only one schedule for the same days can be in use. The draft keeps a "How it was built" page.
+- The builder never changes the facts, the rules or another schedule, and gives the same draft for the same facts every time.
+
+Not built yet: leave, pay, attendance, a separate HR login.
 
 ## Recurring payments and cost centers
 

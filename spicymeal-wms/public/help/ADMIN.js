@@ -782,15 +782,17 @@ H("staff/:id/facts", "ADMIN", {
 });
 H("staff/schedules", "ADMIN", {
   title: ["Schedules","الجداول"],
-  what: ["Who works where on which day. A schedule is loaded from your own plan file exactly as it is, and every change after that is kept.","من يعمل أين وفي أي يوم. يُحمَّل الجدول من ملف خطتك كما هو تمامًا، ويُحفظ كل تغيير بعد ذلك."],
+  what: ["Who works where on which day. A schedule is loaded from your own plan file exactly as it is, or made as a draft by the schedule builder. Every change after that is kept.","من يعمل أين وفي أي يوم. يُحمَّل الجدول من ملف خطتك كما هو تمامًا، أو يُعدّه منشئ الجداول كمسودة. ويُحفظ كل تغيير بعد ذلك."],
   steps: [
     ["Press **Load a schedule file** to bring in a new plan.","اضغط **تحميل ملف جدول** لإدخال خطة جديدة.","a[href=\"#/staff/schedules/import\"]"],
+    ["Press **Build the next schedule** to have a draft made for the next period.","اضغط **إنشاء الجدول التالي** ليُعَدّ لك مسودة للفترة التالية.","a[href=\"#/staff/schedules/build\"]"],
     ["Read each line: who it is for (branches or call center), **Days**, **Version**, **People**, **Shifts**, **Status** and **Last change**.","راجع كل سطر: لمن الجدول (الفروع أو مركز الاتصال)، و**أيام** و**الإصدار** و**الأشخاص** و**الفترات** و**الحالة** و**آخر تغيير**."],
     ["Press a schedule's name to open it.","اضغط على اسم الجدول لفتحه."]
   ],
   tips: [
     ["A schedule that is **In use** can be changed; one that is **Put away** is kept as it was and cannot be changed.","الجدول الذي حالته **مستخدم** يمكن تغييره؛ أما **محفوظ جانبًا** فيبقى كما كان ولا يمكن تغييره."],
-    ["Schedules are never deleted, only put away. The system never builds or corrects a schedule by itself.","لا تُحذف الجداول أبدًا، بل تُحفظ جانبًا. والنظام لا يبني الجدول ولا يصحّحه من تلقاء نفسه."]
+    ["A **Draft** is not in use until you open it and press **Start using it**.","الجدول الذي حالته **مسودة** لا يُستخدم حتى تفتحه وتضغط **ابدأ استخدامه**."],
+    ["Schedules are never deleted, only put away. The system never changes a schedule in use by itself.","لا تُحذف الجداول أبدًا، بل تُحفظ جانبًا. والنظام لا يغيّر الجدول المستخدم من تلقاء نفسه."]
   ],
 });
 H("staff/schedules/import", "ADMIN", {
@@ -808,22 +810,43 @@ H("staff/schedules/import", "ADMIN", {
     ["Only one schedule of each kind can be in use for the same days: put the old one away first.","لا يُستخدم إلا جدول واحد من كل نوع للأيام نفسها: احفظ القديم جانبًا أولًا."]
   ],
 });
+H("staff/schedules/build", "ADMIN", {
+  title: ["Build the next schedule","إنشاء الجدول التالي"],
+  what: ["Make a draft for the next period from the last schedule, the staffing facts and the rules. Nothing is guessed: what is not recorded is listed.","أعِدّ مسودة للفترة التالية من الجدول السابق وبيانات التوظيف والقواعد. لا شيء يُخمَّن: ما ليس مسجَّلًا يُذكر في قائمة."],
+  steps: [
+    ["Choose **Cashiers and support services** or **Call center** at the top.","اختر **الكاشير وخدمات الدعم** أو **مركز الاتصال** في الأعلى."],
+    ["In **Start from** pick the schedule to carry on from (usually the one in use), or **Nothing earlier: only the facts and the rules**.","في **البدء من** اختر الجدول الذي يُكمَل منه (عادةً الجدول المستخدم)، أو **لا شيء سابق: البيانات والقواعد فقط**.","#sbbase"],
+    ["Check the **First day** and the **Weeks**, and write a **Name of the draft** if you want one.","راجع **اليوم الأول** و**أسابيع**، واكتب **اسم المسودة** إن أردت.","#sbstart"],
+    ["Call center: write the **Agents on the day shift each day** and tick the agents. Branches: tick the standby days.","مركز الاتصال: اكتب **موظفو الفترة النهارية كل يوم** وحدّد الموظفين. الفروع: حدّد أيام الاحتياط."],
+    ["Read **The rules it follows**. If one is wrong, press **Change the rules** first.","راجع **القواعد التي يتبعها**. إذا كانت إحداها خاطئة فاضغط **تغيير القواعد** أولًا."],
+    ["Press **Check the draft**. Nothing is saved yet.","اضغط **مراجعة المسودة**. لا يُحفظ شيء بعد.","#sbcheck"],
+    ["Read the tiles and the lists below them. If **This must be put right before the draft can be made** appears, put it right and check again.","راجع البطاقات والقوائم تحتها. إذا ظهر **يجب تصحيح هذا قبل إعداد المسودة** فصحّحه ثم راجع مرة أخرى."],
+    ["Press **Save as a draft** and confirm. The draft opens.","اضغط **حفظ كمسودة** وأكّد. فتُفتح المسودة."]
+  ],
+  tips: [
+    ["The builder only uses what is recorded. To get a better draft, complete the facts it lists, then check again.","منشئ الجداول يستخدم المسجَّل فقط. لمسودة أفضل أكمل البيانات التي يذكرها، ثم راجع مرة أخرى."],
+    ["It does not read written rules or notes. Check those by hand.","لا يقرأ القواعد المكتوبة نصًّا ولا الملاحظات. راجعها يدويًا."],
+    ["If you change anything on the page, press **Check the draft** again before saving.","إذا غيّرت أي شيء في الصفحة فاضغط **مراجعة المسودة** مرة أخرى قبل الحفظ."]
+  ],
+});
 H("staff/schedules/:id", "ADMIN", {
   title: ["Schedule","الجدول"],
   what: ["View one schedule, change one day at a time and spot gaps. Every change is logged.","اعرض جدولًا واحدًا، وغيّر يومًا في كل مرة، واكتشف النواقص. كل تغيير يُسجَّل."],
   steps: [
     ["Pick a view (**By person**, **By branch**, **One person**, **To look at**, **Change log**), the job and the **Week**.","اختر عرضًا (**حسب الشخص**، **حسب الفرع**، **شخص واحد**، **للمراجعة**، **سجل التغييرات**)، والعمل و**الأسبوع**."],
-    ["While it is in use, press a day, a name or **Change** to edit that day.","ما دام الجدول مستخدمًا، اضغط على يوم أو اسم أو **تغيير** لتعديل ذلك اليوم."],
+    ["While it is in use or a draft, press a day, a name or **Change** to edit that day.","ما دام الجدول مستخدمًا أو مسودة، اضغط على يوم أو اسم أو **تغيير** لتعديل ذلك اليوم."],
     ["Choose the shift or **Day off**, **Branch**, **From**, **To**, **Note**, any second shift and why, then **Save**.","اختر الفترة أو **يوم الإجازة**، و**الفرع** و**من** و**إلى** و**ملاحظة** وأي فترة ثانية والسبب، ثم **حفظ**."],
     ["**Add a person** adds someone with every day off.","زر **إضافة موظف** يضيف شخصًا تبدأ كل أيامه إجازة.","#scadd"],
     ["**To look at** shows missing cashiers, nights without support and shifts after someone left; **Branches that need support** sets their order.","يعرض **للمراجعة** نقص الكاشير، والليالي بلا مساندة، والفترات بعد مغادرة أحدهم؛ وزر **الفروع التي تحتاج مساندة** يحدد ترتيبها."],
     ["In **Change log**, **Put back** restores a day as a new change.","في **سجل التغييرات** يعيد زر **إرجاع** اليوم كما كان، كتغيير جديد."],
+    ["For a draft from the builder, **How it was built** shows what it found. When the draft is right, press **Start using it** and confirm.","في المسودة التي أعدّها منشئ الجداول يعرض **كيف أُعدّ** ما وجده. عندما تصبح المسودة صحيحة اضغط **ابدأ استخدامه** وأكّد.","#scstart"],
     ["Use **Print**, **Name** to rename, **Put it away** when finished, or **Bring back into use**.","استخدم **طباعة**، و**الاسم** لتغيير الاسم، و**ضعه جانبًا** عند الانتهاء، أو **إعادة للاستخدام**.","#scarch"]
   ],
   tips: [
     ["Each change raises the version; warnings after saving are only pointers.","كل تغيير يرفع رقم الإصدار، والتنبيهات بعد الحفظ مجرد إشارات."],
     ["**Take off this schedule** works only for someone with no shifts or history in it.","زر **إزالة من هذا الجدول** يعمل فقط لمن ليس له فترات أو سجل فيه."],
-    ["A put-away schedule cannot be changed; nothing is deleted.","الجدول المحفوظ جانبًا لا يمكن تغييره، ولا يُحذف شيء."]
+    ["A put-away schedule cannot be changed; nothing is deleted.","الجدول المحفوظ جانبًا لا يمكن تغييره، ولا يُحذف شيء."],
+    ["Only one schedule for the same days can be in use. Put the old one away before you start using a draft for the same days.","لا يُستخدم إلا جدول واحد للأيام نفسها. احفظ القديم جانبًا قبل أن تبدأ استخدام مسودة للأيام نفسها."]
   ],
 });
 H("staff/schedules/:id/print", "ADMIN", {

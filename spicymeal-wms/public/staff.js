@@ -145,7 +145,8 @@ const SF_RELIEF = { NO: 'No, own shift only', YES: 'Yes, as relief', ONLY: 'Reli
 const SF_DAY = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
 const SF_PATTERN = { TWO: 'Day and evening', EVENING: 'Evening only' };
 const SF_NEED = { cashier: 'Cashiers', support: 'Support services', kitchen: 'Kitchen', driver: 'Delivery drivers', agent: 'Call center agents' };
-const sfList = (l, map) => (l && l.length ? l.map((x) => `<span>${esc(map ? map[x] || x : x)}</span>`).join('<span data-noi18n>, </span>') : '');
+const SF_COMMA = `<span data-noi18n>${LANG === 'ar' ? '، ' : ', '}</span>`; // the Arabic comma in Arabic
+const sfList = (l, map) => (l && l.length ? l.map((x) => `<span>${esc(map ? map[x] || x : x)}</span>`).join(SF_COMMA) : '');
 const sfNone = '<span class="muted">Not recorded</span>';
 const sfDayOff = (v) => (v ? `<span>${v === 'ROTATING' ? 'Rotating' : SF_DAY[v]}</span>` : '');
 const sfChips = (name, opts, cur) => `<div class="row" style="flex-wrap:wrap;gap:6px">${opts.map(([v, l, noI]) => `<label class="chk" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="${name}" value="${esc(v)}" ${cur.includes(v) ? 'checked' : ''}><span ${noI ? 'data-noi18n' : ''}>${esc(l)}</span></label>`).join('')}</div>`;
@@ -272,7 +273,7 @@ async function StaffRules(main) {
 async function StaffCheck(main) {
   const r = await GET('/api/staff/check'), s = r.summary;
   const why = (i) => { switch (i.kind) {
-    case 'MISSING': return `<span>Not recorded yet</span>: ${i.missing.map((m) => `<span>${esc(m)}</span>`).join('<span data-noi18n>, </span>')}`;
+    case 'MISSING': return `<span>Not recorded yet</span>: ${i.missing.map((m) => `<span>${esc(m)}</span>`).join(SF_COMMA)}`;
     case 'OFF_ON_BLOCKED_DAY': return `<span>The day off is</span> <span>${SF_DAY[i.day]}</span><span>, a day the rules say nobody takes off.</span>`;
     case 'OFF_ALSO_CANNOT': return `<span>The day off is also listed as a day they cannot work</span> (<span>${SF_DAY[i.day]}</span>).`;
     case 'DAY_AT_EVENING_BRANCH': return '<span>Allowed a day or full-day shift, but the workplace has evening shifts only and no other branch is listed.</span>';
@@ -284,7 +285,7 @@ async function StaffCheck(main) {
     <div class="card"><div class="card-h"><h2><span>People to look at</span> · <span data-noi18n>${r.items.length}</span></h2></div>${r.items.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Number</th><th>Name</th><th>Workplace</th><th>Why it is listed</th></tr></thead><tbody>
       ${r.items.map((i) => `<tr data-href="#/staff/${i.staff_id}" class="click"><td><b class="code" data-noi18n>${esc(i.staff_no)}</b></td><td data-noi18n>${esc(i.name)}</td><td data-noi18n>${esc(i.place || '')}</td><td>${why(i)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nothing to look at among the people on the schedule.</div>'}</div>
     <div class="card"><div class="card-h"><h2><span>Workplaces to look at</span> · <span data-noi18n>${r.places.length}</span></h2></div>${r.places.length ? `<div class="tbl-wrap"><table class="t"><tbody>
-      ${r.places.map((p) => (p.kind === 'SAME_RANK' ? `<tr><td><span>The same support priority</span> <span data-noi18n>${p.rank}</span> <span>is given to</span> <span data-noi18n>${p.names.map(esc).join(', ')}</span></td></tr>` : `<tr data-href="#/staff/place?ref=${encodeURIComponent(p.ref)}" class="click"><td><b data-noi18n>${esc(p.label)}</b> — <span>Not recorded yet</span>: ${p.missing.map((m) => `<span>${esc(m)}</span>`).join('<span data-noi18n>, </span>')}</td></tr>`)).join('')}</tbody></table></div>` : '<div class="empty">Nothing to look at.</div>'}</div></div>`;
+      ${r.places.map((p) => (p.kind === 'SAME_RANK' ? `<tr><td><span>The same support priority</span> <span data-noi18n>${p.rank}</span> <span>is given to</span> <span data-noi18n>${p.names.map(esc).join(', ')}</span></td></tr>` : `<tr data-href="#/staff/place?ref=${encodeURIComponent(p.ref)}" class="click"><td><b data-noi18n>${esc(p.label)}</b> — <span>Not recorded yet</span>: ${p.missing.map((m) => `<span>${esc(m)}</span>`).join(SF_COMMA)}</td></tr>`)).join('')}</tbody></table></div>` : '<div class="empty">Nothing to look at.</div>'}</div></div>`;
   clickRows(main);
   wireExport(main, 'facts-check', () => [{ name: 'People', header: ['Number', 'Name', 'Workplace', 'Why'], rows: r.items.map((i) => [i.staff_no, i.name, i.place || '', i.kind + (i.missing ? ': ' + i.missing.join(', ') : i.day ? ': ' + i.day : '')]) }]);
 }
