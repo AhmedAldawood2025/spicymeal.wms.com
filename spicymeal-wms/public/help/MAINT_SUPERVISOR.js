@@ -83,7 +83,7 @@ H("account", "*", {
   title: ["Change password","تغيير كلمة المرور"],
   what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
   steps: [
-    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Open this screen with **Password** in the menu of the round button with your initials, at the top corner.","افتح هذه الشاشة من **كلمة المرور** في قائمة الزر الدائري الذي يحمل الأحرف الأولى من اسمك، في أعلى الشاشة.","#me-btn"],
     ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
     ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
     ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
@@ -97,7 +97,7 @@ H("_intro", "MAINT_SUPERVISOR", {
   title: ["Maintenance supervisor — how your day works","مشرف الصيانة — كيف يسير يومك"],
   what: ["You receive problem reports, assign them, check the work, and keep licenses and costs in order.","تستقبل بلاغات الأعطال وتسندها، وتدقق العمل، وتتابع التراخيص والتكاليف."],
   steps: [
-    ["Each morning open **Home** and check the tiles: new, urgent, overdue and done jobs.","كل صباح افتح **الرئيسية** وراجع المربعات: الأعمال الجديدة والعاجلة والمتأخرة والمنجزة."],
+    ["Each morning open **Overview** and check the tiles: new, urgent, overdue and done jobs.","كل صباح افتح **نظرة عامة** وراجع المربعات: الأعمال الجديدة والعاجلة والمتأخرة والمنجزة."],
     ["Open each new request and assign a technician or contractor and a due date, or **Reject** it with a reason.","افتح كل طلب جديد وأسنده إلى فني أو مقاول مع تاريخ استحقاق، أو اضغط **رفض** مع ذكر السبب."],
     ["Follow the work on **Jobs** and add notes where needed.","تابع سير العمل في **الأعمال** وأضف ملاحظات عند الحاجة."],
     ["When a job is done, check it, then **Check & close** or **Send back**.","عندما يُنجز عمل دقّقه، ثم اضغط **التدقيق والإغلاق** أو **إرجاع**."],
@@ -138,7 +138,7 @@ H("maintenance/:id", "MAINT_SUPERVISOR", {
   ],
 });
 H("home", "MAINT_SUPERVISOR", {
-  title: ["Home","الرئيسية"],
+  title: ["Overview","نظرة عامة"],
   what: ["Your maintenance overview for today: what is new, late, urgent or waiting for you to close.","نظرة عامة على الصيانة اليوم: ما هو جديد أو متأخر أو عاجل أو ينتظر إغلاقك."],
   steps: [
     ["Tap a tile, such as **New requests to assign**, **Overdue** or **Done — check & close**, to open that list.","اضغط على أي مربع، مثل **طلبات جديدة للإسناد** أو **متأخر** أو **منجز — للتدقيق والإغلاق**، لفتح تلك القائمة.",".tiles"],
@@ -229,7 +229,7 @@ H("technicians", "MAINT_SUPERVISOR", {
 });
 H("maint-costs", "MAINT_SUPERVISOR", {
   title: ["Maintenance Costs","تكاليف الصيانة"],
-  what: ["What finished maintenance jobs cost in a period, excluding VAT (menu: **Costs**).","تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة (في القائمة: **التكاليف**)."],
+  what: ["What finished maintenance jobs cost in a period, excluding VAT (control panel: **Costs**).","تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة (في لوحة التحكم: **التكاليف**)."],
   steps: [
     ["Pick **From** and **To** dates and tap **Show**; the screen opens on the current month.","اختر تاريخي **من** و**إلى** ثم اضغط **عرض**، وتفتح الشاشة على الشهر الحالي.","#mcf"],
     ["If a warning says finished jobs have no cost entered, open those jobs and enter the cost.","إذا ظهر تنبيه بأن أعمالًا منجزة بلا تكلفة، فافتح تلك الأعمال وأدخل تكلفتها."],
@@ -240,6 +240,23 @@ H("maint-costs", "MAINT_SUPERVISOR", {
   ],
   tips: [
     ["A job counts in the period of the day it was marked done, even before you close it.","يُحسب العمل في الفترة التي حُدد فيها كمنجز، حتى قبل أن تغلقه."]
+  ],
+});
+H("panel", "*", {
+  title: ["Control panel","لوحة التحكم"],
+  what: ["Your starting screen: every screen you can open, in areas, with today’s numbers on top.","شاشة البداية: كل شاشة يمكنك فتحها مرتّبة في أقسام، مع أرقام اليوم في الأعلى."],
+  steps: [
+    ["At the top: the time in Riyadh, today’s date (Gregorian and Hijri) and your main buttons.","في الأعلى: الوقت في الرياض، وتاريخ اليوم (ميلادي وهجري)، وأزرارك الرئيسية.",".deck-hero"],
+    ["When your **Overview** has numbers, the same boxes appear under it. A gold dot means something is waiting for you; tap a box to open the list behind it.","عندما تحتوي **نظرة عامة** على أرقام، تظهر نفس المربعات تحتها. النقطة الذهبية تعني أن شيئًا ينتظرك؛ اضغط أي مربع لفتح القائمة الخاصة به.","#pods"],
+    ["Every screen is a card in a coloured area. Tap a card to open that screen.","كل شاشة بطاقة داخل قسم ملوّن. اضغط البطاقة لفتح تلك الشاشة.",".mods"],
+    ["Inside a screen, the row under the top bar shows the other screens of the same area, and **Control panel** at the top brings you back here.","داخل أي شاشة، يعرض الصف تحت الشريط العلوي باقي شاشات القسم نفسه، وزر **لوحة التحكم** في الأعلى يعيدك إلى هنا.","#deck-btn"],
+    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة.","#quick1"],
+    ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
+  ],
+  tips: [
+    ["The numbers refresh by themselves when something changes, as on **Overview**.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**."],
+    ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
+    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."]
   ],
 });
 H("help", "*", {

@@ -128,14 +128,14 @@ const isFactoryMgr = () => state.me?.role === 'WAREHOUSE_MANAGER' && state.me.wa
 const roleLabel = (me) => (me.role === 'WAREHOUSE_MANAGER' ? `${srcLabel(me.warehouse_code, me.warehouse_name)} Manager` : ROLE_LABEL[me.role]);
 
 const NAV = {
-  BRANCH: [['#/home', 'Home', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/stock', 'Stock & Waste', 'box'], ['#/maintenance', 'Maintenance', 'tool']],
-  WAREHOUSE_MANAGER: [['#/home', 'Home', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/expiry', 'Expiry Dates', 'clock'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
-  ACCOUNTANT: [['#/home', 'Home', 'home'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/payables', 'Payables Calendar', 'clock'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/budgets', 'Budgets', 'report'], ['#/statement-check', 'Statement Check', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
-  CFO: [['#/home', 'Home', 'home'], ['#/dashboard', 'Dashboard', 'report'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/requests', 'Payment Requests', 'money'], ['#/payables', 'Payables Calendar', 'clock'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/budgets', 'Budgets', 'report'], ['#/statement-check', 'Statement Check', 'file'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  BRANCH: [['#/home', 'Overview', 'home'], ['#/order', 'Daily Order', 'order'], ['#/receiving', 'Receiving', 'check'], ['#/orders', 'My Orders', 'list'], ['#/stock', 'Stock & Waste', 'box'], ['#/maintenance', 'Maintenance', 'tool']],
+  WAREHOUSE_MANAGER: [['#/home', 'Overview', 'home'], ['#/orders', 'Daily Orders', 'order'], ['#/picking', 'Drivers & Picking', 'truck'], ['#/po', 'Purchase Orders', 'file'], ['#/supplier', 'Supplier Receiving', 'inbox'], ['#/inventory', 'Inventory', 'box'], ['#/count', 'Stock Count', 'count'], ['#/expiry', 'Expiry Dates', 'clock'], ['#/adjust', 'Write-offs & Returns', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/report', 'Accepted Report', 'report'], ['#/maintenance', 'Maintenance', 'tool']],
+  ACCOUNTANT: [['#/home', 'Overview', 'home'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/requests', 'Payment Requests', 'money'], ['#/payables', 'Payables Calendar', 'clock'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/budgets', 'Budgets', 'report'], ['#/statement-check', 'Statement Check', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/costs', 'Item Costs', 'tag'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/periods', 'Month-End', 'lock'], ['#/maint-bills', 'Maintenance Bills', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
+  CFO: [['#/home', 'Overview', 'home'], ['#/dashboard', 'Dashboard', 'report'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/requests', 'Payment Requests', 'money'], ['#/payables', 'Payables Calendar', 'clock'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/budgets', 'Budgets', 'report'], ['#/statement-check', 'Statement Check', 'file'], ['#/summary', 'All Branches', 'grid'], ['#/report', 'Accepted Quantities', 'report'], ['#/invoices', 'Supplier Invoices', 'file'], ['#/po', 'Purchase Orders', 'order'], ['#/stock-value', 'Stock Value', 'box'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/costs', 'Item Costs', 'tag'], ['#/yield', 'Factory Yield', 'cut'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/periods', 'Month-End', 'lock'], ['#/maint-costs', 'Maintenance Costs', 'tool'], ['#/audit', 'Change Log', 'clock'], ['#/settings', 'Company & Suppliers', 'gear']],
   DRIVER: [['#/home', 'Today', 'truck'], ['#/tasks', 'My Tasks', 'check'], ['#/maintenance', 'Maintenance', 'tool']],
-  MAINT_SUPERVISOR: [['#/home', 'Home', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
+  MAINT_SUPERVISOR: [['#/home', 'Overview', 'home'], ['#/jobs', 'Jobs', 'tool'], ['#/schedules', 'Schedules', 'cal'], ['#/documents', 'Licenses & Documents', 'file'], ['#/assets', 'Vehicles & Equipment', 'car'], ['#/technicians', 'Technicians', 'user'], ['#/maint-costs', 'Costs', 'money']],
   TECHNICIAN: [['#/home', 'My Jobs', 'tool']],
-  ADMIN: [['#/home', 'Home', 'home'], ['#/dashboard', 'Dashboard', 'report'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/po', 'Purchase Orders', 'file'], ['#/requests', 'Payment Approvals', 'money'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/expense-categories', 'Expense Categories', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/staff', 'Staff', 'user'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
+  ADMIN: [['#/home', 'Overview', 'home'], ['#/dashboard', 'Dashboard', 'report'], ['#/scorecard', 'Branch Scorecard', 'grid'], ['#/po', 'Purchase Orders', 'file'], ['#/requests', 'Payment Approvals', 'money'], ['#/recurring', 'Recurring Payments', 'money'], ['#/due-payments', 'Due Payments', 'clock'], ['#/change-requests', 'Change Requests', 'lock'], ['#/bank', 'Bank Statement', 'file'], ['#/pay-dashboard', 'Payments Dashboard', 'report'], ['#/pay-reports', 'Payment Reports', 'grid'], ['#/cost-centers', 'Cost Centers', 'grid'], ['#/expense-categories', 'Expense Categories', 'tag'], ['#/losses', 'Losses', 'cut'], ['#/branch-stock', 'Branch Stock', 'grid'], ['#/yield-check', 'Yield Check', 'report'], ['#/recipes', 'Recipes', 'list'], ['#/staff', 'Staff', 'user'], ['#/users', 'Users', 'user'], ['#/branches', 'Branches', 'grid'], ['#/items', 'Items', 'box'], ['#/settings', 'Settings', 'gear']],
 };
 
 const ROUTES = {
@@ -153,15 +153,15 @@ const FIN_ROUTES = { home: FinanceHome, report: Report, 'orders/:id': OrderDetai
   po: PurchaseOrders, 'po/:id': PODetail, losses: LossesReport, 'branch-stock': BranchStockReport, recipes: Recipes, 'yield-check': YieldCheck, 'maint-bills': MaintBills, 'maint-costs': MaintCosts, 'maintenance/:id': MaintJob, account: Account };
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = { ...FIN_ROUTES, dashboard: OwnerDashboard };
-// Messages, requests, the calendar and my notifications — for everyone who signs in.
-const COMMS_ROUTES = { inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications, help: HelpManual };
+// The control panel, messages, requests, the calendar and my notifications — for everyone who signs in.
+const COMMS_ROUTES = { panel: ControlPanel, inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications, help: HelpManual };
 for (const r of Object.keys(ROUTES)) ROUTES[r] = { ...COMMS_ROUTES, ...ROUTES[r], ...(r === 'ADMIN' ? { teams: AdminTeams, whatsapp: AdminWhatsApp } : {}) };
 for (const r of Object.keys(NAV)) NAV[r].splice(1, 0, ['#/inbox', 'Messages', 'chat'], ['#/calendar', 'Calendar', 'cal']);
 NAV.ADMIN.splice(NAV.ADMIN.findIndex((n) => n[0] === '#/settings'), 0, ['#/teams', 'Teams', 'users'], ['#/whatsapp', 'WhatsApp', 'phone']);
 const isFin = () => ['ACCOUNTANT', 'CFO'].includes(state.me?.role);
 
 function parseHash() {
-  const [path, q] = (location.hash.slice(2) || 'home').split('?');
+  const [path, q] = (location.hash.slice(2) || 'panel').split('?');
   return { path, query: Object.fromEntries(new URLSearchParams(q || '')) };
 }
 
@@ -177,7 +177,7 @@ async function router(quiet) {
     const m = re.exec(path);
     if (m) { page = fn; const keys = [...pat.matchAll(/:(\w+)/g)].map((k) => k[1]); keys.forEach((k, i) => { params[k] = m[i + 1]; }); break; }
   }
-  if (!page) { location.hash = '#/home'; return; }
+  if (!page) { location.hash = '#/panel'; return; }
   const seq = ++live.seq;
   const v = await changeMark();
   if (seq !== live.seq) return;
@@ -204,10 +204,14 @@ async function router(quiet) {
   old.replaceWith(main);
   main.innerHTML = SKELETON;
   live.shown = v;
+  const hud = $('#hud');
+  hud?.classList.add('busy'); // the thin moving line under the top bar while the screen loads
   try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+  if (seq === live.seq) hud?.classList.remove('busy');
   window.scrollTo(0, 0);
   if (main.isConnected) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 500); countUp(main); }
   helpSync();
+  if (seq === live.seq) deckPortalDone(); // the zoom from a control panel card fades away once the screen is drawn
 }
 
 /* Refresh when there is something new. Every 20 seconds an open screen asks the server one small
@@ -215,7 +219,7 @@ async function router(quiet) {
    can be in the middle of work: only the waiting screens below, no pop-up open, nothing typed or
    picked, no cursor in a box, nothing being saved, the page in view and untouched for 5 seconds.
    Every screen also shows when it was loaded, with a Refresh button. */
-const LIVE_SCREENS = new Set(['home', 'orders', 'picking', 'receiving', 'requests', 'jobs', 'tasks', 'change-requests']);
+const LIVE_SCREENS = new Set(['panel', 'home', 'orders', 'picking', 'receiving', 'requests', 'jobs', 'tasks', 'change-requests']);
 const live = { seq: 0, shown: null, sending: 0, touched: Date.now() };
 async function changeMark() {
   try { const r = await fetch('/api/changes', { credentials: 'same-origin' }); if (r.status === 401) return 'signed-out'; return r.ok ? (await r.json()).v : null; } catch { return null; }
@@ -263,8 +267,11 @@ for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) wind
 setInterval(liveCheck, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
 
-/** Headings in the side bar for the long menus: a heading shows where its group starts. */
+/** The areas of the long menus: the control panel shows one block per area, and the row under the
+    top bar shows the screens of the area you are in. Screens not listed are in "Your day" or "Your work" (deck.js). */
 const NAV_GROUPS = {
+  WAREHOUSE_MANAGER: { 'Orders and delivery': ['orders', 'picking', 'drivers'], 'Production': ['plan', 'production', 'recipes', 'yield-check'],
+    'Purchasing': ['po', 'supplier'], 'Stock': ['inventory', 'count', 'expiry', 'adjust', 'losses', 'branch-stock', 'report'] },
   ACCOUNTANT: { 'Payments': ['invoices', 'requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'statement-check'],
     'Stock and purchasing': ['po', 'summary', 'report', 'costs', 'stock-value', 'losses', 'branch-stock'],
     'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-bills', 'audit', 'settings'] },
@@ -272,13 +279,13 @@ const NAV_GROUPS = {
     'Stock and purchasing': ['summary', 'report', 'invoices', 'po', 'stock-value', 'losses', 'branch-stock', 'costs'],
     'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-costs', 'audit', 'settings'] },
   ADMIN: { 'Purchasing and payments': ['po', 'requests', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'expense-categories'],
-    'Stock and factory': ['losses', 'branch-stock', 'yield-check', 'recipes'], 'People and setup': ['staff', 'users', 'branches', 'items', 'settings'] },
+    'Stock and factory': ['losses', 'branch-stock', 'yield-check', 'recipes'], 'People and setup': ['staff', 'users', 'teams', 'whatsapp', 'branches', 'items', 'settings'] },
 };
 function navGroupOf(role, href) {
   for (const [g, list] of Object.entries(NAV_GROUPS[role] || {})) if (list.includes(href.slice(2))) return g;
   return '';
 }
-// (the initials in the account box come from initials() in comms.js)
+// (the initials on the account button come from initials() in comms.js)
 
 /** The menu of the person signed in (the factory manager's differs from the warehouse manager's). */
 function navFor(me) {
@@ -300,7 +307,7 @@ const SKELETON = `<div class="sk-page" aria-busy="true" aria-label="Loading"><di
 /** Big numbers on the summary tiles count up when a screen opens. The final text is exactly what the screen wrote. */
 function countUp(root) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (const el of root.querySelectorAll('.tile .v, .summary .v')) {
+  for (const el of root.querySelectorAll('.tile .v, .summary .v, .pod-v')) {
     if (el.children.length) continue;
     const text = el.textContent;
     const m = /^([^\p{L}\d]*?)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?([^\p{L}\d]*)$/u.exec(text); // plain numbers and amounts only, no words
@@ -323,7 +330,7 @@ function countUp(root) {
 
 // ───────────────────────── quick search: Ctrl+K (or "Go to…" in the menu) ─────────────────────────
 function quickItems() {
-  const items = navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }));
+  const items = [{ h: '#/panel', l: tr('Control panel'), i: 'grid', k: 'screen' }, ...navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }))];
   const add = (h, l, i) => { if (!items.some((x) => x.h === h)) items.push({ h, l: tr(l), i, k: 'screen' }); };
   add('#/inbox/new?kind=REQUEST', 'New request', 'plus');
   add('#/inbox/new', 'New message', 'chat');
@@ -374,7 +381,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-quick]')) openQuick(); });
 
-/** On a phone the side menu is hidden: the name at the top opens this menu instead. */
+/** The account menu under the round button with your initials, at the end of the top bar. */
 function meMenu() {
   const btn = $('#me-btn');
   if ($('.me-menu')) return closeMeMenu();
@@ -382,18 +389,20 @@ function meMenu() {
   const m = document.createElement('div');
   m.className = 'me-menu';
   m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="me-h"><b>${esc(state.me.name)}</b><small>${esc(roleLabel(state.me))}${state.me.branch_name ? ' · ' + esc(state.me.branch_name) : ''}</small></div>
+  m.innerHTML = `<div class="me-h"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(state.me.name))}</span><span><b>${esc(state.me.name)}</b><small>${esc(roleLabel(state.me))}${state.me.branch_name ? ' · ' + esc(state.me.branch_name) : ''}</small></span></div>
+    <a role="menuitem" href="#/panel">${icon('grid')}<span>Control panel</span></a>
     <a role="menuitem" href="#/account">${icon('lock')}<span>Password</span></a>
     <a role="menuitem" href="#/notifications">${icon('bell')}<span>Notifications</span></a>
     <a role="menuitem" href="#/help">${icon('help')}<span>User manual</span></a>
     <button type="button" role="menuitem" data-quick>${icon('search')}<span>Go to…</span></button>
+    <button type="button" role="menuitem" data-lang-switch data-noi18n>${icon('globe')}<span>${LANG === 'ar' ? 'English' : 'العربية'}</span></button>
     <button type="button" role="menuitem" id="me-theme">${icon(dark ? 'sun' : 'moon')}<span>${dark ? 'Light colours' : 'Dark colours'}</span></button>
     <button type="button" role="menuitem" id="me-out" class="danger">${icon('out')}<span>Sign out</span></button>`;
   document.body.append(m);
   btn.setAttribute('aria-expanded', 'true');
   $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme(); };
   $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
-  m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick]')) closeMeMenu(); });
+  m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch]')) closeMeMenu(); });
   m.querySelector('a').focus();
 }
 function closeMeMenu() {
@@ -404,48 +413,64 @@ document.addEventListener('click', (e) => { if ($('.me-menu') && !e.target.close
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.me-menu')) { closeMeMenu(); $('#me-btn')?.focus(); } });
 window.addEventListener('hashchange', closeMeMenu);
 
+/** Names for the crumb in the top bar, for screens that are not cards on the control panel. */
+const PAGE_LABEL = { notifications: 'Notifications', account: 'Password', help: 'User manual' };
+
+/** The frame of every screen: the bar at the top (logo, control panel, where you are, search, bell,
+    help, language, your account) and, under it, the row of screens in the same area as the one open. */
 function renderShell(path) {
   const me = state.me;
   const nav = navFor(me);
-  const top = path.split('/')[0];
+  const top = path.split('/')[0], onPanel = top === 'panel';
   const isOn = (href) => href.slice(2) === top || (top === 'receive' && href === '#/receiving') || (top === 'orders' && href === '#/orders' && !isFin()) || (top === 'statement' && href === '#/summary') || (top === 'maintenance' && href === (isSupv() ? '#/jobs' : isFin() ? '#/maint-bills' : '#/maintenance')) || (top === 'inventory' && href === '#/inventory') || (top === 'drivers' && href === '#/drivers');
   if (!$('.shell')) {
+    const word = me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts';
     $('#app').innerHTML = `<div class="shell">
-      <aside class="side">
-        <div class="brand"><img src="/logo.png" alt="SpicyMeal"><div>SpicyMeal<br><small>${esc(me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts')}</small></div></div>
-        <button type="button" class="quick" id="quick1" data-quick><span>${icon('search')}<span>Go to…</span></span><kbd data-noi18n>Ctrl K</kbd></button>
-        <nav class="nav" id="nav"></nav>
-        <div class="side-foot"><div class="me-card"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(me.name))}</span><span><b>${esc(me.name)}</b><small>${esc(roleLabel(me))}${me.branch_name ? ' · ' + esc(me.branch_name) : ''}</small></span></div>
-          <div class="links"><a href="#/account">Password</a><a href="#/notifications">Notifications</a><a href="#/help">User manual</a>${langSwitch()}<button id="logout">Sign out</button></div></div>
-      </aside>
-      <div>
-        <header class="topbar"><img src="/logo.png" alt="SpicyMeal"><b>SpicyMeal</b>
-          <button type="button" class="who" id="me-btn" aria-haspopup="menu" aria-expanded="false"><span>${esc(me.branch_name || roleLabel(me))}</span>${icon('chevD')}</button>${langSwitch()}</header>
-        <main class="main" id="main"></main>
-      </div>
-      <nav class="tabbar" id="tabbar"></nav>
+      <header class="hud" id="hud">
+        <a class="hud-logo" href="#/panel" title="Control panel"><img src="/logo.png" alt="SpicyMeal"><span class="hud-word"><b data-noi18n>SpicyMeal</b><small>${esc(word)}</small></span></a>
+        <a class="hud-deck" id="deck-btn" href="#/panel"><span class="hud-deck-ic">${icon('grid')}</span><span class="hud-deck-t">Control panel</span></a>
+        <div class="hud-crumb" id="crumb"></div>
+        <span class="grow"></span>
+        <button type="button" class="hud-search" id="quick1" data-quick aria-label="Go to…" title="Go to… (Ctrl K)">${icon('search')}<span>Go to…</span><kbd data-noi18n>Ctrl K</kbd></button>
+        <div class="hud-tools" id="hud-tools"></div>
+        ${langSwitch()}
+        <button type="button" class="hud-me" id="me-btn" aria-haspopup="menu" aria-expanded="false" aria-label="My account" title="My account"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(me.name))}</span></button>
+        <button type="button" id="logout" hidden>Sign out</button>
+        <i class="hud-load" aria-hidden="true"></i>
+      </header>
+      <nav class="rail" id="nav" aria-label="Screens in this area"></nav>
+      <main class="main" id="main"></main>
     </div>`;
-    const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; location.hash = ''; renderLogin(); };
+    const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; cm.reorder = null; location.hash = ''; renderLogin(); };
     $('#logout').onclick = out;
     $('#me-btn').onclick = (e) => { e.stopPropagation(); meMenu(); };
     commsShell();
     helpButtons();
-    $('.brand-tools')?.insertAdjacentHTML('beforeend', '<button type="button" class="bell" data-theme-btn></button>');
+    $('#hud-tools')?.insertAdjacentHTML('beforeend', '<button type="button" class="bell" data-theme-btn></button>');
     $$('[data-theme-btn]').forEach(themeIcon);
   }
-  const link = ([h, l, i]) => `<a href="${h}" class="${isOn(h) ? 'on' : ''}">${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`;
-  let group = '';
-  $('#nav').innerHTML = nav.map((n) => {
-    const g = navGroupOf(me.role, n[0]), heading = g && g !== group ? `<div class="nav-sec" role="presentation">${esc(g)}</div>` : '';
-    group = g;
-    return heading + link(n);
-  }).join('');
-  $('#tabbar').innerHTML = nav.map(link).join('');
+  const cur = onPanel ? null : nav.find((n) => isOn(n[0]));
+  const group = cur ? deckGroup(me.role, cur[0]) : 'Your day';
+  if (cur) deck.last = cur[0];
+  document.body.classList.toggle('on-panel', onPanel);
+  const db = $('#deck-btn');
+  db.classList.toggle('on', onPanel);
+  if (onPanel) db.setAttribute('aria-current', 'page'); else db.removeAttribute('aria-current');
+  const label = cur ? cur[1] : PAGE_LABEL[top] || '';
+  $('#crumb').innerHTML = onPanel ? '' : `<span class="crumb-g">${esc(group)}</span>${label ? `<span class="crumb-s" aria-hidden="true">${icon('chevR')}</span><b>${esc(label)}</b>` : ''}`;
+  // the row: every screen for the short menus, the screens of the same area for the long ones
+  const list = onPanel ? [] : nav.length <= 10 ? nav : deckSections(me).find(([g]) => g === group)?.[1] || [];
+  const rail = $('#nav'), set = list.map((n) => n[0]).join(), sameSet = rail.dataset.set === set;
+  rail.dataset.set = set;
+  rail.hidden = !list.length;
+  const link = ([h, l, i]) => `<a href="${h}"${isOn(h) ? ' class="on" aria-current="page"' : ''}>${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`;
+  rail.innerHTML = '<span class="rail-ink" aria-hidden="true"></span>' + list.map(link).join('');
+  railInk(rail, sameSet);
   if (cm.last) applyCounts(cm.last);
-  for (const on of $$('#nav a.on, #tabbar a.on')) if (on.offsetParent) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the open screen stays in view in a long menu
-  if (me.role === 'WAREHOUSE_MANAGER') {
-    GET('/api/reorder-count').then((r) => $$('[data-reorder]').forEach((b) => { b.hidden = !r.count; b.textContent = r.count; b.title = `${r.count} item(s) to reorder`; })).catch(() => {});
-  }
+  applyReorder();
+  const on = $('a.on', rail);
+  if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the open screen stays in view in a long row
+  if (me.role === 'WAREHOUSE_MANAGER') loadReorder();
 }
 
 function renderLogin() {
@@ -471,7 +496,7 @@ function renderLogin() {
     try {
       await api('POST', '/api/login', { email: f.get('email'), password: f.get('password') });
       state.me = await GET('/api/me');
-      if (!location.hash || location.hash === '#/') location.hash = '#/home';
+      if (!location.hash || location.hash === '#/') location.hash = '#/panel';
       // No saved choice yet: keep the language picked on the sign-in page.
       if (!state.me.lang) await api('PUT', '/api/me/lang', { lang: LANG }).catch(() => {});
       else if (state.me.lang !== LANG && await setLang(state.me.lang, false)) return;
@@ -508,7 +533,7 @@ function renderFirstPassword() {
       await api('POST', '/api/me/password', { current_password: f.current_password, new_password: f.new_password });
       state.me = await GET('/api/me');
       toast('Password saved');
-      if (!location.hash || location.hash === '#/') location.hash = '#/home';
+      if (!location.hash || location.hash === '#/') location.hash = '#/panel';
       router();
     } catch (x) { err(x.message); btn.disabled = false; }
   };

@@ -83,7 +83,7 @@ H("account", "*", {
   title: ["Change password","تغيير كلمة المرور"],
   what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
   steps: [
-    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Open this screen with **Password** in the menu of the round button with your initials, at the top corner.","افتح هذه الشاشة من **كلمة المرور** في قائمة الزر الدائري الذي يحمل الأحرف الأولى من اسمك، في أعلى الشاشة.","#me-btn"],
     ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
     ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
     ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
@@ -114,7 +114,7 @@ H("_intro", "WAREHOUSE_MANAGER", {
   title: ["Warehouse manager — how your day works","مدير المستودع — كيف يسير يومك"],
   what: ["You accept branch orders, send them out with drivers, receive supplier goods and keep the warehouse stock right.","تقبل طلبات الفروع، وترسلها مع السائقين، وتستلم بضائع الموردين، وتحافظ على صحة مخزون المستودع."],
   steps: [
-    ["Start on **Home** to see what needs you today.","ابدأ من **الرئيسية** لترى ما يحتاج عملك اليوم."],
+    ["Start on **Overview** in the control panel to see what needs you today.","ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم."],
     ["In **Daily Orders**, review each submitted order and accept or reject it.","في **الطلبات اليومية** راجع كل طلب مُرسل، ثم اقبله أو ارفضه."],
     ["In **Drivers & Picking**, give each branch a driver, print the sheets and **Dispatch**.","في **السائقون والتجهيز** حدّد سائقًا لكل فرع، واطبع الأوراق، ثم اضغط **إرسال**."],
     ["Order from suppliers in **Purchase Orders**.","اطلب من الموردين في **أوامر الشراء**."],
@@ -132,7 +132,7 @@ H("_intro", "FACTORY", {
   title: ["Factory manager — how your day works","مدير المصنع — كيف يسير يومك"],
   what: ["You plan and record production, buy raw material, and accept and send out the branches’ factory orders.","تخطط للإنتاج وتسجّله، وتشتري المواد الخام، وتقبل طلبات الفروع من المصنع وترسلها."],
   steps: [
-    ["Start on **Home** to see what needs you today.","ابدأ من **الرئيسية** لترى ما يحتاج عملك اليوم."],
+    ["Start on **Overview** in the control panel to see what needs you today.","ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم."],
     ["Open **Production Plan** to see what to make tomorrow.","افتح **خطة الإنتاج** لترى ما يجب إنتاجه للغد."],
     ["Buy raw material in **Purchase Orders**, or record direct buys in **Purchases**.","اشترِ المواد الخام من **أوامر الشراء**، أو سجّل المشتريات المباشرة في **المشتريات**."],
     ["After each batch, record it in **Production** and print its **Labels**.","بعد كل دفعة سجّلها في **الإنتاج** واطبع **الملصقات** الخاصة بها."],
@@ -147,7 +147,7 @@ H("_intro", "FACTORY", {
   ],
 });
 H("home", "FACTORY WAREHOUSE_MANAGER", {
-  title: ["Home","الرئيسية"],
+  title: ["Overview","نظرة عامة"],
   what: ["Your daily overview of branch orders, stock alerts and receiving differences.","نظرة يومية على طلبات الفروع وتنبيهات المخزون وفروقات الاستلام."],
   steps: [
     ["Tap **Review orders** to see the orders waiting for your approval.","اضغط **مراجعة الطلبات** لترى الطلبات التي تنتظر موافقتك."],
@@ -510,7 +510,7 @@ H("inventory", "FACTORY WAREHOUSE_MANAGER", {
     ["**Stock count** opens the count screen; **Receive goods** (**Purchases** at the factory) opens receiving.","**جرد المخزون** يفتح شاشة الجرد؛ و**استلام بضائع** (**المشتريات** في المصنع) يفتح شاشة الاستلام."]
   ],
   tips: [
-    ["Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows beside Inventory in the menu.","الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها بجانب المخزون في القائمة."],
+    ["Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows on the **Inventory** card of the control panel and in the row of screens at the top.","الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها على بطاقة **المخزون** في لوحة التحكم وفي صف الشاشات في الأعلى."],
     ["Items marked **Internal — not orderable** cannot be ordered by branches.","الأصناف المعلَّمة **داخلي — لا يمكن طلبه** لا تستطيع الفروع طلبها."]
   ],
 });
@@ -601,6 +601,23 @@ H("maintenance/:id", "BRANCH WAREHOUSE_MANAGER DRIVER", {
   tips: [
     ["If the supervisor rejects the job, the reason is shown at the top.","إذا رفض المشرف العمل يظهر السبب في الأعلى."],
     ["Notes cannot be added to rejected or cancelled jobs.","لا يمكن إضافة ملاحظات إلى عمل مرفوض أو ملغى."]
+  ],
+});
+H("panel", "*", {
+  title: ["Control panel","لوحة التحكم"],
+  what: ["Your starting screen: every screen you can open, in areas, with today’s numbers on top.","شاشة البداية: كل شاشة يمكنك فتحها مرتّبة في أقسام، مع أرقام اليوم في الأعلى."],
+  steps: [
+    ["At the top: the time in Riyadh, today’s date (Gregorian and Hijri) and your main buttons.","في الأعلى: الوقت في الرياض، وتاريخ اليوم (ميلادي وهجري)، وأزرارك الرئيسية.",".deck-hero"],
+    ["When your **Overview** has numbers, the same boxes appear under it. A gold dot means something is waiting for you; tap a box to open the list behind it.","عندما تحتوي **نظرة عامة** على أرقام، تظهر نفس المربعات تحتها. النقطة الذهبية تعني أن شيئًا ينتظرك؛ اضغط أي مربع لفتح القائمة الخاصة به.","#pods"],
+    ["Every screen is a card in a coloured area. Tap a card to open that screen.","كل شاشة بطاقة داخل قسم ملوّن. اضغط البطاقة لفتح تلك الشاشة.",".mods"],
+    ["Inside a screen, the row under the top bar shows the other screens of the same area, and **Control panel** at the top brings you back here.","داخل أي شاشة، يعرض الصف تحت الشريط العلوي باقي شاشات القسم نفسه، وزر **لوحة التحكم** في الأعلى يعيدك إلى هنا.","#deck-btn"],
+    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة.","#quick1"],
+    ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
+  ],
+  tips: [
+    ["The numbers refresh by themselves when something changes, as on **Overview**.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**."],
+    ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
+    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."]
   ],
 });
 H("help", "*", {

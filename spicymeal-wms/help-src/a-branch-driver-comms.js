@@ -109,7 +109,7 @@ H('account', '*', {
     'غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك.',
   ],
   steps: [
-    ['On a computer, open this screen with **Password** at the bottom of the side menu.', 'على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية.'],
+    ['Open this screen with **Password** in the menu of the round button with your initials, at the top corner.', 'افتح هذه الشاشة من **كلمة المرور** في قائمة الزر الدائري الذي يحمل الأحرف الأولى من اسمك، في أعلى الشاشة.', '#me-btn'],
     ['Type your **Current password**.', 'اكتب **كلمة المرور الحالية**.', '#pf'],
     ['Type the new one in **New password (min 8 characters)** and press **Update password**.', 'اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**.'],
     ['Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.', 'تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».', '#install-card'],
@@ -169,7 +169,7 @@ H('_intro', 'BRANCH', {
     'تطلب من المستودع والمصنع، وتستلم التوريدات، وتتابع مخزون فرعك.',
   ],
   steps: [
-    ['Start on **Home**: today’s orders and any delivery on the way.', 'ابدأ من **الرئيسية**: طلبات اليوم وأي توصيلة في الطريق.'],
+    ['Start on **Overview** in the control panel: today’s orders and any delivery on the way.', 'ابدأ من **نظرة عامة** في لوحة التحكم: طلبات اليوم وأي توصيلة في الطريق.'],
     ['In **Daily Order**, prepare the warehouse and factory orders and **Submit order** before ordering closes.', 'في **الطلب اليومي** جهّز طلبي المستودع والمصنع واضغط **إرسال الطلب** قبل إغلاق الطلب.'],
     ['When the driver arrives, open **Receiving**, count the goods and **Confirm receiving**.', 'عند وصول السائق افتح **الاستلام**، واعدد البضاعة، واضغط **تأكيد الاستلام**.'],
     ['Check **My Orders** for accepted quantities and any differences.', 'راجع **طلباتي** لمعرفة الكميات المقبولة وأي فروقات.'],
@@ -183,7 +183,7 @@ H('_intro', 'BRANCH', {
 });
 
 H('home', 'BRANCH', {
-  title: ['Home', 'الرئيسية'],
+  title: ['Overview', 'نظرة عامة'],
   what: [
     'Today’s warehouse and factory orders, deliveries to receive, and your last accepted order.',
     'طلبا المستودع والمصنع لليوم، والتوريدات التي تنتظر الاستلام، وآخر طلب مقبول.',

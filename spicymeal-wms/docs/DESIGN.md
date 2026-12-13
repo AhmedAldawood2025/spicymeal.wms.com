@@ -571,6 +571,19 @@ A visual refresh only: no screen, rule, permission or saved data changed.
 - **Sign-in page**: a lit, patterned red panel with a gently floating logo and the five areas of the system; the form sits on a card.
 - Kept: every id and class the guides point at, right-to-left Arabic, dark colours, printing (always plain and light), and reduced motion for people who turn animations off.
 
+## 34. The control panel — v22.0
+
+The side bar and the phone's bottom menu are gone. No rule, permission or saved data changed; every screen and address is the same.
+
+- **Control panel** (`#/panel`, `public/deck.js`): the first screen after signing in, for every role. At the top: a greeting with the person's name, the time in Riyadh on a dial whose ring fills once a minute, today's Gregorian and Hijri dates, and the main buttons of their Overview screen. Under it, up to 8 of the Overview screen's numbers (the ones that need attention first), read from the same place as Overview every time and refreshed by themselves like Overview. Then every screen the person may open, as a card, in coloured areas: the areas of the long menus (`NAV_GROUPS` in app.js — now also for the warehouse and factory managers: Orders and delivery, Production, Purchasing, Stock), and "Your day" / "Your work" for the rest. Each card's one-line description is the first sentence of that screen's help guide (no second copy of the text to keep up to date).
+- **Motion**: the panel's parts arrive one after another; cards lean toward the mouse, light up under it and get a turning coloured edge; opening a card grows it over the window in its colours, the screen is drawn under it, and it fades away; coming back, the card you came from glows once. The background drifts slowly. People whose device asks for less motion get none of this.
+- **Top bar** on every screen: logo (back to the control panel), **Control panel**, where you are (area › screen), **Go to…** (Ctrl K), the bell, new request, help, light/dark, language and a round button with your initials that opens the account menu (control panel, password, notifications, manual, Go to…, language, colours, sign out). A thin moving line under the bar while a screen loads.
+- **Row of screens** under the bar: the screens of the area you are in (all screens for the short menus: branch, driver, technician, maintenance supervisor); the marker slides to the screen you open.
+- **Overview**: the old "Home" screen keeps its address (`#/home`) and content, and is now called Overview; the help guides say so.
+- **Help** opens as a floating card under the top bar instead of a full-height panel on the side.
+- **Phone**: the top bar shows the four-squares button (back to the control panel), the screen's name, search, bell, help and your initials; the cards are two to a row.
+- Kept: every id the guides point at except the old side-bar ones (none were used), right-to-left Arabic, dark colours, printing, and the quiet self-refresh of waiting screens.
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.

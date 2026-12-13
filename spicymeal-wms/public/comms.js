@@ -142,7 +142,8 @@ async function openBell(btn) {
   p.innerHTML = '<div class="bp-h"><b>Notifications</b><span class="grow"></span><button class="btn sm ghost" data-allread>Mark all as read</button><a class="btn sm ghost" href="#/notifications" title="My notification settings">' + icon('gear') + '</a></div><div class="bp-list"><div class="empty">Loading…</div></div>';
   const r = btn.getBoundingClientRect();
   const rtl = document.documentElement.dir === 'rtl';
-  if (window.innerWidth > 860) { p.style.top = `${Math.round(r.bottom + 8)}px`; p.style[rtl ? 'right' : 'left'] = `${Math.round(rtl ? window.innerWidth - r.right : r.left)}px`; }
+  // under the bell, lined up with its far edge and kept inside the window
+  if (window.innerWidth > 860) { p.style.top = `${Math.round(r.bottom + 10)}px`; p.style[rtl ? 'left' : 'right'] = `${Math.max(12, Math.round(rtl ? r.left : window.innerWidth - r.right))}px`; }
   document.body.appendChild(p);
   const close = (e) => { if (!e || (!p.contains(e.target) && !btn.contains(e.target)) || e.key === 'Escape') { p.remove(); document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', close, true); } };
   setTimeout(() => { document.addEventListener('pointerdown', close, true); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }, { capture: true, once: true }); }, 0);
@@ -159,12 +160,11 @@ async function openBell(btn) {
   });
   try { await load(); } catch (x) { $('.bp-list', p).innerHTML = `<div class="note bad">${esc(x.message)}</div>`; }
 }
-// Called once when the app frame is built: the bell in the side bar and the top bar, and a light
-// check for new messages every 30 seconds while the page is in view.
+// Called once when the app frame is built: the bell and the "new request" button in the top bar,
+// and a light check for new messages every 30 seconds while the page is in view.
 function commsShell() {
   const bell = (id) => `<button type="button" class="bell" id="${id}" aria-label="Notifications" title="Notifications">${icon('bell')}<span class="badge count" data-bell hidden></span></button>`;
-  $('.brand')?.insertAdjacentHTML('beforeend', `<div class="brand-tools">${bell('bell1')}<a class="bell" href="#/inbox/new?kind=REQUEST" title="New request" aria-label="New request">${icon('plus')}</a></div>`);
-  $('.topbar .who')?.insertAdjacentHTML('afterend', bell('bell2'));
+  $('#hud-tools')?.insertAdjacentHTML('beforeend', `${bell('bell1')}<a class="bell hud-new" href="#/inbox/new?kind=REQUEST" title="New request" aria-label="New request">${icon('plus')}</a>`);
   $$('.bell[id]').forEach((b) => { b.onclick = () => openBell(b); });
   cm.last = null;
   refreshCounts();

@@ -83,7 +83,7 @@ H("account", "*", {
   title: ["Change password","تغيير كلمة المرور"],
   what: ["Change your own password, and put SpicyMeal on your phone’s home screen.","غيّر كلمة مرورك، وضع سبايسي ميل على الشاشة الرئيسية لجوالك."],
   steps: [
-    ["On a computer, open this screen with **Password** at the bottom of the side menu.","على الكمبيوتر، افتح هذه الشاشة من **كلمة المرور** أسفل القائمة الجانبية."],
+    ["Open this screen with **Password** in the menu of the round button with your initials, at the top corner.","افتح هذه الشاشة من **كلمة المرور** في قائمة الزر الدائري الذي يحمل الأحرف الأولى من اسمك، في أعلى الشاشة.","#me-btn"],
     ["Type your **Current password**.","اكتب **كلمة المرور الحالية**.","#pf"],
     ["Type the new one in **New password (min 8 characters)** and press **Update password**.","اكتب الجديدة في **كلمة المرور الجديدة (الحد الأدنى 8 أحرف)** واضغط **تحديث كلمة المرور**."],
     ["Under **Phone app**, press **Install the app** if it shows. On iPhone, tap Share in Safari, then “Add to Home Screen”.","تحت **تطبيق الجوال** اضغط **تثبيت التطبيق** إن ظهر. على الآيفون اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».","#install-card"]
@@ -207,7 +207,7 @@ H("_intro", "CFO", {
   title: ["CFO — how your day works","المدير المالي — كيف يسير يومك"],
   what: ["You approve and pay supplier payments, decide on change requests and watch the money across the company.","توافق على مدفوعات الموردين وتدفعها، وتبتّ في طلبات التغيير، وتتابع الأموال في الشركة كلها."],
   steps: [
-    ["Start on **Home**: check **Waiting for your approval** and **Approved — to pay**.","ابدأ من **الرئيسية**: راجع **بانتظار موافقتك** و**موافق عليه — للدفع**."],
+    ["Start on **Overview** in the control panel: check **Waiting for your approval** and **Approved — to pay**.","ابدأ من **نظرة عامة** في لوحة التحكم: راجع **بانتظار موافقتك** و**موافق عليه — للدفع**."],
     ["Press **Review payment requests**, open each request and **Approve** it or **Return to accounts**.","اضغط **مراجعة طلبات الدفع**، وافتح كل طلب ثم اختر **موافقة** أو **إعادة للحسابات**."],
     ["After the bank transfer, open the request and press **Mark as paid** with the transfer reference.","بعد التحويل البنكي، افتح الطلب واضغط **تحديد كمدفوع** مع مرجع التحويل."],
     ["Open **Change Requests** and approve or reject what the accountant asked for.","افتح **طلبات التغيير** ووافق أو ارفض ما طلبه المحاسب."],
@@ -751,7 +751,7 @@ H("pay-calendar", "ACCOUNTANT CFO ADMIN", {
     ["Press **Excel** or **Print / PDF** to keep a copy.","اضغط **إكسل** أو **طباعة / PDF** للاحتفاظ بنسخة."]
   ],
   tips: [
-    ["Seen is saved for each person. Reminders show here and on the home page only; nothing is sent by e-mail, SMS or WhatsApp.","المشاهدة تُحفظ لكل شخص. وتظهر التذكيرات هنا وفي الصفحة الرئيسية فقط؛ ولا يُرسل شيء بالبريد أو الرسائل أو واتساب."]
+    ["Seen is saved for each person. Reminders show here and on the Overview screen only; nothing is sent by e-mail, SMS or WhatsApp.","المشاهدة تُحفظ لكل شخص. وتظهر التذكيرات هنا وفي شاشة نظرة عامة فقط؛ ولا يُرسل شيء بالبريد أو الرسائل أو واتساب."]
   ],
 });
 H("pay-alerts", "ACCOUNTANT CFO ADMIN", {
@@ -807,6 +807,23 @@ H("maint-bills", "CFO", {
     ["Tap **Excel** to download the list.","اضغط **إكسل** لتنزيل القائمة.","[data-xlsx]"]
   ],
   tips: [],
+});
+H("panel", "*", {
+  title: ["Control panel","لوحة التحكم"],
+  what: ["Your starting screen: every screen you can open, in areas, with today’s numbers on top.","شاشة البداية: كل شاشة يمكنك فتحها مرتّبة في أقسام، مع أرقام اليوم في الأعلى."],
+  steps: [
+    ["At the top: the time in Riyadh, today’s date (Gregorian and Hijri) and your main buttons.","في الأعلى: الوقت في الرياض، وتاريخ اليوم (ميلادي وهجري)، وأزرارك الرئيسية.",".deck-hero"],
+    ["When your **Overview** has numbers, the same boxes appear under it. A gold dot means something is waiting for you; tap a box to open the list behind it.","عندما تحتوي **نظرة عامة** على أرقام، تظهر نفس المربعات تحتها. النقطة الذهبية تعني أن شيئًا ينتظرك؛ اضغط أي مربع لفتح القائمة الخاصة به.","#pods"],
+    ["Every screen is a card in a coloured area. Tap a card to open that screen.","كل شاشة بطاقة داخل قسم ملوّن. اضغط البطاقة لفتح تلك الشاشة.",".mods"],
+    ["Inside a screen, the row under the top bar shows the other screens of the same area, and **Control panel** at the top brings you back here.","داخل أي شاشة، يعرض الصف تحت الشريط العلوي باقي شاشات القسم نفسه، وزر **لوحة التحكم** في الأعلى يعيدك إلى هنا.","#deck-btn"],
+    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة.","#quick1"],
+    ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
+  ],
+  tips: [
+    ["The numbers refresh by themselves when something changes, as on **Overview**.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**."],
+    ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
+    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."]
+  ],
 });
 H("help", "*", {
   title: ["User manual","دليل الاستخدام"],

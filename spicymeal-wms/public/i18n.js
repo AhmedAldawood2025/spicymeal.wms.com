@@ -2298,6 +2298,12 @@ const AR = {
   'Stock and purchasing': 'المخزون والمشتريات', 'Closing and records': 'الإقفال والسجلات',
   'Purchasing and payments': 'المشتريات والمدفوعات', 'Stock and factory': 'المخزون والمصنع',
   'People and setup': 'الموظفون والإعدادات', 'Welcome back': 'أهلًا بعودتك',
+  // the control panel (v22)
+  'Control panel': 'لوحة التحكم', 'Overview': 'نظرة عامة', 'Your day': 'يومك', 'Your work': 'عملك',
+  'Orders and delivery': 'الطلبات والتوصيل', 'Purchasing': 'المشتريات',
+  'Good morning': 'صباح الخير', 'Good afternoon': 'مساء الخير', 'Good evening': 'مساء الخير',
+  'Riyadh': 'الرياض', 'Time in Riyadh': 'الوقت في الرياض', "Today's numbers": 'أرقام اليوم',
+  'My account': 'حسابي', 'Screens in this area': 'شاشات هذا القسم', 'Go to… (Ctrl K)': 'انتقال إلى… (Ctrl K)',
 };
 
 // Patterns with a variable part (item names etc.)

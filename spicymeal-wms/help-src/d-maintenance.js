@@ -6,8 +6,8 @@ H('_intro', 'MAINT_SUPERVISOR', {
   what: ['You receive problem reports, assign them, check the work, and keep licenses and costs in order.',
     'تستقبل بلاغات الأعطال وتسندها، وتدقق العمل، وتتابع التراخيص والتكاليف.'],
   steps: [
-    ['Each morning open **Home** and check the tiles: new, urgent, overdue and done jobs.',
-      'كل صباح افتح **الرئيسية** وراجع المربعات: الأعمال الجديدة والعاجلة والمتأخرة والمنجزة.'],
+    ['Each morning open **Overview** and check the tiles: new, urgent, overdue and done jobs.',
+      'كل صباح افتح **نظرة عامة** وراجع المربعات: الأعمال الجديدة والعاجلة والمتأخرة والمنجزة.'],
     ['Open each new request and assign a technician or contractor and a due date, or **Reject** it with a reason.',
       'افتح كل طلب جديد وأسنده إلى فني أو مقاول مع تاريخ استحقاق، أو اضغط **رفض** مع ذكر السبب.'],
     ['Follow the work on **Jobs** and add notes where needed.',
@@ -240,7 +240,7 @@ H('maintenance/:id', 'CFO', {
 
 // ───────────── home screens ─────────────
 H('home', 'MAINT_SUPERVISOR', {
-  title: ['Home', 'الرئيسية'],
+  title: ['Overview', 'نظرة عامة'],
   what: ['Your maintenance overview for today: what is new, late, urgent or waiting for you to close.',
     'نظرة عامة على الصيانة اليوم: ما هو جديد أو متأخر أو عاجل أو ينتظر إغلاقك.'],
   steps: [
@@ -411,8 +411,8 @@ H('technicians', 'MAINT_SUPERVISOR', {
 // ───────────── costs and bills ─────────────
 H('maint-costs', 'MAINT_SUPERVISOR', {
   title: ['Maintenance Costs', 'تكاليف الصيانة'],
-  what: ['What finished maintenance jobs cost in a period, excluding VAT (menu: **Costs**).',
-    'تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة (في القائمة: **التكاليف**).'],
+  what: ['What finished maintenance jobs cost in a period, excluding VAT (control panel: **Costs**).',
+    'تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة (في لوحة التحكم: **التكاليف**).'],
   steps: [
     ['Pick **From** and **To** dates and tap **Show**; the screen opens on the current month.',
       'اختر تاريخي **من** و**إلى** ثم اضغط **عرض**، وتفتح الشاشة على الشهر الحالي.', '#mcf'],

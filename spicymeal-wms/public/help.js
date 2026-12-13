@@ -119,12 +119,12 @@ function openHelp() {
 async function fillHelp() {
   const panel = $('.help-panel');
   if (!panel) return;
-  const hash = location.hash || '#/home';
+  const hash = location.hash || '#/panel';
   const body = $('.help-body', panel);
   body.innerHTML = '<div class="skel"></div><div class="skel short"></div><div class="skel"></div>';
   let entry = null;
-  try { await loadHelp(); entry = helpFor(helpPattern((hash.slice(2) || 'home').split('?')[0])); } catch (err) { body.innerHTML = `<p class="note bad">${esc(tr(err.message))}</p>`; return; }
-  if (!panel.isConnected || hash !== (location.hash || '#/home')) return;
+  try { await loadHelp(); entry = helpFor(helpPattern((hash.slice(2) || 'panel').split('?')[0])); } catch (err) { body.innerHTML = `<p class="note bad">${esc(tr(err.message))}</p>`; return; }
+  if (!panel.isConnected || hash !== (location.hash || '#/panel')) return;
   const title = entry ? hl(entry.title) : ($('#main h1')?.textContent || '');
   $('#help-title', panel).textContent = title;
   $('#help-ask', panel).href = `#/inbox/new?kind=REQUEST&link=${encodeURIComponent(hash.slice(0, 200))}&subject=${encodeURIComponent((hl(HT.subject) + title).slice(0, 150))}`;
@@ -157,8 +157,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-help]'))
 /** The Help buttons in the frame of every screen; the first time someone signs in, the button glows once. */
 function helpButtons() {
   const btn = (id) => `<button type="button" class="bell help-btn" id="${id}" data-help aria-label="Help" title="Help (?)">${icon('help')}</button>`;
-  $('.brand-tools')?.insertAdjacentHTML('beforeend', btn('help1'));
-  $('.topbar .bell')?.insertAdjacentHTML('beforebegin', btn('help2'));
+  $('#hud-tools')?.insertAdjacentHTML('beforeend', btn('help1'));
   let seen = true;
   try { seen = localStorage.getItem('wms_help_seen') === '1'; localStorage.setItem('wms_help_seen', '1'); } catch { /* private window */ }
   if (!seen) $$('.help-btn').forEach((b) => b.classList.add('pulse'));
@@ -170,7 +169,7 @@ async function HelpManual(main) {
     '<button class="btn" id="hm-print">Print</button>') + '<div class="card"><div class="skel"></div><div class="skel short"></div></div>';
   await loadHelp();
   const table = ROUTES[state.me.role] || {};
-  const order = [...navFor(state.me).map(([h]) => h.slice(2)), ...Object.keys(table)];
+  const order = ['panel', ...navFor(state.me).map(([h]) => h.slice(2)), ...Object.keys(table)];
   const seen = new Set(), list = [];
   for (const pat of order) {
     if (seen.has(pat) || !table[pat]) continue;
