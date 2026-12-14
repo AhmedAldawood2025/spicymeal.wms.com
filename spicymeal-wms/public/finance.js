@@ -750,7 +750,7 @@ async function Budgets(main, _p, query) {
         <td>${bar(a)}${a.used_pct == null ? '<span class="muted">—</span>' : `<span class="${a.over ? 'neg' : 'muted'}" data-noi18n>${a.used_pct}%</span>`}</td></tr>`).join('')}
       </tbody><tfoot><tr><td>Total</td><td class="num">${sar(b.totals.budget_h)}</td><td class="num">${sar(b.totals.spent_h)}</td>${b.current ? `<td class="num">${sar(b.totals.on_order_h)}</td>` : ''}<td></td><td></td></tr></tfoot></table></div>
       ${b.can_edit ? '<div class="card-b row no-print"><div class="grow muted">A budget stays the same in later months until you change it. Leave empty for no budget.</div><button class="btn primary" id="bsave">Save budgets</button></div>' : ''}</form>
-    <div class="muted">Spent = priced deliveries received in the month, and maintenance jobs finished in it. On order = what approved purchase orders still have to deliver.${b.can_edit ? '' : ' Budgets are set by the CFO.'}</div></div>`;
+    <div class="muted">Spent = priced deliveries received in the month, and maintenance jobs finished in it. On order = what approved purchase orders still have to deliver.${b.can_edit ? '' : ' <span>Budgets are set by the CFO.</span>'}</div></div>`;
   onFilter(main, 'bf', '#/budgets');
   $('#bform', main).onsubmit = async (e) => {
     e.preventDefault(); if (!b.can_edit) return;
