@@ -2587,6 +2587,7 @@ const AR = {
   'Entry not found — it may have been rebuilt; open it again from the list': 'القيد غير موجود — ربما أُعيد بناؤه؛ افتحه مرة أخرى من القائمة',
   'Choose a period of at most 3 years': 'اختر فترة لا تزيد على 3 سنوات', 'Choose a period of at most 400 days': 'اختر فترة لا تزيد على 400 يوم',
   'Too many lines (500 at most)': 'عدد الأسطر كبير جدًا (500 كحد أقصى)', 'Invalid payee': 'جهة الدفع غير صالحة', 'Unknown budget area': 'مجال الميزانية غير معروف', 'Invalid date': 'تاريخ غير صالح',
+  'The expiry date is before the production date': 'تاريخ الانتهاء قبل تاريخ الإنتاج',
 };
 
 // Patterns with a variable part (item names etc.)

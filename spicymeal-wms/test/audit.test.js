@@ -133,3 +133,12 @@ test('books: an entry put on an open day (a correction or a late record) keeps t
   } finally { global.Date = RealDate; }
   assert.deepEqual(moved(), first, 'three days later the entries are still on the day they were booked');
 });
+
+test('production: an expiry date before the production date is refused with a message about production, not about receiving', () => {
+  const { db, fmgr, item } = setup();
+  const NUG = item('F0006');
+  assert.throws(() => S.recordProduction(db, fmgr, { date: D, outputs: [{ item_id: NUG, quantity: 2, expiry_date: S.addDays(D, -1) }] }),
+    (e) => e.status === 400 && e.message === 'The expiry date is before the production date');
+  assert.throws(() => S.supplierReceipt(db, fmgr, { supplier_name: 'TEST Poultry', date: D, lines: [{ item_id: item('FR001'), quantity: 1, expiry_date: S.addDays(D, -1) }] }),
+    (e) => e.status === 400 && e.message === 'The expiry date is before the date received');
+});

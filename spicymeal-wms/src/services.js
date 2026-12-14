@@ -639,9 +639,9 @@ function confirmReceiving(db, user, orderId, { lines, notes }) {
 // An expiry date can be given when goods are received or produced. Stock is not tracked lot by lot;
 // what is on the shelf is ESTIMATED by assuming the oldest stock leaves first, so today's stock is
 // made up of the lots that expire last.
-function expiryDate(v, from) {
+function expiryDate(v, from, fromName = 'the date received') {
   const d = reqDate(v, 'expiry date');
-  if (d < from) throw bad('The expiry date is before the date received');
+  if (d < from) throw bad(`The expiry date is before ${fromName}`);
   return d;
 }
 function addLot(db, { itemId, wh, sourceType, sourceId, date, expiry, quantity }) {
@@ -825,7 +825,7 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   const weightOf = (list) => { const m = new Map(); for (const l of list) { const g = grams(l.weight_kg); if (g && qty(l.quantity) > 0) { const k = id(l.item_id, 'item'); m.set(k, (m.get(k) || 0) + g); } } return m; };
   const inW = weightOf(inputs), outW = weightOf(outputs);
   const outExpiry = new Map();
-  for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date));
+  for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date, 'the production date'));
   const items = itemsById(db);
   for (const k of [...ins.keys(), ...outs.keys()]) {
     const it = items.get(k);
