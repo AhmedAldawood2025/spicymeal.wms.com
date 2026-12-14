@@ -113,6 +113,7 @@ const ICON = {
   chevL: '<path d="m15 18-6-6 6-6"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
+  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -195,20 +196,28 @@ async function router(quiet) {
   const v = await changeMark();
   if (seq !== live.seq) return;
   if (quiet) { // refresh in place: the new screen is built hidden and swapped in, so nothing flickers or jumps
-    const old = $('#main');
-    if (!old || !canAutoRefresh()) return;
-    const main = old.cloneNode(false);
-    main.hidden = true; main.classList.remove('enter'); old.id = 'main-old'; old.before(main);
-    let ok = true;
-    try { await page(main, params, query); } catch { ok = false; }
-    if (!ok || seq !== live.seq || !old.isConnected || !canAutoRefresh()) { main.remove(); if (old.isConnected) old.id = 'main'; return; }
-    const y = window.scrollY;
-    const was = tileNumbers(old);
-    old.remove(); main.hidden = false; live.shown = v; stampUpdated(main);
-    window.scrollTo(0, y);
-    countUp(main, was); // only the numbers that changed move, from what was on the screen to the new value
-    helpSync();
+    if (await swapInPlace(page, params, query, seq, true)) live.shown = v;
     return;
+  }
+  // one item beside its list (wide screens), see peekShow below
+  if (peek.full === path) peek.full = null;
+  else if (peekWide() && $('#main') && peekPair(peek.list || peek.base, path)) {
+    if (!peek.list) peek.listMark = live.shown;
+    live.shown = v;
+    return peekShow(page, params, query, path, seq);
+  }
+  if (peek.list) {
+    const back = path === peek.list && location.hash === peek.listHash;
+    const same = back && v && v === peek.listMark; // nothing changed since the list was drawn: it stays exactly as it was
+    peekClose(back);
+    if (back) {
+      renderShell(path);
+      state.dirty = false; state.items = null; state.sources = null;
+      if (!same) { ttKeep(); await swapInPlace(page, params, query, seq, false); }
+      live.shown = v;
+      helpSync();
+      return;
+    }
   }
   $('#main-old')?.remove();
   state.dirty = false;
@@ -217,6 +226,7 @@ async function router(quiet) {
   let main, done, covered = false;
   const swap = () => {
     renderShell(path);
+    peek.base = path; peek.baseHash = location.hash;
     const old = $('#main');
     main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
     old.replaceWith(main);
@@ -238,6 +248,143 @@ async function router(quiet) {
   }
   helpSync();
   if (seq === live.seq) deckPortalDone(); // the zoom from a control panel card fades away once the screen is drawn
+}
+
+/** Draws the screen again where it is: the new one is built hidden and swapped in, so nothing flickers
+    or jumps, and only the numbers that changed move. ask: only when nobody can be in the middle of work. */
+async function swapInPlace(page, params, query, seq, ask) {
+  const old = $('#main');
+  if (!old || (ask && !canAutoRefresh())) return false;
+  const main = old.cloneNode(false);
+  main.hidden = true; main.classList.remove('enter'); old.id = 'main-old'; old.before(main);
+  let ok = true;
+  try { await page(main, params, query); } catch { ok = false; }
+  if (!ok || seq !== live.seq || !old.isConnected || (ask && !canAutoRefresh())) { main.remove(); if (old.isConnected) old.id = 'main'; return false; }
+  const y = window.scrollY;
+  const was = tileNumbers(old);
+  old.remove(); main.hidden = false; stampUpdated(main);
+  window.scrollTo(0, y);
+  countUp(main, was);
+  helpSync();
+  return true;
+}
+
+/* One item beside its list. On a wide screen, a row clicked in one of the lists below opens beside the
+   list instead of replacing it: the list stays as it was (same rows, scroll and sort), the row stays
+   marked, and ‹ › step to the row above or below. The address is the item's own, so Back, a link sent
+   to someone, Refresh and the help guide all work as before. Esc, × or Back returns to the list, which
+   is read again only if something changed. Phones, narrow windows and links opened directly show the
+   item on its own, as before; the ⤢ button does the same from the panel. */
+const PEEK_PAIRS = [
+  ['orders', /^orders\/\d+$/], ['requests', /^requests\/\d+$/], ['invoices', /^invoices\/\d+$/], ['po', /^po\/\d+$/],
+  ['jobs', /^maintenance\/\d+$/], ['maintenance', /^maintenance\/\d+$/], ['maint-bills', /^maintenance\/\d+$/],
+  ['recurring', /^recurring\/\d+$/], ['due-payments', /^due-payments\/\d+$/], ['bank', /^bank\/lines\/\d+$/],
+  ['staff', /^staff\/\d+$/], ['drivers', /^drivers\/\d+$/], ['inventory', /^inventory\/[^/]+$/], ['journals', /^journals\/\d+$/],
+  ['gl-journal', /^gl-entry\/\d+$/], ['receivables', /^(cust-invoices|customers)\/\d+$/], ['fixed-assets', /^fixed-assets\/\d+$/],
+  ['inbox', /^inbox\/\d+$/], ['recipes', /^recipes\/\d+$/],
+];
+const peek = { list: null, listHash: '', listMark: null, base: null, baseHash: '', full: null };
+const peekWide = () => matchMedia('(min-width: 1100px)').matches;
+const peekPair = (list, path) => !!list && PEEK_PAIRS.some(([l, re]) => l === list && re.test(path));
+/** The items of the list, in the order shown (after sorting and finding), as links. */
+function peekLinks() {
+  const list = $('#main-list'), out = [];
+  if (!list) return out;
+  for (const el of list.querySelectorAll('[data-href], a[href^="#/"]')) {
+    const h = el.dataset.href || el.getAttribute('href');
+    if (!h || !peekPair(peek.list, h.slice(2).split('?')[0]) || out.some((o) => o.h === h)) continue;
+    const row = el.closest('tr, a, .card') || el;
+    if (!row.getClientRects().length) continue; // hidden by "Find in this table"
+    out.push({ h, row });
+  }
+  return out;
+}
+function peekMark(path) {
+  const list = $('#main-list'), box = $('#peek');
+  if (!list || !box) return;
+  list.querySelectorAll('.peek-on').forEach((r) => r.classList.remove('peek-on'));
+  const all = peekLinks(), i = all.findIndex((o) => o.h === '#/' + path);
+  if (i >= 0) { all[i].row.classList.add('peek-on'); all[i].row.scrollIntoView({ block: 'nearest' }); }
+  $('[data-peek-prev]', box).disabled = i <= 0;
+  $('[data-peek-next]', box).disabled = i < 0 || i >= all.length - 1;
+  $('.peek-n', box).textContent = i >= 0 && all.length > 1 ? `${i + 1} of ${all.length}` : '';
+  $('.peek-t', box).textContent = $('.page-head h1', list)?.textContent || '';
+}
+async function peekShow(page, params, query, path, seq) {
+  renderShell(path);
+  let box = $('#peek');
+  const first = !box;
+  if (first) {
+    peek.list = peek.base; peek.listHash = peek.baseHash;
+    const list = $('#main');
+    list.id = 'main-list';
+    box = document.createElement('aside');
+    box.className = 'peek'; box.id = 'peek'; box.tabIndex = -1;
+    box.setAttribute('aria-label', 'Details');
+    box.innerHTML = `<div class="peek-bar no-print"><span class="peek-t"></span><span class="peek-n"></span>
+      <button type="button" class="bell" data-peek-prev title="Previous item" aria-label="Previous item">${icon('chevL')}</button>
+      <button type="button" class="bell" data-peek-next title="Next item" aria-label="Next item">${icon('chevR')}</button>
+      <button type="button" class="bell" data-peek-full title="Open full screen" aria-label="Open full screen">${icon('expand')}</button>
+      <button type="button" class="bell" data-peek-x title="Close (Esc)" aria-label="Close">${icon('x')}</button></div>
+      <div class="peek-body"><div class="main" id="main"></div></div>`;
+    box.addEventListener('click', peekButtons);
+    list.before(box); // first in the page, so the item's own boxes and buttons are the ones found
+    document.body.classList.add('peek-open');
+  }
+  box.querySelectorAll('#main-old').forEach((n) => n.remove());
+  state.dirty = false; state.items = null; state.sources = null;
+  const body = $('.peek-body', box), old = $('#main', box), main = old.cloneNode(false);
+  if (first) { main.innerHTML = SKELETON; old.replaceWith(main); } else { old.id = 'main-old'; main.hidden = true; old.after(main); }
+  $('#hud')?.classList.add('busy');
+  try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+  if (seq !== live.seq || !main.isConnected) return;
+  // "Back" / "All requests" buttons that lead to the list itself: × does that here
+  for (const a of main.querySelectorAll('.page-head a.btn[href]')) if (a.getAttribute('href').split('?')[0] === '#/' + peek.list) a.hidden = true;
+  $('#hud')?.classList.remove('busy');
+  if (!first) {
+    old.remove(); main.hidden = false; body.scrollTop = 0;
+    body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap');
+  } else box.focus({ preventScroll: true });
+  peekMark(path);
+  countUp(main);
+  helpSync();
+}
+function peekClose(animate) {
+  const box = $('#peek'), list = $('#main-list');
+  if (box) {
+    box.id = ''; box.querySelectorAll('[id="main"], #main-old').forEach((n) => n.removeAttribute('id'));
+    if (animate && !lessMotion()) { box.classList.add('closing'); setTimeout(() => box.remove(), 220); } else box.remove();
+  }
+  if (list) { list.id = 'main'; list.querySelectorAll('.peek-on').forEach((r) => r.classList.remove('peek-on')); }
+  document.body.classList.remove('peek-open');
+  peek.list = null;
+}
+const peekBack = () => { location.hash = peek.listHash || '#/' + peek.list; };
+function peekButtons(e) {
+  const b = e.target.closest('[data-peek-prev], [data-peek-next], [data-peek-full], [data-peek-x]');
+  if (!b || b.disabled) return;
+  if (b.matches('[data-peek-x]')) return peekBack();
+  if (b.matches('[data-peek-full]')) { peek.full = parseHash().path; return router(); }
+  const all = peekLinks(), i = all.findIndex((o) => o.h === '#/' + parseHash().path);
+  const to = all[i + (b.matches('[data-peek-next]') ? 1 : -1)];
+  if (i >= 0 && to) location.replace(to.h); // stepping through the rows does not pile up Back steps
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !peek.list || e.defaultPrevented || $('.modal-bg, .quick-bg, .help-bg, .me-menu, .bell-panel, .scan-back')) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
+  e.preventDefault(); peekBack();
+});
+let peekResize = 0;
+addEventListener('resize', () => { clearTimeout(peekResize); peekResize = setTimeout(() => { if (peek.list && !peekWide()) { peek.full = parseHash().path; router(); } }, 150); });
+/** The order a list was sorted in, and what was typed in its find box, survive the list being drawn again. */
+function ttKeep() {
+  if (typeof TT === 'undefined' || typeof ttKey !== 'function') return;
+  for (const t of $$('#main table.t')) {
+    const k = ttKey(t), st = t._tt;
+    if (!k || !st) continue;
+    if (st.col >= 0) TT.sorts.set(k, { col: st.col, dir: st.dir });
+    if (st.q) TT.finds.set(k, st.q);
+  }
 }
 
 /* Smooth changes between screens. The browser keeps a picture of the screen you were on, draws the
@@ -321,8 +468,9 @@ function stampUpdated(main) {
   const el = document.createElement('div');
   el.className = 'updated no-print';
   const time = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' });
-  el.innerHTML = `<span>Updated</span> <span data-noi18n>${time}</span>${main.querySelector('#refresh') ? '' : ' <button class="btn sm" type="button">Refresh</button>'}`;
-  h.after(el);
+  el.innerHTML = `<span>Updated</span> <span data-noi18n>${time}</span>${main.querySelector('#refresh') ? '' : ' <button class="btn sm ghost" type="button">Refresh</button>'}`;
+  const row = h.querySelector(':scope > .row');
+  if (row) row.prepend(el); else h.after(el);
   const b = el.querySelector('button');
   if (b) b.onclick = async () => {
     if ((state.dirty || formTouched(main)) && !(await modal({ title: 'Refresh this screen?', body: 'What you typed here and have not saved will be lost.', ok: 'Refresh' }))) return;
@@ -557,6 +705,7 @@ function renderShell(path) {
   const top = path.split('/')[0], onPanel = top === 'panel';
   const isOn = (href) => href.slice(2) === top || (top === 'receive' && href === '#/receiving') || (top === 'orders' && href === '#/orders' && !isFin()) || (top === 'statement' && href === '#/summary') || (top === 'maintenance' && href === (isSupv() ? '#/jobs' : isFin() ? '#/maint-bills' : '#/maintenance')) || (top === 'inventory' && href === '#/inventory') || (top === 'drivers' && href === '#/drivers') || BOOK_PARENT[top] === href;
   if (!$('.shell')) {
+    peek.list = null; peek.base = null; document.body.classList.remove('peek-open'); // a new sign-in starts with nothing open beside a list
     const word = me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts';
     $('#app').innerHTML = `<div class="shell">
       <header class="hud" id="hud">
@@ -585,6 +734,7 @@ function renderShell(path) {
   const cur = onPanel ? null : nav.find((n) => isOn(n[0]));
   const group = cur ? deckGroup(me.role, cur[0]) : 'Your day';
   if (cur) { deck.last = cur[0]; noteRecent(cur[0]); }
+  state.area = cur ? group : '';
   document.body.classList.toggle('on-panel', onPanel);
   const db = $('#deck-btn');
   db.classList.toggle('on', onPanel);
@@ -753,7 +903,7 @@ function renderOffline(retry) {
   $('#retry').onclick = (e) => { e.target.disabled = true; e.target.classList.add('is-busy'); location.reload(); };
 }
 
-const head = (title, sub = '', actions = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;
+const head = (title, sub = '', actions = '') => `<div class="page-head"><div>${state.area ? `<div class="eyebrow">${esc(state.area)}</div>` : ''}<h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;
 const itemCell = (l) => `<div class="iname">${esc(l.item_name)}</div><div class="ar">${esc(l.item_name_ar || '')}</div>`;
 
 // ───────────────────────── shared: order detail ─────────────────────────

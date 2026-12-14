@@ -6,9 +6,13 @@
   body { background-image: none !important; }
 
   /* the frame and everything that only makes sense on a screen */
-  .hud, .rail, .aurora, .portal, .no-print, #toasts, .actionbar, .peek, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
+  .hud, .rail, .aurora, .portal, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
   .shell { display: block; }
-  body:is(.help-open, .peek-open) .shell, body.peek-open .main { margin: 0 !important; }
+  body.help-open .shell { margin: 0 !important; }
+  /* an item open beside its list: the item is printed, not the list */
+  body.peek-open .shell > .main { display: none !important; }
+  .peek { position: static; display: block; width: auto; border: 0; border-radius: 0; box-shadow: none; overflow: visible; animation: none; }
+  .peek-body { padding: 0; overflow: visible; }
   .main { max-width: none; margin: 0; padding: 0; }
   .main.enter > * { animation: none !important; }
   .print-only { display: block; }

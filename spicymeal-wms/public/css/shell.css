@@ -146,12 +146,17 @@ body.on-panel .rail { display: none; }
 .peek-body > .main { max-width: none; margin: 0; padding: 0; }
 .peek-body .page-head { margin-bottom: var(--sp-4); }
 .peek-body .page-head h1 { font-size: var(--t-2xl); }
+.peek-body .page-head .eyebrow { display: none; }
+.peek-on:not(tr) { background: var(--accent-soft) !important; box-shadow: inset 3px 0 0 var(--accent) !important; }
+[dir="rtl"] .peek-on:not(tr) { box-shadow: inset -3px 0 0 var(--accent) !important; }
+.peek:focus { outline: none; }
 .peek-body .grid2 { grid-template-columns: minmax(0, 1fr); }
 .peek-body .actionbar { bottom: -28px; }
 .peek-body.swap > .main > * { animation: peekSwap .26s var(--ease-out) backwards; }
 @media (min-width: 1100px) {
-  body.peek-open .main { max-width: none; margin-inline: 0 calc(var(--peek-w) + 24px); }
+  body.peek-open .shell > .main { max-width: none; margin-inline: 0 calc(var(--peek-w) + 24px); }
   body.peek-open .rail { padding-inline-end: calc(var(--peek-w) + 24px); }
+  body.peek-open.help-open .peek { inset-inline-end: 436px; }
 }
 
 /* ───────── the how-to guide: a card beside the screen (phone: a sheet from the bottom) ───────── */
