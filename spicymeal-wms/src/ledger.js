@@ -560,7 +560,10 @@ function runSync(db, t) {
     const frozen = have.filter((r) => isLocked(r.entry_date)), open = have.filter((r) => !isLocked(r.entry_date));
     let target = null;
     if (!frozen.length) {
-      if (want) target = { date: want.date, lines: want.lines, ref: want.ref, memo: want.memo, seq: open[0]?.seq ?? 0 };
+      // a record dated in a closed month that is not in the books yet (e.g. a payment recorded late) goes on an open day
+      if (want) target = isLocked(want.date)
+        ? { date: fixDate(t, locked), lines: want.lines, ref: want.ref, memo: `${want.memo} (dated ${want.date}, in a month already closed)`, seq: open[0]?.seq ?? 0 }
+        : { date: want.date, lines: want.lines, ref: want.ref, memo: want.memo, seq: open[0]?.seq ?? 0 };
     } else {
       // something of this record is in a closed month: never touched. Only what changed since is booked, on an open day.
       const wl = want ? linesHash(want.lines) : linesHash([]);

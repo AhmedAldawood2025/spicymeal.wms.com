@@ -86,3 +86,23 @@ test('VAT return: the filing date must fall after the period and not in the futu
   assert.throws(() => VT.fileReturn(db, cfo, { from: prev.from, to: prev.to, filed_date: S.addDays(prev.to, -1) }), /cannot be before the period ends/);
   assert.throws(() => VT.fileReturn(db, cfo, { from: prev.from, to: prev.to, filed_date: TOMORROW }), /cannot be in the future/);
 });
+
+test('books: a payment dated in a closed month does not change that month — it is booked on an open day', () => {
+  const { db, mgr, acc, cfo, item } = setup();
+  const prev = GL.internal.prevMonth(D.slice(0, 7));
+  const inPrev = () => db.prepare('SELECT COUNT(*) n, COALESCE(SUM(ABS(amount_h)),0) s FROM gl_lines WHERE substr(d,1,7)=?').get(prev);
+  F.lockPeriod(db, acc, { month: prev });
+  const before = inPrev();
+  const r = S.supplierReceipt(db, mgr, { supplier_name: 'TEST Supplier', invoice_no: 'TEST-INV-C1', date: D, lines: [{ item_id: item('W0001'), quantity: 4, unit_price: '25' }] });
+  const sup = db.prepare("SELECT id FROM suppliers WHERE supplier_name='TEST Supplier'").get().id;
+  F.setInvoiceMatched(db, acc, r.id, { matched: true });
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: sup, receipt_ids: [r.id] });
+  F.approveRequest(db, cfo, pr.id);
+  F.markPaid(db, cfo, pr.id, { paid_date: `${prev}-20`, payment_ref: 'TEST-LATE', paid_from: 'TEST Bank' });
+  GL.sync(db, { force: true });
+  assert.deepEqual(inPrev(), before, 'nothing new in the closed month');
+  const e = db.prepare("SELECT entry_date, memo FROM gl_entries WHERE source=?").get(`PRP:${pr.id}`) || db.prepare('SELECT entry_date, memo FROM gl_entries WHERE ref=? AND memo LIKE ?').get(pr.number, 'Paid%');
+  assert.ok(e, 'the payment is in the books');
+  assert.equal(S.isLocked(db, e.entry_date), false, 'on an open day');
+  assert.match(e.memo, /closed/);
+});
