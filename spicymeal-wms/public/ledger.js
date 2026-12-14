@@ -280,7 +280,7 @@ async function JournalEditor(main, _p, q) {
   const t = state.me.today;
   const lineRow = (l = {}) => `<tr><td><select class="input" name="account_id" required data-noi18n>${accOptions(o.accounts, l.account_id, () => true, 'Choose an account')}</select></td>
     <td><input class="input num" name="debit" inputmode="decimal" value="${esc(l.debit || '')}" placeholder="0.00"></td><td><input class="input num" name="credit" inputmode="decimal" value="${esc(l.credit || '')}" placeholder="0.00"></td>
-    <td><select class="input" name="branch_id" data-noi18n>${branchOptions(o.branches, l.branch_id, 'No branch')}</select></td><td><input class="input" name="memo" maxlength="200" value="${esc(l.memo || '')}"></td>
+    <td><select class="input" name="branch_id" data-noi18n>${branchOptions(o.branches, l.branch_id, 'No branch')}</select></td><td><input class="input" name="note" maxlength="200" value="${esc(l.memo || '')}"></td>
     <td><button type="button" class="btn sm" data-del aria-label="Remove line">${icon('x')}</button></td></tr>`;
   main.innerHTML = head('New journal', isCfo() ? 'Your journal is posted as soon as you save it' : 'It goes to the CFO to post') + `<form class="stack" id="jv">
     <div class="card card-b"><div class="form-grid">
@@ -303,7 +303,7 @@ async function JournalEditor(main, _p, q) {
   $('#jv', main).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
-    const lines = $$('tr', body).map((row) => ({ account_id: $('[name=account_id]', row).value, debit: $('[name=debit]', row).value.trim(), credit: $('[name=credit]', row).value.trim(), branch_id: $('[name=branch_id]', row).value || null, memo: $('[name=memo]', row).value.trim() }))
+    const lines = $$('tr', body).map((row) => ({ account_id: $('[name=account_id]', row).value, debit: $('[name=debit]', row).value.trim(), credit: $('[name=credit]', row).value.trim(), branch_id: $('[name=branch_id]', row).value || null, memo: $('[name=note]', row).value.trim() }))
       .filter((l) => l.account_id || l.debit || l.credit);
     busy($('#jv-save', main), async () => {
       const j = await api('POST', '/api/gl/journals', { date: f.date.value, kind: f.kind.value, memo: f.memo.value, lines });
