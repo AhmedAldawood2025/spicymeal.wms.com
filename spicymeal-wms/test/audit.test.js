@@ -78,3 +78,11 @@ test('things that have already happened cannot be dated in the future: deliverie
   assert.throws(() => F.markPaid(db, cfo, pr.id, { paid_date: TOMORROW, payment_ref: 'TEST-TRF', paid_from: 'TEST Bank' }), future);
   assert.equal(F.markPaid(db, cfo, pr.id, { paid_date: D, payment_ref: 'TEST-TRF', paid_from: 'TEST Bank' }).status, 'PAID');
 });
+
+test('VAT return: the filing date must fall after the period and not in the future, with a message that says so', () => {
+  const { db, cfo } = setup();
+  const kind = VT.periodKind(db);
+  const prev = VT.periodOf(S.addDays(VT.periodOf(D, kind).from, -1), kind);
+  assert.throws(() => VT.fileReturn(db, cfo, { from: prev.from, to: prev.to, filed_date: S.addDays(prev.to, -1) }), /cannot be before the period ends/);
+  assert.throws(() => VT.fileReturn(db, cfo, { from: prev.from, to: prev.to, filed_date: TOMORROW }), /cannot be in the future/);
+});

@@ -72,7 +72,8 @@ function fileReturn(db, user, body) {
   if (to < from) throw bad('The period ends before it starts');
   if (to >= today()) throw bad('A period can be filed once it has ended');
   const filed = reqDate(body.filed_date || today(), 'filing date');
-  if (filed < to) throw bad('The filing date is after the period ends');
+  if (filed < to) throw bad('The filing date cannot be before the period ends');
+  if (filed > today()) throw bad('The filing date cannot be in the future');
   return db.tx(() => {
     GL.sync(db);
     if (db.prepare("SELECT 1 FROM vat_returns WHERE status='FILED' AND period_from<=? AND period_to>=?").get(to, from)) throw conflict('A return covering part of this period is already recorded');
