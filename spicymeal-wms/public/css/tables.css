@@ -190,7 +190,10 @@ body.tt-adding .t td.tt-n:hover { box-shadow: inset 0 0 0 2px var(--line-3); }
   table.t.tt-cards > * > tr > td.tt-e { display: none; }
   /* a cell with a heading: the heading at the start, what the cell says at the end */
   table.t.tt-cards > * > tr > td[data-th]:not([data-th=""]):not(.tt-t) { text-align: end; }
-  table.t.tt-cards > * > tr > td[data-th]:not([data-th=""]):not(.tt-t)::before { content: attr(data-th); float: inline-start; max-width: 46%; margin-inline-end: 12px; color: var(--ink-3); font-size: var(--t-xs); font-weight: 500; line-height: 21px; text-align: start; }
+  table.t.tt-cards > * > tr > td[data-th]:not([data-th=""]):not(.tt-t)::before { content: attr(data-th); float: inline-start; max-width: 46%; margin-inline-end: 12px; color: var(--ink-3); font-size: var(--t-xs); font-weight: 500; line-height: 21px; text-align: start; font-family: var(--font-ui); letter-spacing: 0; }
+  /* a code or IBAN cell stays left-to-right in Arabic: its heading still goes on the Arabic side, in the reading typeface */
+  [dir="rtl"] table.t.tt-cards > * > tr > td:is(.code, .iban)[data-th]:not([data-th=""]):not(.tt-t) { text-align: left; }
+  [dir="rtl"] table.t.tt-cards > * > tr > td:is(.code, .iban)[data-th]:not([data-th=""]):not(.tt-t)::before { float: right; margin: 0 0 0 12px; direction: rtl; text-align: right; }
   /* the Arabic name under a name goes to the same side as the name (it sets its own direction, so "end" would not do) */
   table.t.tt-cards > * > tr > td[data-th]:not([data-th=""]):not(.tt-t) .ar { text-align: right; }
   [dir="rtl"] table.t.tt-cards > * > tr > td[data-th]:not([data-th=""]):not(.tt-t) .ar { text-align: left; }
