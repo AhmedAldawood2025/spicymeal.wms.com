@@ -106,3 +106,30 @@ test('books: a payment dated in a closed month does not change that month — it
   assert.equal(S.isLocked(db, e.entry_date), false, 'on an open day');
   assert.match(e.memo, /closed/);
 });
+
+test('books: an entry put on an open day (a correction or a late record) keeps that day when the books are rebuilt later', () => {
+  const { db, mgr, acc, cfo, item, acct } = setup();
+  const FX = require('../src/fixedassets');
+  const prev = GL.internal.prevMonth(D.slice(0, 7)), m1 = GL.internal.prevMonth(prev);
+  const a = FX.createAsset(db, acc, { name: 'TEST oven', category: 'KITCHEN', location: 'HEAD_OFFICE', acquired_date: `${m1}-01`, cost: '1200', life_months: 12, funding: 'PAID', paid_account_id: acct('CASH_HQ') });
+  F.lockPeriod(db, acc, { month: m1 });
+  F.lockPeriod(db, acc, { month: prev });
+  FX.updateAsset(db, acc, a.id, { life_months: 6 }); // a correction for the closed months
+  const r = S.supplierReceipt(db, mgr, { supplier_name: 'TEST Supplier', invoice_no: 'TEST-INV-D1', date: D, lines: [{ item_id: item('W0001'), quantity: 1, unit_price: '5' }] });
+  F.setInvoiceMatched(db, acc, r.id, { matched: true });
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: db.prepare("SELECT id FROM suppliers WHERE supplier_name='TEST Supplier'").get().id, receipt_ids: [r.id] });
+  F.approveRequest(db, cfo, pr.id);
+  F.markPaid(db, cfo, pr.id, { paid_date: `${prev}-20`, payment_ref: 'TEST-LATE', paid_from: 'TEST Bank' }); // a late record
+  GL.sync(db, { force: true });
+  const moved = () => db.prepare("SELECT source, entry_date FROM gl_entries WHERE memo LIKE 'Correction%' OR memo LIKE '%already closed%' ORDER BY source").all();
+  const first = moved();
+  assert.ok(first.length >= 2);
+  assert.ok(first.every((e) => e.entry_date === D));
+  const RealDate = global.Date;
+  global.Date = class extends RealDate { constructor(...x) { if (x.length) super(...x); else super(RealDate.now() + 3 * 864e5); } static now() { return RealDate.now() + 3 * 864e5; } };
+  try {
+    assert.notEqual(S.today(), D);
+    GL.sync(db, { force: true });
+  } finally { global.Date = RealDate; }
+  assert.deepEqual(moved(), first, 'three days later the entries are still on the day they were booked');
+});
