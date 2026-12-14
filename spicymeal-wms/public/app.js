@@ -813,7 +813,7 @@ function ManagerReview(main, o) {
     <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th class="num">Available</th><th class="num">Requested</th><th class="num">Accepted</th><th class="num">Stock after</th><th></th></tr></thead>
     <tbody>${o.lines.map((l) => `<tr data-id="${l.item_id}"><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}</td>
       <td class="num">${n0(avail(l))}</td><td class="num">${n0(l.requested_quantity)}</td>
-      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" value="${val.get(l.item_id)}" aria-label="Accepted ${esc(l.item_name)}"></td>
+      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" value="${val.get(l.item_id)}" aria-label="Accepted quantity: ${esc(l.item_name)}"></td>
       <td class="num after"></td><td><button class="btn sm ghost zero" title="Don't send this item">Remove</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td></td><td>Total</td><td></td><td class="num">${n0(o.totals.requested)}</td><td class="num" id="acc-total"></td><td></td><td></td></tr></tfoot></table></div></div>
     <div class="actionbar"><div class="grow" id="bar-msg"></div>
@@ -832,7 +832,7 @@ function ManagerReview(main, o) {
       $('.after', tr).textContent = n0(after);
       $('.after', tr).className = 'num after ' + (after < 0 ? 'neg' : '');
       if (after >= 0 && l.reorder_level !== null && l.reorder_level !== undefined && after <= l.reorder_level) {
-        $('.after', tr).innerHTML = `${n0(after)} <span class="badge b-REORDER" title="Reorder level ${l.reorder_level}">Reorder</span>`;
+        $('.after', tr).innerHTML = `${n0(after)} <span class="badge b-REORDER" title="Reorder level: ${l.reorder_level}">Reorder</span>`;
       }
       inp.classList.toggle('err', !okNum);
       tr.classList.toggle('flag', okNum && after < 0);

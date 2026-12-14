@@ -111,7 +111,7 @@ function barcode39(text, height = 34) {
     [...C39[ch]].forEach((w, i) => { const wd = w === 'w' ? 3 : 1; if (i % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${wd}" height="${height}"/>`); x += wd; });
     x += 1; // gap between characters
   }
-  return `<svg class="barcode" viewBox="0 0 ${x} ${height}" preserveAspectRatio="none" role="img" aria-label="Barcode ${esc(text)}" fill="#000">${bars.join('')}</svg>`;
+  return `<svg class="barcode" viewBox="0 0 ${x} ${height}" preserveAspectRatio="none" role="img" aria-label="Barcode: ${esc(text)}" fill="#000">${bars.join('')}</svg>`;
 }
 
 async function BatchLabels(main, { id }) {
@@ -123,7 +123,7 @@ async function BatchLabels(main, { id }) {
   main.innerHTML = head('Labels', `<b data-noi18n>#${b.id}</b> · ${fmtDate(b.production_date)} · choose how many of each to print`, '<a class="btn no-print" href="#/production">Back</a><button class="btn primary no-print" id="lprint">Print labels</button>') + `<div class="stack">
     <div class="card no-print"><div class="tbl-wrap"><table class="t"><thead><tr><th>Product</th><th class="num">Produced</th><th>Use by</th><th class="num">Labels to print</th></tr></thead><tbody>
     ${b.outputs.map((o, i) => `<tr><td><span class="code">${esc(o.item_code)}</span> ${esc(o.item_name)}</td><td class="num">${n0(o.quantity)}</td><td>${o.expiry_date ? fmtDate(o.expiry_date) : '<span class="muted">not entered</span>'}</td>
-      <td class="num"><input class="qty copies" data-i="${i}" inputmode="numeric" value="1" aria-label="Labels for ${esc(o.item_name)}"> <button class="btn sm" data-all="${i}" data-n="${o.quantity}">One per unit</button></td></tr>`).join('')}</tbody></table></div>
+      <td class="num"><input class="qty copies" data-i="${i}" inputmode="numeric" value="1" aria-label="Number of labels: ${esc(o.item_name)}"> <button class="btn sm" data-all="${i}" data-n="${o.quantity}">One per unit</button></td></tr>`).join('')}</tbody></table></div>
     <div class="card-b muted">Labels are 60 × 40 mm. In the print window choose your label printer, or print on plain paper and cut.</div></div>
     <div class="labels" id="labels"></div></div>`;
   const draw = () => {

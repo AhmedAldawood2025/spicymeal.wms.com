@@ -226,7 +226,7 @@ function addReceipt(db, user, body) {
       for (const x of body.allocations) {
         const inv = db.prepare("SELECT * FROM cust_invoices WHERE id=? AND customer_id=? AND kind='INVOICE' AND status='ISSUED'").get(id(x.invoice_id, 'invoice'), c.id);
         if (!inv) throw bad('Invoice not found for this customer');
-        if (seen.has(inv.id)) throw bad(`${inv.number} is listed twice — enter one amount for each invoice`);
+        if (seen.has(inv.id)) throw bad('The same invoice is listed twice — enter one amount for each invoice');
         seen.add(inv.id);
         const a = money(x.amount, 'amount');
         if (!a) continue;

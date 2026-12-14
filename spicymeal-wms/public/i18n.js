@@ -2544,7 +2544,7 @@ const AR = {
   'Point at a branch for what its costs are made of; click it for its Profit & Loss.': 'أشر إلى فرع لترى مكوّنات تكاليفه، واضغط عليه لفتح الأرباح والخسائر للفرع.', 'Value issued per day': 'القيمة المصروفة يوميًا', 'Take off the control panel': 'أزلها من لوحة التحكم',
   'Pin to the control panel': 'ثبّتها في لوحة التحكم', 'Pinned to the top of the control panel': 'ثُبّتت في أعلى لوحة التحكم', 'Taken off the control panel': 'أُزيلت من لوحة التحكم',
   'Pinned': 'المثبّتة', 'Opened lately': 'فُتحت مؤخرًا', 'All screens': 'كل الشاشات',
-  // Change log action names
+  // Change log action names, and messages and screen texts added later
   'Accepted order changed': 'تعديل طلب مقبول', 'Account added to the chart': 'إضافة حساب إلى دليل الحسابات', 'Account in the chart changed': 'تعديل حساب في دليل الحسابات',
   'Bank account added': 'إضافة حساب بنكي', 'Bank account changed': 'تعديل حساب بنكي', 'Bank line booked': 'قيد حركة بنكية', 'Bank line booking undone': 'إلغاء قيد حركة بنكية',
   'Bank line brought back': 'إعادة حركة بنكية للمطابقة', 'Bank line matched': 'مطابقة حركة بنكية', 'Bank line set aside': 'تنحية حركة بنكية جانبًا', 'Bank match undone': 'إلغاء مطابقة بنكية',
@@ -2576,6 +2576,10 @@ const AR = {
   'Standing cost-center split changed': 'تعديل التوزيع الدائم على مراكز التكلفة', 'Supplier changed': 'تعديل مورد', 'Team added': 'إضافة فريق', 'Team changed': 'تعديل فريق',
   'Technician changed': 'تعديل فني', 'Temporary password issued': 'إصدار كلمة مرور مؤقتة', 'Transfer between branches': 'تحويل بين الفروع', 'User added': 'إضافة مستخدم', 'User changed': 'تعديل مستخدم',
   'VAT return cancelled': 'إلغاء إقرار ضريبي', 'VAT return period changed': 'تعديل فترة الإقرار الضريبي', 'WhatsApp settings changed': 'تعديل إعدادات واتساب', 'Write-off': 'إتلاف',
+  'The same invoice is listed twice — enter one amount for each invoice': 'الفاتورة نفسها مذكورة مرتين — أدخل مبلغًا واحدًا لكل فاتورة',
+  'The filing date cannot be before the period ends': 'لا يمكن أن يكون تاريخ التقديم قبل نهاية الفترة', 'The filing date cannot be in the future': 'لا يمكن أن يكون تاريخ التقديم في المستقبل',
+  'Save & mark as checked': 'حفظ وتحديد كمُدققة', 'Supplier invoice number': 'رقم فاتورة المورد', 'Stop number': 'رقم التوقف', 'Barcode': 'الباركود', 'Number of labels': 'عدد الملصقات',
+  'e.g. Pick up cups from ABC Food': 'مثال: استلام أكواب من ABC Food',
 };
 
 // Patterns with a variable part (item names etc.)
