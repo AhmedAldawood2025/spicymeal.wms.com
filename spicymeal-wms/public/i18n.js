@@ -2540,6 +2540,12 @@ const AR = {
   '{n} picked': 'تم اختيار {n}', 'Average': 'المتوسط', 'Copy total': 'انسخ المجموع',
   'Stop adding up': 'أوقف الجمع', 'Clear': 'مسح', 'Click numbers to add them up, or a column heading for the whole column.': 'اضغط على الأرقام لجمعها، أو على عنوان العمود لجمع العمود كله.',
   'Copied': 'تم النسخ', 'Click to copy': 'اضغط للنسخ', 'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
+  // tables (v28): several sort columns, hidden columns, pages, selected rows, export, cards on a phone
+  'Sort (Shift+click: sort by this column as well)': 'ترتيب (مع Shift: رتّب حسب هذا العمود أيضًا)', 'Sort by one more column as well': 'رتّب حسب عمود إضافي أيضًا', 'Sort by': 'ترتيب حسب',
+  'Columns': 'الأعمدة', 'Show or hide columns': 'إظهار الأعمدة أو إخفاؤها', 'Select': 'تحديد', 'Select rows to copy or export them': 'حدّد صفوفًا لنسخها أو تصديرها',
+  'Export': 'تصدير', 'Download this table as an Excel file': 'نزّل هذا الجدول كملف إكسل', 'Table': 'جدول',
+  '{n} selected': 'تم تحديد {n}', 'Select all': 'تحديد الكل', 'Select this row': 'حدّد هذا الصف', 'Copy': 'نسخ', 'Export selected': 'تصدير المحدد',
+  'Rows per page': 'عدد الصفوف في الصفحة', '{n}–{n} of {n}': '{n}–{n} من {n}', 'Previous page': 'الصفحة السابقة', 'Next page': 'الصفحة التالية',
   'Go to any screen, or do something': 'اذهب إلى أي شاشة أو نفّذ أمرًا', 'Find in the table on this screen': 'ابحث في جدول هذه الشاشة', 'Click a column heading': 'اضغط على عنوان عمود',
   'Sort by it — again for the other way, a third time for the first order': 'رتّب حسبه — مرة ثانية للعكس، ومرة ثالثة للترتيب الأصلي', 'Add up a number (or press Add up over the table)': 'اجمع رقمًا (أو اضغط «اجمع» فوق الجدول)', 'Close a window, stop adding up, clear the search': 'أغلق النافذة، أوقف الجمع، امسح البحث',
   'Save the open window': 'احفظ النافذة المفتوحة', 'Costs and expenses': 'التكاليف والمصروفات', 'Point at a month to see its numbers; click it to open its Profit & Loss.': 'أشر إلى شهر لترى أرقامه، واضغط عليه لفتح الأرباح والخسائر لذلك الشهر.',
@@ -2550,6 +2556,7 @@ const AR = {
   'Needs your attention': 'يحتاج انتباهك', 'Nothing needs your attention right now.': 'لا يوجد ما يحتاج انتباهك الآن.',
   // ── the launcher, the applications and the top bar (v28) ──
   'How to use this screen': 'طريقة استخدام هذه الشاشة',
+  'Skip to content': 'تخطَّ إلى المحتوى',
   'All applications': 'كل التطبيقات', 'Applications': 'التطبيقات', 'Favourites': 'المفضلة', 'Recent': 'الأخيرة', 'Screens': 'الشاشات',
   'Search applications and screens': 'ابحث في التطبيقات والشاشات', 'Change application': 'تغيير التطبيق',
   'Sections of this application': 'أقسام هذا التطبيق', 'Screens of this application': 'شاشات هذا التطبيق', 'Where you are': 'مكانك الآن',

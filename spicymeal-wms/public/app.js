@@ -460,6 +460,8 @@ async function liveCheck() {
   if (v === 'signed-out') { if (state.me) { state.me = null; renderLogin(); } return; }
   if (v && live.shown && v !== live.shown && canAutoRefresh()) router(true);
 }
+// keyboard users: the first Tab on any screen offers a jump past the bar and the tabs
+document.addEventListener('click', (e) => { if (e.target.closest('#skip')) $('#main')?.focus(); });
 function stampUpdated(main) {
   const h = main.querySelector('.page-head');
   if (!h || main.querySelector('.updated')) return;
@@ -682,12 +684,13 @@ function renderShell(path) {
   if (!$('.shell')) {
     peek.list = null; peek.base = null; document.body.classList.remove('peek-open'); // a new sign-in starts with nothing open beside a list
     $('#app').innerHTML = `<div class="shell">
+      <button type="button" class="skip" id="skip">Skip to content</button>
       <header class="hud" id="hud">
         <a class="hud-logo" href="#/panel" title="All applications" aria-label="All applications"><img src="/logo.png" alt=""><span class="hud-word" data-noi18n>SpicyMeal<small>ERP</small></span></a>
         <button type="button" class="hud-app" id="app-btn" aria-haspopup="menu" aria-expanded="false" title="Change application" hidden></button>
         <nav class="hud-crumb" id="crumb" aria-label="Where you are"></nav>
         <span class="grow"></span>
-        <button type="button" class="hud-search" id="quick1" data-quick aria-label="Go to…" title="Go to… (Ctrl K)">${icon('search')}<span>Search</span><kbd data-noi18n>Ctrl K</kbd></button>
+        <button type="button" class="hud-search" id="quick1" data-quick aria-label="Search" title="Go to… (Ctrl K)">${icon('search')}<span>Search</span><kbd data-noi18n>Ctrl K</kbd></button>
         <div class="hud-tools" id="hud-tools"></div>
         ${langSwitch()}
         <button type="button" class="hud-me" id="me-btn" aria-haspopup="menu" aria-expanded="false" aria-label="My account" title="My account"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(me.name))}</span></button>
@@ -695,7 +698,7 @@ function renderShell(path) {
         <i class="hud-load" aria-hidden="true"></i>
       </header>
       <nav class="rail" id="nav" aria-label="Screens of this application" hidden></nav>
-      <main class="main" id="main"></main>
+      <main class="main" id="main" tabindex="-1"></main>
     </div>`;
     const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; cm.reorder = null; location.hash = ''; renderLogin(); };
     $('#logout').onclick = out;

@@ -6,7 +6,7 @@
   body { background-image: none !important; }
 
   /* the frame and everything that only makes sense on a screen */
-  .hud, .rail, .pop-menu, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
+  .hud, .rail, .pop-menu, .skip, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
   .shell { display: block; }
   body.help-open .shell { margin: 0 !important; }
   /* an item open beside its list: the item is printed, not the list */
@@ -26,8 +26,6 @@
   .page-head .eyebrow::before { display: none; }
   .tbl-wrap { overflow: visible; }
   .t th { position: static; }
-  .t th.tt-s::after { content: none; }
-  .t td.tt-pk { background: none !important; box-shadow: none; }
   .stack > .card.filters { display: none; }
   .stack > .card.filters + .card { margin-top: 0; border-radius: var(--radius); }
   .badge { border: 1px solid #999; }

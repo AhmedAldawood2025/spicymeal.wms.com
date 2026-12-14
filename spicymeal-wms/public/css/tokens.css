@@ -29,7 +29,7 @@
   --p-red-500: #ec2f4a; --p-red-600: #e71937; --p-red-700: #c8102e; --p-red-800: #a50d27; --p-red-900: #7f0c20; --p-red-950: #46040f;
   /* metallic gold: the premium second accent, used sparingly */
   --p-gold-50: #fdfaf2; --p-gold-100: #f8f1df; --p-gold-200: #efe0b8; --p-gold-300: #e2c98a; --p-gold-400: #cfae5e;
-  --p-gold-500: #b8903a; --p-gold-600: #9a7528; --p-gold-700: #7a5a16; --p-gold-800: #5f4612; --p-gold-900: #4a370f;
+  --p-gold-500: #b08733; --p-gold-600: #9a7528; --p-gold-700: #7a5a16; --p-gold-800: #5f4612; --p-gold-900: #4a370f;
   /* amber: only for warnings */
   --p-amber-50: #fff8eb; --p-amber-100: #fdecc8; --p-amber-500: #c77700; --p-amber-700: #8f5300;
   /* neutral greys (kept under the old "stone" names that a few screens use) */
@@ -88,7 +88,7 @@
   --gold-dark: var(--p-gold-600);
   --gold-ink: var(--p-gold-700);     /* gold words on white or gold-soft */
   --gold-soft: var(--p-gold-100);
-  --gold-grad: linear-gradient(135deg, #c9a24a 0%, #ecd698 38%, #b8903a 64%, #8f6b1f 100%);
+  --gold-grad: linear-gradient(135deg, #c9a24a 0%, #ecd698 38%, #b08733 64%, #8f6b1f 100%);
   --navy: var(--p-navy-500); --navy-soft: #efedf8;
   --ok: #1a7f37; --ok-soft: #e9f6ec;
   --warn: var(--p-amber-700); --warn-soft: var(--p-amber-50);

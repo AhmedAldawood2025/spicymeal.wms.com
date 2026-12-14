@@ -346,9 +346,10 @@ table.sp-br tbody th { width: 15%; font-size: 11px; text-align: start; }
 .scan-view video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .scan-line { position: absolute; top: 50%; left: 8%; right: 8%; height: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: scanSweep 2.2s ease-in-out infinite alternate; }
 
-/* ───────── charts (charts.js): three tested colours; quiet grid; one tooltip per month ───────── */
-/* series: graphite, metallic gold, light grey — three clear steps of lightness, so they also read without colour */
-.viz { --s1: #1d1d1f; --s2: #b8903a; --s3: #b9b9bf; position: relative; margin: 0; }
+/* ───────── charts (charts.js): quiet grid; one tooltip per month ───────── */
+/* series in the brand's own colours: graphite and metallic gold for columns, red for the one line.
+   A column and a line differ by shape, and the line carries a white edge so it reads over any column. */
+.viz { --s1: var(--ink); --s2: var(--gold); --s3: var(--accent); position: relative; margin: 0; }
 .viz-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; color: var(--ink-2); font-size: var(--t-sm); }
 .viz-lg { display: inline-flex; align-items: center; gap: 7px; }
 .viz-key { display: inline-block; flex: none; background: var(--c); }
@@ -361,7 +362,7 @@ table.sp-br tbody th { width: 15%; font-size: 11px; text-align: start; }
 .viz-axis { stroke: var(--line-2); stroke-width: 1; shape-rendering: crispEdges; }
 .viz-tick, .viz-x { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .viz-end { fill: var(--ink); font-size: var(--t-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
-.viz-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 1px var(--panel)) drop-shadow(0 0 1px var(--panel)); }
 .viz-dot { stroke: var(--panel); stroke-width: 2; }
 .viz-band { fill: var(--ink); fill-opacity: .05; pointer-events: none; transition: opacity .15s, x .15s; }
 .viz-hit { fill: transparent; outline: none; }

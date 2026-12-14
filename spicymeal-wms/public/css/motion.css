@@ -23,9 +23,6 @@
 @keyframes skel { to { background-position: -200% 0; } }
 @keyframes scanSweep { from { transform: translateY(-36px); } to { transform: translateY(36px); } }
 @keyframes numBump { 12% { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--info) 12%, transparent); } }
-@keyframes ttPillIn { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } }
-@keyframes ttPillOut { to { opacity: 0; transform: translate(-50%, 10px) scale(.97); } }
-@keyframes ttFlash { 0% { background: color-mix(in srgb, var(--ok) 28%, transparent); } }
 @keyframes vizGrow { from { transform: scaleY(0); } }
 
 /* ───────── pop-ups, messages, panels ───────── */

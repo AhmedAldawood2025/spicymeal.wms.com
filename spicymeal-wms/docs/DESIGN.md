@@ -673,6 +673,29 @@ The owner's verdict on v26 was that it "still looks AI generated". A restaurant 
 - **Motion.** Short and plain: screens slide 12–18 px in about a fifth of a second (were 26–40 px, a third of a second), a screen arrives with a 4 px rise and no blur, the panel's boxes fade in one after another in a quarter of a second, a number that changed is shaded blue for a moment. Removed: the background drift, the clock's orbit, the coloured-letters flow, the card tilt and zoom, the gold pulse, the logo's turn on hover.
 - **Help guide** for the control panel rewritten to match; "Inventory card" became "next to Inventory". Arabic added for the two new lines.
 
+## 40. Premium redesign: applications, no sidebar, light only — v28.0
+
+The brief: an Apple-inspired premium enterprise look in SpicyMeal's own identity (red, white, black, metallic gold), with **no sidebar of any kind**, **light mode only**, English and Arabic, and no change to what the system does. Only the screens changed: no server route, table, calculation, permission or integration was touched, and the 77 server tests pass unchanged.
+
+**Decisions**
+
+- **Applications, not one long menu.** The 70 screens are sorted into applications in one catalogue, `APPS` in `public/launcher.js`: My Day, Orders & Delivery, Inventory, Purchasing, Production, Finance & Accounting (three sections: Statements, Bookkeeping, Closing), Payments, Maintenance, Reports, Staff Scheduling, Administration. The catalogue only *arranges* the list of screens the server already allows for the role (`NAV` / `navFor` in app.js, enforced again on every request), so an application or a screen a person may not open never appears. An application with one allowed screen takes that screen's name; a screen missing from the catalogue falls into "More", so nothing can be lost by a later change.
+- **Navigation without a sidebar** (desktop, tablet and phone use the same three parts; there is no drawer):
+  1. **Launcher** (`#/panel`, the first screen after signing in): the logo, a greeting with the Gregorian and Hijri date, a search box over applications and screens, **Favourites** (the star in the top bar), **Recent**, and one card per application. It shows no numbers or charts on purpose; each person's numbers are on **Overview** in My Day.
+  2. **Top bar**: logo (back to the launcher), the open application as a menu of all applications, the screen name with its favourite star, search (Ctrl K), notifications, new request, help, language, account.
+  3. **Tab row**: the screens of the open application on one line. Tabs that do not fit move under **More** (`railFit` measures the row; nothing scrolls sideways). Finance shows a section button first.
+- **Light only.** The dark colour set, the switch and the stored choice were removed (`<meta name="color-scheme" content="light only">`); there is no `[data-theme]` rule left.
+- **Brand colours as tokens** (`public/css/tokens.css`). Red is the red measured from the logo (`#e71937`) and is used for the one main action on a screen, the open tab and alerts — not for decoration. Black `#1d1d1f` carries text and charts. Metallic gold `#b8903a` appears sparingly: the favourite star, the ring round your initials, the second chart series. Greys and blue (focus ring, links) are neutral system colours. The logo file is used unchanged.
+- **Type.** Inter (variable, with optical sizes) for English and numbers, IBM Plex Sans Arabic for Arabic, both served by the system itself (SIL Open Font Licence, `public/fonts`). IBM Plex Sans Latin was removed.
+- **Components** (`components.css`): 34 px controls (40–44 px on phones), one red primary button per screen, pill badges with a dot, hairline cards without shadows, shadows only on things that float (menus, pop-ups, toasts). Required fields get a red asterisk automatically (`markRequired` in ui.js reads the `required` attribute, so no form had to be rewritten) and turn red after a wrong entry (`:user-invalid`). Pop-ups become bottom sheets on phones.
+- **Tables** (`tables.js`, `css/tables.css`): every table keeps find, sort and add-up, and gains sorting by several columns (Shift+click), a column chooser, pages (25 / 50 / 100 / all) on long lists, a select mode with copy and export of the chosen rows, export to Excel, and on phones each row becomes a small card with the column names beside the values.
+- **Motion.** 120–260 ms, one spring curve; menus and sheets grow from where they open, the tab underline slides, launcher cards rise once. Nothing bounces or spins, and `prefers-reduced-motion` turns it all off.
+- **Arabic.** Layout uses logical properties throughout, so the bar, menus, tab row and launcher mirror. New words were added to `i18n.js`; existing terms were kept. A lookup-order fault that left the second half of some "A — B" sentences in English was fixed.
+
+**What does not exist and was not invented:** a Sales screen (sales will come from LazyWait once that link is built — the books only carry a note saying so), Attendance, Payroll.
+
+**Checked:** every screen of every role (209 screen loads) in English, Arabic and at phone width with no error and no sideways scroll; picture sets at 1440, 820 and 390 px in both languages; pop-ups, forms, search, help and menus on desktop and phone; the new styles against 21st's design rules (no errors or warnings). The tour video on file still shows the earlier look; its script (`scripts/tour-video`) follows the new screens.
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.

@@ -311,7 +311,7 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
 * The **?** button at the top of every screen (or the **?** key / F1 on a keyboard) opens the steps for that
   screen, written for the person's role, in English or Arabic. **Show me** scrolls to the button or box a step
   talks about and makes it glow. **Ask someone about this screen** starts a request with a link to the screen.
-* **User manual** (menu footer, or the menu under your name on a phone) lists every screen of your role with
+* **User manual** (in the menu under your name) lists every screen of your role with
   its steps, with a search box and **Print** — useful for training new staff.
 * The text is written in `help-src/` (one file per group of screens, English and Arabic side by side).
   After changing it, run `npm run build:help`; it writes one file per role into `public/help/` and reports
@@ -319,34 +319,42 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
 
 ## Look and feel
 
-* **Dark colours** — the moon / sun button (beside the bell on a computer, in the menu under your name on a
-  phone). Until someone picks, the system follows the phone or computer setting. The choice is kept on that
-  device. Printing is always in light colours.
+* **Applications, no side menu** — after signing in you land on **Home**: the logo, a search box, your
+  favourites and recent screens, and one card for each application you may open (My Day, Orders & Delivery,
+  Inventory, Purchasing, Production, Finance & Accounting, Payments, Maintenance, Reports, Staff Scheduling,
+  Administration — only the ones your role allows). Inside an application its screens are a row of tabs under
+  the top bar; what does not fit is under **More**, and Finance has a button to change section. The name of
+  the open application in the top bar is a menu of all applications; the logo brings you back to Home. The
+  same three parts are used on a computer, a tablet and a phone. There is no side menu and no drawer.
+* **Light colours only** — one light look, in the brand's red, white, black and a little metallic gold.
 * **Go to…** (Ctrl K / ⌘ K) — type a few letters to jump to any screen of your menu, start a request, change
-  the language or the colours, or open Help.
+  the language, or open Help.
 * **Smooth changes** — screens glide into each other: forward when you open something (a list → one item),
   back when you return, a soft cross-fade when the same screen is drawn again (after saving, another month).
   The top bar and the row of screens stay still. A screen that is ready quickly arrives finished, with no grey
-  placeholders; a slower one shows them and fills them in. Pop-ups fade away when closed, the light / dark
-  button spreads the new colours in a circle from where you pressed, and a number on a tile that changes while
+  placeholders; a slower one shows them and fills them in. Pop-ups fade away when closed (on a phone they
+  are sheets from the bottom), and a number on a tile that changes while
   you look (the screens that refresh themselves) moves to its new value and glows for a moment. The big
   numbers on summary tiles count up when a screen opens. People who switched off animations on their device
   get none of this; browsers without the gliding feature simply change screens as before.
 * **Tables, on every screen** — tap a column heading to sort by it (again for the other way, a third time for
-  the first order); long tables have a **Find in this table** box; **Add up** (or Ctrl+click a number) picks
-  numbers or a whole column and shows how many, the total and the average at the bottom. Reference codes copy
-  with a click, and **/** jumps to the find box. Nothing here changes saved data.
+  the first order); hold Shift and tap a second heading to sort by both. Long tables have a **Find in this
+  table** box and are shown in pages (25, 50, 100 or all). **Columns** hides or shows columns, **Select**
+  ticks rows to copy or export just those, and **Export** saves what is on screen as an Excel file.
+  **Add up** (or Ctrl+click a number) picks numbers or a whole column and shows how many, the total and the
+  average at the bottom. Reference codes copy with a click, and **/** jumps to the find box. On a phone each
+  row is shown as a small card with the column names beside the values. Nothing here changes saved data.
 * **Charts you can point at** — the Books Dashboard (last 12 months), Profit & Loss month by month or branch
   by branch, Branch Results and the Dashboard. Point at (or tap) a month for its numbers; click it to open it.
   The same numbers are always in the table under the chart.
-* **Pinned and recent screens** — the star next to a screen's name in the top bar pins it to the top of the
-  control panel; Go to… lists pinned and recently opened screens first. Kept on that device only.
+* **Favourites and recent screens** — the star next to a screen's name in the top bar keeps it under
+  **Favourites** on Home; Home and Go to… also list the screens you opened recently. Kept on that device only.
 * **Keyboard shortcuts** — listed in the account menu and in Go to….
 
 ## Arabic / English
 
 Every screen is available in Arabic (right-to-left) and English. Each user picks a language with the
-**العربية / English** button (sign-in page, sidebar, or the top bar on phones). The choice is saved
+**العربية / English** button (sign-in page, the top bar, or the menu under your name on a phone). The choice is saved
 for that user, so it follows them to any device. The translations are in `public/i18n.js`; item,
 branch and people names are shown as entered.
 

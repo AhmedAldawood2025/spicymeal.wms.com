@@ -82,7 +82,6 @@ a.tile:hover::after { opacity: .7; transform: translateX(2px) rotate(45deg); }
 .btn.is-busy { position: relative; color: transparent !important; pointer-events: none; }
 .btn.is-busy::after { content: ""; position: absolute; width: 16px; height: 16px; border: 2px solid #fff; border-color: #fff #fff transparent transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 .btn:not(.primary).is-busy::after { border-color: var(--ink-2) var(--ink-2) transparent transparent; }
-.btn.tt-add[aria-pressed="true"] { background: var(--info); border-color: var(--info); color: #fff; }
 
 /* ───────── fields ───────── */
 label.f, div.f { display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: var(--t-sm); font-weight: 500; }
@@ -254,43 +253,8 @@ table.t { width: 100%; border-collapse: collapse; }
 .t td a:not(.btn):hover { color: var(--info); text-decoration-color: currentColor; }
 .iname { font-weight: 500; }
 
-/* the tool bar of a table (tables.js): find, count, add up */
-.tt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.stack > .tt, .tt:first-child { border-radius: var(--radius) var(--radius) 0 0; }
-.tt-find { position: relative; display: flex; align-items: center; flex: 1 1 220px; max-width: 340px; }
-.tt-find svg { position: absolute; inset-inline-start: 10px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.tt-find .input { width: 100%; height: 32px; padding-inline-start: 33px; border-radius: var(--r-sm); background: var(--panel-2); }
-.tt-count { color: var(--ink-3); font-size: var(--t-sm); }
-.tt-add svg { width: 15px; height: 15px; }
-.t th.tt-s { cursor: pointer; user-select: none; transition: color var(--dur-1), background-color var(--dur-1); }
-.t th.tt-s:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, var(--head)); }
-.t th.tt-s:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.t th.tt-s::after { content: "↕"; display: inline-block; width: 1em; margin-inline-start: 4px; font-size: 10px; opacity: 0; transition: opacity var(--dur-1); }
-.t th.tt-s:hover::after { opacity: .45; }
-.t th.tt-s[aria-sort="ascending"]::after { content: "▲"; opacity: 1; color: var(--accent); }
-.t th.tt-s[aria-sort="descending"]::after { content: "▼"; opacity: 1; color: var(--accent); }
-.t th.tt-s[aria-sort] { color: var(--ink); }
-table.tt-finding tr.total, table.tt-finding tfoot { display: none; }
-body.tt-adding .t td.tt-n { cursor: cell; }
-body.tt-adding .t td.tt-n:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--info) 55%, transparent); }
-body.tt-adding .t thead th { cursor: cell; }
-.t td.tt-pk { background: var(--info-soft) !important; box-shadow: inset 0 0 0 2px var(--info); color: var(--ink); }
-.tt-pill { position: fixed; z-index: 55; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-lg); animation: ttPillIn var(--dur-2) var(--ease-out); }
-[dir="rtl"] .tt-pill { padding: 8px 16px 8px 8px; }
-.tt-pill.out { animation: ttPillOut var(--dur-2) forwards; }
-.tt-pill-n { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; }
-.tt-pill-n svg { width: 16px; height: 16px; flex: none; color: var(--info); }
-.tt-pill-v { display: inline-flex; flex-direction: column; line-height: 1.1; }
-.tt-pill-v small { color: var(--ink-3); font-size: var(--t-2xs); font-weight: 500; }
-.tt-pill-v b { direction: ltr; unicode-bidi: isolate; font-size: var(--t-md); font-variant-numeric: tabular-nums; }
-.tt-x { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--sunk); color: var(--ink-2); cursor: pointer; }
-.tt-x:hover { background: var(--line); color: var(--ink); }
-.tt-x svg { width: 15px; height: 15px; }
-.tt-copy { cursor: copy; border-radius: 4px; transition: background-color var(--dur-2); }
-.tt-copy:hover { background: var(--gold-tint); }
-.tt-copy.flash { animation: ttFlash .6s; }
+/* the tool bar and powers of a table (find, sort, columns, pages, select, add up, export) are in tables.css */
 .kbd-list td:first-child { width: 1%; white-space: nowrap; }
-@media (max-width: 860px) { .tt { padding: 8px 10px; } .tt-find { max-width: none; } .tt-pill { gap: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } }
 
 /* ───────── the tool bar of a screen ─────────
    Filters sit in a quiet band. When the table's card follows straight after, the two join into one
