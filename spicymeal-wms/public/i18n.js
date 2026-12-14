@@ -2549,6 +2549,7 @@ const AR = {
   'Pinned': 'المثبّتة', 'Opened lately': 'فُتحت مؤخرًا', 'All screens': 'كل الشاشات',
   'Needs your attention': 'يحتاج انتباهك', 'Nothing needs your attention right now.': 'لا يوجد ما يحتاج انتباهك الآن.',
   // ── the launcher, the applications and the top bar (v28) ──
+  'How to use this screen': 'طريقة استخدام هذه الشاشة',
   'All applications': 'كل التطبيقات', 'Applications': 'التطبيقات', 'Favourites': 'المفضلة', 'Recent': 'الأخيرة', 'Screens': 'الشاشات',
   'Search applications and screens': 'ابحث في التطبيقات والشاشات', 'Change application': 'تغيير التطبيق',
   'Sections of this application': 'أقسام هذا التطبيق', 'Screens of this application': 'شاشات هذا التطبيق', 'Where you are': 'مكانك الآن',
@@ -2814,6 +2815,12 @@ function look(k) {
   const nums = [];
   const tpl = k.replace(/\d+(?:[.,]\d+)*/g, (m) => { nums.push(m); return '{n}'; });
   if (nums.length && Object.prototype.hasOwnProperty.call(AR, tpl)) { let i = 0; return AR[tpl].replace(/\{n\}/g, () => nums[i++] ?? ''); }
+  // "A — B" where both halves are known: before the rules, so a rule that cuts at a full stop cannot split B in two
+  for (const sep of [' — ', ' · ']) {
+    if (!k.includes(sep)) continue;
+    const whole = k.split(sep).map((p) => look(p.trim()));
+    if (whole.every((o) => o != null)) return whole.join(sep);
+  }
   for (const [re, fn] of AR_RULES) { const m = k.match(re); if (m) return fn(m); }
   const em = k.match(/^([^\sA-Za-z0-9"'(+#…]+)\s+(.+)$/); // emoji / symbol prefix
   if (em) { const v = look(em[2]); if (v != null) return em[1] + ' ' + v; }

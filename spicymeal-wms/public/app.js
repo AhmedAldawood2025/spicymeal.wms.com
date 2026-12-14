@@ -116,8 +116,6 @@ const ICON = {
   expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
-  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -649,7 +647,8 @@ function meMenu() {
     <a role="menuitem" href="#/panel">${icon('grid')}<span>All applications</span></a>
     <a role="menuitem" href="#/account">${icon('lock')}<span>Password</span></a>
     <a role="menuitem" href="#/notifications">${icon('bell')}<span>Notifications</span></a>
-    <a role="menuitem" href="#/help">${icon('help')}<span>User manual</span></a>
+    <button type="button" role="menuitem" data-help>${icon('help')}<span>How to use this screen</span></button>
+    <a role="menuitem" href="#/help">${icon('file')}<span>User manual</span></a>
     <button type="button" role="menuitem" data-quick>${icon('search')}<span>Go to…</span></button>
     <button type="button" role="menuitem" id="me-keys">${icon('keys')}<span>Keyboard shortcuts</span></button>
     <button type="button" role="menuitem" data-lang-switch data-noi18n>${icon('globe')}<span>${LANG === 'ar' ? 'English' : 'العربية'}</span></button>
@@ -658,7 +657,7 @@ function meMenu() {
   btn.setAttribute('aria-expanded', 'true');
   $('#me-keys', m).onclick = () => { closeMeMenu(); ttShortcuts(); };
   $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
-  m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch]')) closeMeMenu(); });
+  m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch], [data-help]')) closeMeMenu(); });
   m.querySelector('a').focus();
 }
 function closeMeMenu() {

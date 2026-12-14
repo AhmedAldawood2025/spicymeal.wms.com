@@ -1,4 +1,7 @@
-# Tour video (the new look, v26)
+# Tour video
+
+The script follows the v28 screens (application launcher, top bar, tabs; light only). The video file made earlier
+shows the older look: record again to get one of the new look.
 
 Records the five-minute tour of SpicyMeal ERP: about 3½ minutes in English (desktop, then a driver on a phone)
 and 1½ minutes in Arabic, with captions on screen and no sound.

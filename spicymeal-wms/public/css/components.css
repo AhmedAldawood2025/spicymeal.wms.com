@@ -110,7 +110,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); width: 1
 .mini-sel, .mini-num { height: 30px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--panel); font-size: 13px; }
 .mini-sel { padding: 0 6px; }
 .mini-num { width: 54px; text-align: center; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px var(--sp-4); }
+/* align-items: end keeps the controls of one row on one line when a neighbour's label wraps */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px var(--sp-4); align-items: end; }
 .form-grid .full { grid-column: 1 / -1; }
 .chk { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 12px; cursor: pointer; }
 fieldset.kinds, .sc-fs { border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 12px 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -303,7 +304,7 @@ body.tt-adding .t thead th { cursor: cell; }
 .stack > .card.filters + .card > :first-child { border-start-start-radius: 0 !important; border-start-end-radius: 0 !important; }
 
 /* the bar of buttons that stays at the bottom while the page scrolls */
-.actionbar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-4); padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); box-shadow: var(--sh-md), 0 0 0 1px rgba(0, 0, 0, .06); }
+.actionbar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-4); padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); box-shadow: var(--sh-md), 0 0 0 1px var(--edge); }
 @media (max-width: 860px) {
   .actionbar { bottom: env(safe-area-inset-bottom, 0px); gap: var(--sp-2); padding: 8px 10px; }
   .actionbar > .grow { flex: 1 0 100%; }
@@ -314,7 +315,7 @@ body.tt-adding .t thead th { cursor: cell; }
 .modal-bg, .modal-bye { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--scrim); }
 .modal-bg { animation: fade var(--dur-2); }
 .modal-bye { pointer-events: none; animation: vtFadeOut .2s ease-in forwards; }
-.modal { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 88vh; background: var(--panel); border-radius: var(--r-xl); box-shadow: var(--sh-xl), 0 0 0 1px rgba(0, 0, 0, .05); animation: modalIn .28s var(--ease-spring); }
+.modal { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 88vh; background: var(--panel); border-radius: var(--r-xl); box-shadow: var(--sh-xl), 0 0 0 1px var(--edge); animation: modalIn .28s var(--ease-spring); }
 .modal-bye .modal { animation: modalOut .18s var(--ease-in) forwards; }
 .modal.wide { width: min(740px, 100%); }
 .modal h3 { margin: 0; padding: 20px 24px 0; font-size: var(--t-lg); font-weight: 600; letter-spacing: var(--track-snug); }
@@ -459,4 +460,16 @@ li.miss .ck { background: var(--bad-soft); color: var(--bad); }
   .tile .v { font-size: 20px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile.money-t .v { font-size: clamp(15px, 10.5cqi, 20px); }
+}
+@media (max-width: 640px) {
+  /* page header: the title, then the "updated" line, then the buttons sharing one tidy row */
+  .page-head { gap: var(--sp-3); }
+  .page-head > div:first-child { flex-basis: 100%; }
+  .page-head > .row { inline-size: 100%; flex-wrap: wrap; }
+  .page-head > .row:empty { display: none; }
+  .page-head > .row > .updated:not(:only-child) { flex: 1 0 100%; padding-inline-end: 0; margin-inline-end: 0; border-inline-end: 0; }
+  .page-head > .row > :is(button, a.btn, .btn):not(.link, .ghost, .icon-btn) { flex: 1 1 0; min-inline-size: max-content; justify-content: center; }
+  .filters > :is(input, select), .filters > label.f { flex: 1 1 140px; min-inline-size: 0; }
+  /* a line of words with buttons beside it: the words take the first line, the buttons the next */
+  .card-b.row > .grow:not(:empty, input, select) { flex: 1 1 100%; }
 }

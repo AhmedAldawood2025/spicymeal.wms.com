@@ -103,6 +103,7 @@
   --shadow-lg: var(--sh-lg);
   --glass: rgba(255, 255, 255, .8);  /* the top bar only: white, a little see-through */
   --glass-line: rgba(0, 0, 0, .08);
+  --edge: rgba(0, 0, 0, .06);                 /* the hairline drawn round a floating panel, as a 1px shadow */
   --brand-grad: var(--accent);       /* kept as names so older rules still work: no gradients */
   --warm-grad: var(--accent);
 

@@ -35,7 +35,7 @@
 .app-card { position: relative; display: flex; flex-direction: column; gap: 14px; min-height: 156px; padding: 20px; border-radius: 18px; background: var(--sunk); color: var(--ink); text-decoration: none; transition: background-color var(--dur-2), box-shadow var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
 .app-card:hover, .app-card:focus-visible { background: var(--panel); box-shadow: var(--sh-md), 0 0 0 1px var(--line); transform: translateY(-2px); }
 .app-card:active { transform: translateY(0) scale(.99); transition-duration: var(--dur-1); }
-.app-ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, .05), var(--sh-xs); transition: color var(--dur-2), background-color var(--dur-2), box-shadow var(--dur-2); }
+.app-ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), var(--sh-xs); transition: color var(--dur-2), background-color var(--dur-2), box-shadow var(--dur-2); }
 .app-ic svg { width: 22px; height: 22px; stroke-width: 1.7; }
 .app-card:hover .app-ic, .app-card:focus-visible .app-ic { background: var(--sunk); box-shadow: none; color: var(--accent); }
 .app-ic.sm { width: 32px; height: 32px; border-radius: 9px; background: var(--sunk); box-shadow: none; color: var(--ink-2); }
@@ -66,6 +66,8 @@
 .lx-in .lx-hero > :nth-child(4) { animation-delay: 120ms; }
 .lx-in .lx-sec { animation: lxUp .5s var(--ease-out) 160ms backwards; }
 .lx-in .app-card { animation: lxUp .45s var(--ease-out) backwards; animation-delay: calc(180ms + var(--i, 0) * 28ms); }
+/* search results answer the typing at once: no entrance */
+.lx-in #lx-found .lx-sec, .lx-in #lx-found .app-card { animation: none; }
 @media (max-width: 640px) {
   .lx-hero { padding: 8px 0 24px; }
   .lx-logo { width: 54px; margin-bottom: 14px; }
@@ -345,7 +347,8 @@ table.sp-br tbody th { width: 15%; font-size: 11px; text-align: start; }
 .scan-line { position: absolute; top: 50%; left: 8%; right: 8%; height: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: scanSweep 2.2s ease-in-out infinite alternate; }
 
 /* ───────── charts (charts.js): three tested colours; quiet grid; one tooltip per month ───────── */
-.viz { --s1: #257de0; --s2: #f47230; --s3: #00b894; position: relative; margin: 0; }
+/* series: graphite, metallic gold, light grey — three clear steps of lightness, so they also read without colour */
+.viz { --s1: #1d1d1f; --s2: #b8903a; --s3: #b9b9bf; position: relative; margin: 0; }
 .viz-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; color: var(--ink-2); font-size: var(--t-sm); }
 .viz-lg { display: inline-flex; align-items: center; gap: 7px; }
 .viz-key { display: inline-block; flex: none; background: var(--c); }
