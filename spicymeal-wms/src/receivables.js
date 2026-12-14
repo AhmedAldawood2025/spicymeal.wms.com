@@ -222,9 +222,12 @@ function addReceipt(db, user, body) {
     let left = amount;
     const ins = db.prepare('INSERT INTO cust_allocations (receipt_id, invoice_id, amount_h) VALUES (?,?,?)');
     if (Array.isArray(body.allocations) && body.allocations.length) {
+      const seen = new Set();
       for (const x of body.allocations) {
         const inv = db.prepare("SELECT * FROM cust_invoices WHERE id=? AND customer_id=? AND kind='INVOICE' AND status='ISSUED'").get(id(x.invoice_id, 'invoice'), c.id);
         if (!inv) throw bad('Invoice not found for this customer');
+        if (seen.has(inv.id)) throw bad(`${inv.number} is listed twice — enter one amount for each invoice`);
+        seen.add(inv.id);
         const a = money(x.amount, 'amount');
         if (!a) continue;
         if (a > open(inv).open_h) throw conflict(`More than is owed on ${inv.number}`);
