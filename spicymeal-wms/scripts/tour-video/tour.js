@@ -1,0 +1,345 @@
+'use strict';
+// SpicyMeal ERP — the new look (v26). Records the tour video in three parts: en (desktop, English),
+// phone (driver, English) and ar (desktop, Arabic), on a COPY of the demo database (TEST data only).
+// See README.md in this folder. Needs Playwright with Chromium (not a dependency of the system).
+//   DEMO_PW=<demo password> node tour.js <copy-of-demo.db> <outdir> [en phone ar]
+// Each person's language is saved on the server, so record "ar" on its own fresh copy of the demo database.
+const fs = require('fs'), path = require('path');
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const { createServer } = require(path.join(__dirname, '..', '..', 'src', 'server.js'));
+const [dbFile, outDir, ...only] = process.argv.slice(2);
+const PW = process.env.DEMO_PW;
+if (!dbFile || !outDir || !PW) { console.error('Usage: DEMO_PW=<demo password> node tour.js <copy-of-demo.db> <outdir> [en phone ar]'); process.exit(1); }
+if (path.resolve(dbFile).startsWith(path.resolve(__dirname, '..', '..', 'data') + path.sep)) { console.error('Use a copy of the demo database, never the real one in data/.'); process.exit(1); }
+const want = (k) => !only.length || only.includes(k);
+
+// ── overlay: caption, title card, pointer, spotlight (put into every page) ──
+const INIT = ({ lang, theme }) => {
+  try { if (!sessionStorage.__t) { localStorage.setItem('wms_lang', lang); localStorage.setItem('wms_theme', theme); localStorage.setItem('wms_help_seen', '1'); sessionStorage.__t = '1'; } } catch { /* */ }
+  const css = `
+  #__tour{direction:ltr;position:fixed;inset:0;pointer-events:none;z-index:2147483647;font-family:"SM Inter","SM Plex Arabic",system-ui,sans-serif}
+  #__cur{position:fixed;left:0;top:0;opacity:0;transition:opacity .3s}
+  #__cur svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+  @media (pointer: coarse){#__cur{display:none}}
+  .__rip{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #f6b823;animation:__rip .6s ease-out forwards}
+  @keyframes __rip{from{transform:scale(.25);opacity:1}to{transform:scale(1.5);opacity:0}}
+  .__spot{position:fixed;border:3px solid #f6b823;border-radius:14px;box-shadow:0 0 0 6px rgba(246,184,35,.22),0 10px 30px rgba(246,184,35,.25);animation:__spot var(--d,2.4s) ease forwards}
+  @keyframes __spot{0%{opacity:0;transform:scale(1.04)}14%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
+  #__cap{position:fixed;inset-inline-start:24px;bottom:24px;max-width:640px;padding:13px 20px 15px;border-radius:16px;background:rgba(26,17,15,.9);backdrop-filter:blur(10px);color:#fff;box-shadow:0 16px 44px rgba(0,0,0,.38);border-inline-start:4px solid #f6b823;opacity:0;transform:translateY(16px);transition:opacity .35s ease,transform .35s ease}
+  #__cap.on{opacity:1;transform:none}
+  #__cap i{font-style:normal;display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#f6b823;margin-bottom:3px}
+  #__cap b{display:block;font-family:"SM Jakarta","SM Inter","SM Plex Arabic",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+  #__cap span{display:block;margin-top:4px;font-size:15.5px;line-height:1.45;color:#eadfd8}
+  #__cap span:empty{display:none}
+  #__card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(1100px 680px at 30% 18%,#c8102e 0%,#7a0b1e 46%,#1b100d 100%);color:#fff;opacity:0;transition:opacity .45s ease}
+  #__card.on{opacity:1}
+  #__card img{width:112px;height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35));margin-bottom:12px}
+  #__card i{font-style:normal;font-size:15px;font-weight:700;letter-spacing:.3em;color:#f6b823;text-transform:uppercase}
+  #__card b{display:block;font-family:"SM Jakarta","SM Inter","SM Plex Arabic",sans-serif;font-size:64px;font-weight:800;letter-spacing:-.03em;margin:8px 0 14px;line-height:1.1}
+  #__card span{display:block;font-size:21px;color:#f5e8e1;max-width:820px;line-height:1.55;white-space:pre-line}
+  #__card.on img,#__card.on i{animation:__up .7s cubic-bezier(.2,.8,.2,1) both}
+  #__card.on b{animation:__up .7s .08s cubic-bezier(.2,.8,.2,1) both}
+  #__card.on span{animation:__up .7s .18s cubic-bezier(.2,.8,.2,1) both}
+  #__tour.__ar #__cap,#__tour.__ar #__card{direction:rtl;font-family:"SM Plex Arabic","SM Inter",sans-serif}
+  #__tour.__ar #__cap b,#__tour.__ar #__card b{font-family:"SM Plex Arabic","SM Jakarta",sans-serif;letter-spacing:0}
+  #__tour.__ar #__cap i,#__tour.__ar #__card i{letter-spacing:0;font-size:13.5px}
+  #__tour.__ar #__cap span{font-size:16.5px;line-height:1.6}
+  @keyframes __up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}`;
+  const mount = () => {
+    if (document.getElementById('__tour')) return;
+    const st = document.createElement('style'); st.textContent = css; document.documentElement.appendChild(st);
+    const root = document.createElement('div'); root.id = '__tour'; root.setAttribute('data-noi18n', ''); if (lang === 'ar') root.className = '__ar';
+    root.innerHTML = '<div id="__card"><img src="/logo.png" alt=""><i></i><b></b><span></span></div><div id="__cap"><i></i><b></b><span></span></div>'
+      + '<div id="__cur"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 2.5l14 10.2-6.6 1.2-3.6 6.4z" fill="#141010" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg></div>';
+    document.documentElement.appendChild(root);
+    const cur = root.querySelector('#__cur');
+    const put = (x, y) => { cur.style.transform = `translate(${x - 4}px, ${y - 2}px)`; cur.style.opacity = 1; try { sessionStorage.__xy = x + ',' + y; } catch { /* */ } };
+    try { const [x, y] = (sessionStorage.__xy || '').split(',').map(Number); if (x) put(x, y); } catch { /* */ }
+    addEventListener('mousemove', (e) => put(e.clientX, e.clientY), true);
+    addEventListener('pointerdown', (e) => { const r = document.createElement('div'); r.className = '__rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; root.appendChild(r); setTimeout(() => r.remove(), 700); }, true);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  const set = (el, k, t, s) => { el.querySelector('i').textContent = k || ''; el.querySelector('b').textContent = t || ''; el.querySelector('span').textContent = s || ''; };
+  window.__cap = (k, t, s) => {
+    const c = document.getElementById('__cap'); if (!c) return;
+    if (c.classList.contains('on')) { c.classList.remove('on'); setTimeout(() => { set(c, k, t, s); c.classList.add('on'); }, 260); } else { set(c, k, t, s); requestAnimationFrame(() => c.classList.add('on')); }
+  };
+  window.__capOff = () => document.getElementById('__cap')?.classList.remove('on');
+  window.__card = (k, t, s) => { const c = document.getElementById('__card'); set(c, k, t, s); c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); };
+  window.__cardOff = () => document.getElementById('__card')?.classList.remove('on');
+  window.__spot = (sel, ms) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length); if (!e) return false;
+    const r = e.getBoundingClientRect(), s = document.createElement('div'); s.className = '__spot';
+    Object.assign(s.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px', '--d': ms + 'ms' });
+    document.getElementById('__tour').appendChild(s); setTimeout(() => s.remove(), ms + 50); return true;
+  };
+};
+
+(async () => {
+  const { server } = createServer({ dbFile }); await new Promise((r) => server.listen(0, r));
+  const B = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  const errs = [];
+  fs.mkdirSync(outDir, { recursive: true });
+
+  async function record(name, opts, init, body) {
+    const dir = path.join(outDir, name); fs.rmSync(dir, { recursive: true, force: true });
+    const ctx = await browser.newContext({ ...opts, recordVideo: { dir, size: opts.viewport } });
+    await ctx.addInitScript(INIT, init);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(name + ': ' + e.message));
+    p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push(name + ' console: ' + m.text()); });
+    p.on('dialog', (d) => d.accept());
+    const t0 = Date.now(); const log = [];
+    const h = helpers(p, (s) => log.push(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}  ${s}`), name);
+    await body(h);
+    const v = await p.video().path(); await ctx.close();
+    fs.renameSync(v, path.join(outDir, name + '.webm'));
+    console.log(`── ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`); console.log(log.join('\n'));
+  }
+
+  function helpers(p, mark, name) {
+    const sleep = (ms) => p.waitForTimeout(ms);
+    const cap = async (k, t, s, hold = 0) => { mark(t); await p.evaluate(([a, b, c]) => window.__cap(a, b, c), [k, t, s]); if (hold) await sleep(hold); };
+    const capOff = () => p.evaluate(() => window.__capOff());
+    const card = async (k, t, s) => { mark('CARD ' + t); await p.evaluate(([a, b, c]) => window.__card(a, b, c), [k, t, s]); };
+    const cardOff = () => p.evaluate(() => window.__cardOff());
+    const spot = async (sel, ms = 2400) => { const ok = await p.evaluate(([s, m]) => window.__spot(s, m), [sel, ms]); if (!ok) mark('!! no spot ' + sel); return ok; };
+    const glide = (x, y, steps = 22) => p.mouse.move(x, y, { steps });
+    const settle = async (extra = 350) => {
+      await p.waitForFunction(() => { const h = document.getElementById('hud'); return document.getElementById('main') && !(h && h.classList.contains('busy')) && !document.querySelector('.portal'); }, null, { timeout: 9000 }).catch(() => {});
+      if (await p.locator('.quick-bg').count()) { mark('!! closing stray Go to'); await p.keyboard.press('Escape'); }
+      await sleep(extra);
+    };
+    const vis = (sel) => p.locator(sel).filter({ visible: true }).first();
+    let dbg = 0; const shot = async (n) => { if (process.env.DBG) await p.screenshot({ path: `${outDir}/dbg-${name}-${String(++dbg).padStart(3, '0')}-${n}.png` }); };
+    const tap = async (loc, hold = 160) => {
+      if (!(await loc.count())) { mark('!! nothing to tap'); return false; }
+      await loc.evaluate((e) => e.scrollIntoView({ block: 'nearest', behavior: 'smooth' })).catch(() => {}); await sleep(250);
+      let bb = null;
+      for (let i = 0; i < 25; i++) { const a = await loc.boundingBox(); await sleep(70); const b = await loc.boundingBox(); if (a && b && a.x === b.x && a.y === b.y) { bb = b; break; } }
+      if (!bb) { mark('!! no box'); return false; }
+      const x = bb.x + Math.min(bb.width / 2, 60 + bb.width / 4), y = bb.y + bb.height / 2;
+      await glide(x, y, 16); await sleep(hold); await shot('tap'); await p.mouse.click(x, y); return true;
+    };
+    const leaveGuard = async () => { const ok = await p.waitForSelector('.modal .btn.danger', { timeout: 1000 }).catch(() => null); if (ok) { mark('leave guard'); await sleep(500); await tap(vis('.modal .btn.danger'), 150); } };
+    const onPanel = () => p.evaluate(() => document.body.classList.contains('on-panel'));
+    const go = async (hash, extra) => {
+      if (await p.evaluate(() => window.scrollY > 0)) await top(450);
+      for (const s of [`#nav a[href="${hash}"]`, `#main a.mod[href="${hash}"]`]) {
+        const l = vis(s); if (await l.count()) { await tap(l); await leaveGuard(); await settle(extra); await shot('go'); return; }
+      }
+      if (!(await onPanel()) && await vis('#deck-btn').count()) {
+        await tap(vis('#deck-btn')); await leaveGuard(); await settle(650);
+        const l = vis(`#main a.mod[href="${hash}"]`); if (await l.count()) { await tap(l); await settle(extra); await shot('go'); return; }
+      }
+      mark('(typed address ' + hash + ')');
+      await p.evaluate((x) => { location.hash = x; }, hash); await settle(extra); await shot('go');
+    };
+    const scroll = async (y, ms = 900) => { await p.evaluate((d) => window.scrollBy({ top: d, behavior: 'smooth' }), y); await sleep(ms); };
+    const top = async (ms = 500) => { await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await sleep(ms); };
+    const sweep = async (sel, n = 3, ms = 260) => {
+      const items = p.locator(sel).filter({ visible: true }); const c = Math.min(n, await items.count());
+      for (let i = 0; i < c; i++) { const bb = await items.nth(i).boundingBox(); if (!bb || bb.y > 760 || bb.y < 70) continue; await glide(bb.x + bb.width * 0.45, bb.y + bb.height / 2, 14); await sleep(ms); }
+    };
+    // open a row of the list beside it (wide screens)
+    const openBeside = async (sel, extra = 500) => {
+      const ok = await tap(vis(sel)); if (!ok) return false;
+      const r = await p.waitForSelector('#peek .peek-body #main', { timeout: 8000 }).catch(() => null);
+      if (!r) mark('!! no side panel'); await settle(extra); await shot('peek'); return !!r;
+    };
+    const peekBtn = async (k, extra = 450) => { await tap(vis(`#peek [data-peek-${k}]`), 220); await settle(extra); await shot('peek-' + k); };
+    const signIn = async (u, typed) => {
+      await p.waitForSelector('[name=email]');
+      if (typed) { await tap(vis('[name=email]'), 120); await p.keyboard.type(u, { delay: 75 }); await tap(vis('[name=password]'), 100); await p.keyboard.type(PW, { delay: 28 }); await tap(vis('button.primary'), 200); }
+      else { await p.fill('[name=email]', u); await p.fill('[name=password]', PW); await p.click('button.primary'); }
+      await p.waitForSelector('a.mod', { timeout: 15000 }); await settle(300);
+    };
+    const switchTo = async (u, k, t, s, hold = 1500) => {
+      await card(k, t, s); await sleep(600);
+      await p.evaluate(() => document.getElementById('logout')?.click());
+      await p.waitForSelector('[name=email]'); await signIn(u, false); await top(0);
+      await sleep(hold); await capOff(); await cardOff(); await sleep(800);
+    };
+    return { p, sleep, cap, capOff, card, cardOff, spot, glide, settle, vis, tap, go, scroll, top, sweep, openBeside, peekBtn, signIn, switchTo, mark, shot };
+  }
+
+  const DESK = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
+  const ROW = (base) => `#main tbody tr[data-href^="#/${base}/"], #main tbody a[href^="#/${base}/"]`;
+
+  // ───────────────────────── English, desktop ─────────────────────────
+  if (want('en')) await record('en', DESK, { lang: 'en', theme: 'light' }, async (h) => {
+    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, openBeside, peekBtn, signIn, switchTo, vis, tap, settle } = h;
+    const hoverChart = async (sel, n = 4) => { await p.locator(sel + ' .viz').first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await sleep(900); const bars = p.locator(sel + ' .viz-hit').filter({ visible: true }); const c = await bars.count(); if (!c) { h.mark('!! no chart ' + sel); return; }
+      for (let i = Math.max(0, c - n); i < c; i++) { const bb = await bars.nth(i).boundingBox(); if (bb) { await glide(bb.x + bb.width / 2, bb.y + bb.height * 0.6, 12); await sleep(620); } } };
+    await p.goto(B); await p.waitForSelector('[name=email]'); await glide(900, 420, 2);
+    await card('The new look', 'SpicyMeal ERP', 'A five-minute tour: English first, then Arabic.\nEverything you see is TEST demo data.');
+    await sleep(4400); await cardOff(); await sleep(500);
+    await cap('Sign in', 'A cleaner sign-in page', 'The brand on one side, the form on the other. Everyone has their own login.');
+    await sleep(900); await signIn('warehouse', true);
+
+    // panel
+    await cap('Control panel', 'Calmer, warmer, easier to read', 'Today\'s numbers sit in one band. Gold marks what is waiting for you.');
+    await spot('#pods', 2400); await sweep('#pods .pod', 4, 300); await sleep(400);
+    await cap('Control panel', 'Every screen you may open, as a card', 'Grouped by area. The row of tabs at the top follows you to every screen.');
+    await scroll(330, 1000); await sweep('a.mod', 4, 260); await top(350);
+
+    // list layout + smart table
+    await go('#/orders', 450);
+    await cap('Every screen · Same layout', 'Know where you are at a glance', 'The area sits above the title; the screen\'s own buttons and "Updated" sit beside it.');
+    await spot('#main .page-head', 2300); await sleep(2400);
+    await cap('Every screen · Smart tables', 'Filters, search and the table form one panel', 'Click a heading to sort. Type to find. "Add up" totals the numbers you tick.');
+    await spot('#main .tt', 1800); await sleep(900);
+    await tap(vis('#main table.t thead th:nth-child(5)'), 120); await sleep(800);
+    await tap(vis('#main .tt-find input'), 100); await p.keyboard.type('Mur', { delay: 130 }); await sleep(1000);
+    await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await sleep(500);
+
+    // side panel
+    await cap('New · One item beside its list', 'Open an order without losing your place', 'On a wide screen it opens beside the list. The list keeps its rows, scroll and search.');
+    await openBeside(ROW('orders'), 500); await sleep(2300);
+    await cap('New · One item beside its list', '‹ › step to the next order', 'The open row stays marked in the list, so you always know which one you are on.');
+    await peekBtn('next', 800); await peekBtn('next', 800); await peekBtn('prev', 700);
+    await cap('New · One item beside its list', '⤢ opens it full screen · × or Esc goes back', 'The address is the order\'s own, so links, Back and Refresh work as before.');
+    await spot('#peek .peek-bar', 2000); await sleep(1500);
+    await peekBtn('full', 1200);
+    await p.goBack(); await settle(700);
+
+    // inventory
+    await go('#/inventory', 450);
+    await cap('Warehouse · Inventory', 'An item\'s history, beside the list', 'Every receipt, issue, count and write-off — with who did it.');
+    await openBeside(ROW('inventory'), 500); await sleep(1100);
+    await p.evaluate(() => document.querySelector('#peek .peek-body')?.scrollBy({ top: 260, behavior: 'smooth' })); await sleep(1500);
+    await p.keyboard.press('Escape'); await settle(300);
+
+    // branch
+    await switchTo('safwa', 'Branch', 'A branch', 'Daily orders, receiving, stock and petty cash', 1300);
+    await cap('Branch · Daily order', 'Order from the warehouse or the factory', 'Grouped by category. Every quantity is checked again on the server.');
+    await go('#/order/new?source=1', 600);
+    const q = p.locator('#main input.qty').filter({ visible: true });
+    for (let i = 0; i < 2; i++) { if (await tap(q.nth(i), 90)) await p.keyboard.type(['12', '6'][i], { delay: 110 }); await sleep(200); }
+    await scroll(330, 1000); await top(350);
+    await tap(vis('#nav a[href="#/orders"]')); await settle(150);
+    const g = await p.waitForSelector('.modal .btn.danger', { timeout: 3000 }).catch(() => null);
+    if (g) { await cap('Branch · Safe by default', 'Nothing typed is lost by accident', 'Leaving with unsaved changes always asks first.'); await sleep(2100); await tap(vis('.modal .btn.danger'), 160); }
+    await settle(400);
+
+    // factory
+    await switchTo('factory', 'Factory', 'The factory', 'Production plan, recipes, yield and labels', 1300);
+    await go('#/plan', 450);
+    await cap('Factory · Production Plan', 'What to make today', 'Worked out from the branches\' orders and the stock on hand.');
+    await sweep('#main tbody tr', 4, 260); await sleep(1100);
+    await go('#/labels/1', 500);
+    await cap('Factory · Labels', 'Barcode labels for every batch', 'Batch, production date and use-by date — ready to print.');
+    await sleep(1200); await scroll(300, 1200); await top(300);
+
+    // accounts
+    await switchTo('accounts', 'Accounts', 'Accounts', 'Invoices, payment requests, the bank and the books', 1300);
+    await go('#/invoices', 450);
+    await cap('Accounts · Supplier Invoices', 'Check an invoice beside the list', 'Prices and quantities are compared with what was really received.');
+    await openBeside(ROW('invoices'), 500); await sleep(1700); await peekBtn('next', 1100); await p.keyboard.press('Escape'); await settle(300);
+    await go('#/books', 700);
+    await cap('Accounts · The books', 'Charts you can point at', 'The books keep themselves from every payment. Point at a month to read it.');
+    await hoverChart('#bk-trend', 4); await sleep(500);
+
+    // CFO
+    await switchTo('cfo', 'CFO', 'The CFO', 'Approvals and the whole picture', 1300);
+    await go('#/requests', 450);
+    await tap(vis('#main .seg a[href="#/requests?status="]'), 120); await settle(400);
+    await cap('CFO · Payment approvals', 'Approve or return beside the list', 'Step through the requests one by one; the accountant is told straight away.');
+    await openBeside(ROW('requests'), 500); await sleep(1500); await peekBtn('next', 1200); await p.keyboard.press('Escape'); await settle(300);
+    await go('#/dashboard', 800);
+    await cap('CFO · Dashboard', 'The whole business this month', 'Spending, suppliers, stock, losses and maintenance — against last month.');
+    await hoverChart('#main', 3); await sleep(500);
+
+    // maintenance + admin
+    await switchTo('maintenance', 'Maintenance', 'Maintenance', 'Jobs, planned servicing and licences', 1300);
+    await go('#/jobs', 450);
+    await cap('Maintenance · Jobs', 'From request to done', 'Open a job beside the list: assign a technician, follow it, close it with the cost.');
+    await openBeside(ROW('maintenance'), 500); await sleep(2100); await p.keyboard.press('Escape'); await settle(300);
+    await switchTo('admin', 'Administrator', 'The administrator', 'Staff, schedules, users and settings', 1300);
+    await go('#/staff', 450);
+    await cap('Administrator · Staff', 'Staff — administrator only', 'Nobody is ever deleted: leaving is a status with a date. Salaries stay protected.');
+    await sweep('#main tbody tr', 3, 260); await sleep(1300);
+    await go('#/staff/schedules', 500);
+    await cap('Administrator · Schedules', 'Who works where, day by day', 'Every change is versioned and logged. The builder never guesses.');
+    await sleep(2300);
+
+    // everyone
+    await go('#/inbox', 450);
+    await cap('For everyone · Messages', 'Talk and ask inside the system', 'A conversation opens beside the inbox, too.');
+    await openBeside('#main a.ib-row', 500); await sleep(1800); await p.keyboard.press('Escape'); await settle(300);
+    await go('#/calendar', 450);
+    await cap('For everyone · Calendar', 'One shared calendar', 'Private, team or company-wide entries, with invitations and reminders.');
+    await sleep(2100);
+    await tap(vis('#bell1')); await sleep(350);
+    await cap('For everyone · Notifications', 'Told when something needs you', 'Every approval reaches the right person.');
+    await sleep(2100); await p.keyboard.press('Escape'); await sleep(300);
+    if (await vis('.bell-panel').count()) { await tap(vis('#bell1')); await sleep(300); }
+    await cap('For everyone · Go to…', 'Find any screen by typing', 'Ctrl K on a keyboard, or the search box at the top.');
+    await p.keyboard.press('Control+k'); await sleep(500); await p.keyboard.type('scorecard', { delay: 120 }); await sleep(800); await p.keyboard.press('Enter'); await settle(800);
+    await cap('For everyone · Help', 'A guide on every screen', '"Show me" points at the right button. English and Arabic.');
+    await tap(vis('#help1')); await sleep(1300); await tap(vis('.help-show')); await sleep(2200);
+    await tap(vis('.help-x')); await sleep(400);
+    await go('#/panel', 450);
+    await tap(vis('[data-theme-btn]')); await sleep(700);
+    await cap('For everyone · Dark colours', 'Finished in light and dark', 'Follows the device, or each person chooses.');
+    await sweep('a.mod', 3, 360); await sleep(1100);
+    await capOff(); await sleep(300);
+  });
+
+  // ───────────────────────── phone: driver ─────────────────────────
+  if (want('phone')) await record('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, { lang: 'en', theme: 'light' }, async (h) => {
+    const { p, sleep, settle, scroll, top, vis } = h;
+    const touch = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block: 'nearest', behavior: 'smooth' })).catch(() => {}); await sleep(400); const bb = await loc.boundingBox(); if (!bb) return; await p.evaluate(([x, y]) => { const r = document.createElement('div'); r.className = '__rip'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.getElementById('__tour').appendChild(r); setTimeout(() => r.remove(), 700); }, [bb.x + bb.width / 2, bb.y + bb.height / 2]); await sleep(200); await p.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2); };
+    await p.goto(B); await p.waitForSelector('[name=email]'); await sleep(900);
+    await p.fill('[name=email]', 'driver1'); await sleep(300); await p.fill('[name=password]', PW); await sleep(300);
+    await touch(vis('button.primary')); await p.waitForSelector('a.mod'); await settle(2200);
+    await scroll(360, 1400); await top(600);
+    await touch(vis('a.mod[href="#/home"]')); await settle(2000);
+    await scroll(420, 1600); await top(600);
+    await touch(vis('#nav a[href="#/tasks"], a.mod[href="#/tasks"]')); await settle(2400);
+  });
+
+  // ───────────────────────── Arabic, desktop ─────────────────────────
+  if (want('ar')) await record('ar', DESK, { lang: 'ar', theme: 'light' }, async (h) => {
+    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, openBeside, peekBtn, signIn, vis, tap, settle } = h;
+    await p.goto(B); await p.waitForSelector('[name=email]'); await glide(400, 420, 2);
+    await card('العربية', 'النظام نفسه بالعربية', 'من اليمين إلى اليسار، مع التاريخ الهجري.\nكل ما يظهر بيانات تجريبية (TEST).');
+    await sleep(4200); await cardOff(); await sleep(500);
+    await cap('تسجيل الدخول', 'صفحة الدخول بالعربية', 'كل شخص يختار لغته، ويحفظها النظام له.');
+    await sleep(1000); await signIn('cfo', true);
+    await cap('لوحة التحكم', 'أرقام اليوم في شريط واحد', 'النقطة الذهبية تدل على ما ينتظرك، وكل شاشة مسموحة لك تظهر كبطاقة.');
+    await spot('#pods', 2400); await sweep('#pods .pod', 4, 330); await sleep(700);
+    await go('#/requests', 600);
+    await tap(vis('#main .seg a[href="#/requests?status="]'), 120); await settle(400);
+    await cap('جديد · العنصر بجانب قائمته', 'افتح الطلب دون أن تغادر القائمة', 'في الشاشة العريضة يُفتح الطلب بجانب القائمة، وتبقى القائمة كما هي.');
+    await openBeside(ROW('requests'), 600); await sleep(2500);
+    await cap('جديد · العنصر بجانب قائمته', '‹ › للطلب التالي أو السابق', '⤢ لفتحه بملء الشاشة، و× أو Esc للرجوع إلى القائمة.');
+    await peekBtn('next', 1100); await peekBtn('next', 1100); await spot('#peek .peek-bar', 2000); await sleep(1500);
+    await p.keyboard.press('Escape'); await settle(400);
+    await go('#/books', 800);
+    await cap('لوحة الدفاتر', 'رسوم بيانية تفاعلية', 'الدفاتر تُسجَّل وحدها من كل دفعة. مرّر المؤشر على أي شهر لترى أرقامه.');
+    await p.locator('#bk-trend').first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await sleep(900);
+    { const bars = p.locator('#bk-trend .viz-hit').filter({ visible: true }); const c = await bars.count(); if (!c) h.mark('!! no chart');
+      for (let i = Math.max(0, c - 4); i < c; i++) { const bb = await bars.nth(i).boundingBox(); if (bb) { await glide(bb.x + bb.width / 2, bb.y + bb.height * 0.6, 12); await sleep(650); } } }
+    await go('#/pay-dashboard', 700);
+    await cap('لوحة المدفوعات', 'كل ما هو مستحق في مكان واحد', 'المتأخر، وهذا الأسبوع، والأسبوع القادم — مع المجاميع.');
+    await sleep(1500); await scroll(320, 1300); await top(300);
+    await go('#/inbox', 500);
+    await cap('الرسائل', 'تحدّث واطلب داخل النظام', 'للطلب مسؤول وتاريخ استحقاق، وتبقى كل خطوة في المحادثة.');
+    await openBeside('#main a.ib-row, ' + ROW('inbox'), 600); await sleep(2000); await p.keyboard.press('Escape'); await settle(300);
+    await cap('المساعدة', 'دليل خطوة بخطوة في كل شاشة', 'زر «أرني» يشير إلى الزر الصحيح على الشاشة.');
+    await tap(vis('#help1')); await sleep(1400); await tap(vis('.help-show')); await sleep(2300);
+    await tap(vis('.help-x')); await sleep(400);
+    await go('#/panel', 500);
+    await tap(vis('[data-theme-btn]')); await sleep(700);
+    await cap('الألوان الداكنة', 'مريحة للعين ليلاً', 'تتبع إعداد الجهاز، أو يختار كل شخص بنفسه.');
+    await sweep('a.mod', 3, 380); await sleep(1600);
+    await capOff();
+    await card('شكراً', 'SpicyMeal ERP', 'بالعربية والإنجليزية · على الكمبيوتر والجوال\nالمظهر الجديد — بيانات تجريبية فقط');
+    await sleep(4400);
+  });
+
+  console.log(errs.length ? 'PAGE ERRORS:\n' + errs.join('\n') : 'no page errors');
+  await browser.close(); server.close(); process.exit(0);
+})();
