@@ -1,0 +1,67 @@
+/* SpicyMeal ERP — printing: picking sheets, driver run sheets, documents, product labels, staff schedules.
+   Paper is always white with black ink, whatever colour mode the screen is in. */
+@media print {
+  :root, :root[data-theme="dark"] { --bg: #fff; --panel: #fff; --panel-2: #fff; --sunk: #f3f1ee; --head: #f3f1ee; --line: #bbb; --line-2: #999; --ink: #000; --ink-2: #222; --ink-3: #555; }
+  html, body { background: #fff !important; color: #000; }
+  body { background-image: none !important; }
+
+  /* the frame and everything that only makes sense on a screen */
+  .hud, .rail, .aurora, .portal, .no-print, #toasts, .actionbar, .peek, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
+  .shell { display: block; }
+  body:is(.help-open, .peek-open) .shell, body.peek-open .main { margin: 0 !important; }
+  .main { max-width: none; margin: 0; padding: 0; }
+  .main.enter > * { animation: none !important; }
+  .print-only { display: block; }
+
+  /* cards, tiles and tables: plain lines */
+  .card, .tiles, .tile, .tile.hot, .btn, .mod, .pod { box-shadow: none !important; }
+  .card, .tiles { border-color: #bbb !important; break-inside: avoid; }
+  .tile.hot, .tile.hot::before { background: none !important; }
+  .tile .v { color: #000; }
+  .page-head .row, .seg { display: none !important; }
+  .page-head .eyebrow::before { display: none; }
+  .tbl-wrap { overflow: visible; }
+  .t th { position: static; }
+  .t th.tt-s::after { content: none; }
+  .t td.tt-pk { background: none !important; box-shadow: none; }
+  .stack > .card.filters { display: none; }
+  .stack > .card.filters + .card { margin-top: 0; border-radius: var(--radius); }
+  .badge { border: 1px solid #999; }
+
+  /* picking sheets and the driver board */
+  body.print-one .driver-card:not(.print-me) { display: none; }
+  .board { display: block; }
+  .board > .card { margin-bottom: 16px; page-break-after: always; }
+
+  /* documents */
+  .doc { padding: 0; border: 0; overflow: visible; }
+  .doc-sec { break-inside: avoid; }
+
+  /* the how-to manual */
+  .help-card { border: 1px solid #999; break-inside: avoid; }
+  .help-card summary > svg, .help-card .btn, .help-search { display: none !important; }
+  .help-steps li { animation: none; }
+
+  /* charts */
+  .viz-tip { display: none; }
+  .vr-bar { transform: none; transition: none; }
+
+  /* product labels: one per label, no frame */
+  body.print-labels .page-head, body.print-labels .card { display: none !important; }
+  body.print-labels .labels { gap: 0; }
+  body.print-labels .label { border: 0; border-radius: 0; break-inside: avoid; page-break-inside: avoid; }
+
+  /* staff schedules: the printed sheet, one person a page */
+  .sc-wrap { max-height: none; overflow: visible; }
+  .sp-page { margin: 0; padding: 0; border: 0; border-radius: 0; break-after: page; page-break-after: always; }
+  .sp-page:last-child { break-after: auto; page-break-after: auto; }
+  .sc-sheet, .sp-k, table.sp-cal thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table.sp-cal { break-inside: avoid; }
+}
+
+/* the operating system's high-contrast mode */
+@media (forced-colors: active) {
+  .tile.hot::before, .hud-load, .aurora { display: none; }
+  .btn.primary { border: 1px solid ButtonText; }
+  .rail a.on::after { background: Highlight; }
+}

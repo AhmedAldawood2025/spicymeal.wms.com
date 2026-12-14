@@ -1,0 +1,157 @@
+/* SpicyMeal ERP — design tokens (v26, "warm brand, refined").
+   Three layers:
+     1. primitives  — the raw palette, type, space, radius, shadow and motion scales (--p-*, --t-*, --sp-*, --r-*, --sh-*);
+     2. semantic    — what a colour is for (--bg, --panel, --ink, --accent, --ok …). Screens use only these;
+     3. component   — sizes of the parts (--hud-h, --btn-h, --field-h …).
+   Light is the default; dark changes the semantic layer only. The screens' own code uses a few of these
+   names inline (--line, --gold, --warn, --ink, --ink-3, --s1…--s3), so those names are kept.
+   Fonts are served by the system itself (SIL Open Font Licence, see /fonts): Inter for English and
+   numbers, Plus Jakarta Sans for titles, IBM Plex Sans Arabic for Arabic. No outside site is contacted. */
+
+@font-face {
+  font-family: "SM Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url(/fonts/inter-latin-wght.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "SM Jakarta"; font-style: normal; font-display: swap; font-weight: 500 800;
+  src: url(/fonts/jakarta-latin-wght.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face { font-family: "SM Plex Arabic"; font-style: normal; font-display: swap; font-weight: 400; src: url(/fonts/plex-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: "SM Plex Arabic"; font-style: normal; font-display: swap; font-weight: 500; src: url(/fonts/plex-arabic-500.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: "SM Plex Arabic"; font-style: normal; font-display: swap; font-weight: 600; src: url(/fonts/plex-arabic-600.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: "SM Plex Arabic"; font-style: normal; font-display: swap; font-weight: 700 900; src: url(/fonts/plex-arabic-700.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+
+:root {
+  /* ── 1. primitives ── */
+  /* SpicyMeal red, sampled from the logo */
+  --p-red-50: #fff1f2; --p-red-100: #ffe1e4; --p-red-200: #ffc6cd; --p-red-300: #ff98a5; --p-red-400: #f75b70;
+  --p-red-500: #e31937; --p-red-600: #c8102e; --p-red-700: #a50d27; --p-red-800: #870f25; --p-red-900: #6c0f22; --p-red-950: #3d040f;
+  /* golden yellow — kept for what needs attention */
+  --p-gold-50: #fffaeb; --p-gold-100: #fff0c4; --p-gold-200: #ffe08a; --p-gold-300: #ffcc4c; --p-gold-400: #f6b823;
+  --p-gold-500: #df9a08; --p-gold-600: #bd7604; --p-gold-700: #8f5506; --p-gold-800: #74430c; --p-gold-900: #5f370f;
+  /* warm stone — every neutral leans a little toward the brand */
+  --p-stone-0: #ffffff; --p-stone-25: #fcfbf9; --p-stone-50: #f8f6f2; --p-stone-100: #f2efea; --p-stone-150: #ebe6de;
+  --p-stone-200: #ddd6cc; --p-stone-300: #c8bfb3; --p-stone-400: #a3998d; --p-stone-500: #766c61; --p-stone-600: #5f564d;
+  --p-stone-700: #4b433c; --p-stone-800: #35302b; --p-stone-850: #2b2723; --p-stone-900: #1f1b18; --p-stone-950: #12100e;
+  /* the logo's navy, for the warehouse tag */
+  --p-navy-500: #3a2a86;
+
+  /* type */
+  --font-ui: "SM Inter", "SM Plex Arabic", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "SM Jakarta", "SM Plex Arabic", "SM Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font: var(--font-ui);
+  --t-2xs: 11px; --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 14px; --t-md: 15px; --t-lg: 17px; --t-xl: 20px; --t-2xl: 24px; --t-3xl: 28px; --t-4xl: 40px;
+  /* space (4-point) */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+  /* radius */
+  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-2xl: 24px; --r-full: 999px;
+  /* shadow — warm, soft, low */
+  --sh-xs: 0 1px 1px rgba(43, 28, 18, .05);
+  --sh-sm: 0 1px 2px rgba(43, 28, 18, .05), 0 1px 3px rgba(43, 28, 18, .04);
+  --sh-md: 0 6px 16px -6px rgba(43, 28, 18, .14), 0 2px 4px -2px rgba(43, 28, 18, .06);
+  --sh-lg: 0 18px 40px -14px rgba(43, 28, 18, .26), 0 4px 10px -4px rgba(43, 28, 18, .08);
+  --sh-xl: 0 30px 64px -20px rgba(43, 28, 18, .36), 0 8px 18px -8px rgba(43, 28, 18, .12);
+  /* motion */
+  --dur-1: 120ms; --dur-2: 180ms; --dur-3: 260ms; --dur-4: 420ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-spring: cubic-bezier(.2, .9, .3, 1.2); --ease-io: cubic-bezier(.65, 0, .35, 1);
+
+  /* ── 2. semantic (light) ── */
+  --bg: var(--p-stone-50);
+  --panel: var(--p-stone-0);         /* cards, menus, pop-ups */
+  --panel-2: var(--p-stone-25);      /* a hovered row, a quiet box */
+  --sunk: var(--p-stone-100);        /* category rows, days outside the month, tool bars */
+  --head: #faf8f4;                   /* table and calendar headings */
+  --chip: #f0ece6;                   /* neutral chips and badges */
+  --gold-tint: #fff9ec;              /* rows with something entered, today's column */
+  --line: var(--p-stone-150);
+  --line-2: var(--p-stone-200);
+  --line-3: var(--p-stone-300);
+  --ink: var(--p-stone-900);
+  --ink-2: var(--p-stone-700);
+  --ink-3: var(--p-stone-500);       /* 4.9:1 on white */
+  --brand-red: var(--p-red-500);
+  --brand-red-dark: var(--p-red-700);
+  --brand-red-deep: #7a0a1d;
+  --accent: var(--p-red-500);        /* main buttons and the open screen — the only loud colour */
+  --accent-2: var(--p-red-700);      /* red text and links */
+  --accent-soft: var(--p-red-50);
+  --on-accent: #fff;
+  --gold: var(--p-gold-400);         /* things that need attention */
+  --gold-dark: var(--p-gold-600);
+  --gold-ink: var(--p-gold-700);     /* gold words on gold-soft */
+  --gold-soft: #fff6dc;
+  --navy: var(--p-navy-500); --navy-soft: #eeebf9;
+  --ok: #15803d; --ok-soft: #e8f5ec;
+  --warn: #a65006; --warn-soft: #fdf2e1;
+  --bad: #be123c; --bad-soft: #fdecef;
+  --info: #1d4ed8; --info-soft: #ebf1fe;
+  --violet: #6d28d9; --violet-soft: #f2ecfd;
+  --teal: #0e7490; --teal-soft: #e5f5f8;
+  --focus: var(--p-red-600);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  --scrim: rgba(28, 18, 12, .46);
+  --shadow: var(--sh-sm);
+  --shadow-lg: var(--sh-lg);
+  --glass: color-mix(in srgb, var(--panel) 82%, transparent);
+  --glass-line: color-mix(in srgb, var(--line) 85%, transparent);
+  --brand-grad: linear-gradient(135deg, var(--p-red-500) 0%, var(--p-red-700) 100%);
+  --warm-grad: linear-gradient(120deg, var(--p-red-500), #f2603d 55%, var(--p-gold-400));
+
+  /* ── 3. component ── */
+  --hud-h: 60px;
+  --main-max: 1520px;
+  --main-pad: 28px;
+  --btn-h: 38px; --btn-h-sm: 30px; --btn-h-lg: 46px;
+  --field-h: 38px;
+  --cell-x: 14px; --cell-y: 10px;
+  --radius: var(--r-lg);           /* cards */
+  --peek-w: clamp(460px, 44vw, 760px);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #12100e;
+  --panel: #1b1815;
+  --panel-2: #211e1a;
+  --sunk: #171512;
+  --head: #1f1c18;
+  --chip: #2a2622;
+  --gold-tint: #29220f;
+  --line: #2d2823;
+  --line-2: #3d3731;
+  --line-3: #544c44;
+  --ink: #f3eee7;
+  --ink-2: #cbc2b7;
+  --ink-3: #a1978b;
+  --accent: #e0233f;
+  --accent-2: #ff8597;
+  --accent-soft: #3a1a1f;
+  --gold-ink: #f6c453;
+  --gold-soft: #33290f;
+  --gold-dark: #f6c453;
+  --navy: #b8adff; --navy-soft: #26214a;
+  --ok: #4ade80; --ok-soft: #12301d;
+  --warn: #fbbf24; --warn-soft: #35280d;
+  --bad: #fb7185; --bad-soft: #3c161c;
+  --info: #93b4ff; --info-soft: #172241;
+  --violet: #c4b5fd; --violet-soft: #2a2145;
+  --teal: #67e8f9; --teal-soft: #0f2f37;
+  --focus: #ff8597;
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent);
+  --scrim: rgba(0, 0, 0, .6);
+  --sh-xs: 0 1px 1px rgba(0, 0, 0, .4);
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
+  --sh-md: 0 6px 16px -6px rgba(0, 0, 0, .6), 0 2px 4px -2px rgba(0, 0, 0, .4);
+  --sh-lg: 0 18px 40px -14px rgba(0, 0, 0, .75), 0 4px 10px -4px rgba(0, 0, 0, .45);
+  --sh-xl: 0 30px 64px -20px rgba(0, 0, 0, .85), 0 8px 18px -8px rgba(0, 0, 0, .5);
+  --glass: color-mix(in srgb, var(--panel) 78%, transparent);
+  --brand-grad: linear-gradient(135deg, #e0233f 0%, #9c0d27 100%);
+  color-scheme: dark;
+}
+
+@media (max-width: 860px) {
+  :root { --hud-h: calc(56px + env(safe-area-inset-top, 0px)); --main-pad: 16px; --cell-x: 12px; }
+}

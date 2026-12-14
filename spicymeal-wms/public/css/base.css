@@ -1,0 +1,66 @@
+/* SpicyMeal ERP — base: the page, type, links, focus and the small helpers every screen uses. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  font: 400 var(--t-base)/1.5 var(--font-ui);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";   /* Inter: plain a, open digits */
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg, video { max-width: 100%; }
+h1, h2, h3 { font-family: var(--font-display); color: var(--ink); }
+h1 { font-size: var(--t-3xl); font-weight: 750; line-height: 1.15; letter-spacing: -.022em; }
+h2 { font-size: var(--t-lg); font-weight: 700; line-height: 1.25; letter-spacing: -.012em; }
+h3 { font-size: var(--t-md); font-weight: 700; line-height: 1.3; }
+[dir="rtl"] :is(h1, h2, h3) { letter-spacing: 0; }
+p { margin: 0 0 var(--sp-3); }
+a { color: var(--accent-2); text-underline-offset: 2px; text-decoration-thickness: from-font; }
+a:hover { text-decoration-color: currentColor; }
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-4) 0; }
+::selection { background: color-mix(in srgb, var(--gold) 42%, transparent); color: inherit; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent; }
+[hidden] { display: none !important; }
+
+/* one visible focus ring for keyboard users, everywhere */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-xs); }
+
+/* helpers */
+.boot { display: grid; place-items: center; min-height: 100vh; color: var(--ink-3); font-weight: 600; letter-spacing: .02em; }
+.row { display: flex; gap: var(--sp-2) 10px; align-items: center; flex-wrap: wrap; }
+.row.nowrap, .nowrap { flex-wrap: nowrap; }
+.grow { flex: 1; }
+.stack > * + * { margin-top: var(--sp-4); }
+.muted { color: var(--ink-3); }
+.small { font-size: var(--t-sm); }
+.num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ar { font-size: 13px; color: var(--ink-2); unicode-bidi: plaintext; text-align: left; }
+.code, code { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); }
+code { background: var(--sunk); padding: 1px 5px; border-radius: 4px; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pos { color: var(--ok); font-weight: 600; }
+.neg { color: var(--bad); font-weight: 600; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.print-only { display: none; }
+kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-3); white-space: nowrap; box-shadow: 0 1px 0 var(--line-2); }
+details > summary { cursor: pointer; font-weight: 600; }
+.arr { display: inline-block; color: var(--ink-3); }
+
+ul.plain { list-style: none; margin: var(--sp-2) 0 0; padding: 0; }
+ul.plain li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+ul.plain li:last-child { border-bottom: 0; }
+ul.plain li b { font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+ol.steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: var(--sp-2); line-height: 1.6; }
+ul.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+ul.checklist li { display: flex; gap: 10px; align-items: flex-start; }
+
+/* Arabic reads right to left */
+[dir="rtl"] .ar, [dir="rtl"] .t th { text-align: right; }
+[dir="rtl"] :is(.num, td.num, th.num, .t th.num, .qty, .money) { text-align: left; }
+[dir="rtl"] :is(.code, .iban, input[type="number"], input[type="date"], input[type="time"], input[type="month"]) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .arr, [dir="rtl"] .out-btn svg { transform: scaleX(-1); }

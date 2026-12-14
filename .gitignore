@@ -1,3 +1,5 @@
 # Business data, backups and password lists stay on the computer running the system, never in Git.
 spicymeal-wms/data/
 __pycache__/
+# Helper copies of the code made while working (git worktrees), never part of the project.
+.claude/worktrees/
