@@ -2530,6 +2530,8 @@ const AR = {
   'Stock in the books differs from the Stock Value report (stock dated back, or items without a cost price)': 'المخزون في الدفاتر يختلف عن تقرير قيمة المخزون (مخزون بتاريخ سابق أو أصناف بلا سعر تكلفة)', 'Opening balances are waiting to be moved to capital and retained earnings': 'الأرصدة الافتتاحية بانتظار نقلها إلى رأس المال والأرباح المبقاة', 'Opening balances are cleared': 'الأرصدة الافتتاحية مُصفّاة',
   'VAT return for {n}-{n}-{n} to {n}-{n}-{n} is recorded': 'إقرار الضريبة للفترة {n}-{n}-{n} إلى {n}-{n}-{n} مسجّل', 'No VAT in {n}-{n}-{n} to {n}-{n}-{n}': 'لا توجد ضريبة من {n}-{n}-{n} إلى {n}-{n}-{n}', 'VAT return for {n}-{n}-{n} to {n}-{n}-{n} is not recorded yet (due {n}-{n}-{n})': 'إقرار الضريبة للفترة {n}-{n}-{n} إلى {n}-{n}-{n} لم يُسجَّل بعد (مستحق {n}-{n}-{n})',
   'Open it in the books.': 'افتحه في الدفاتر.', 'Open it in Journals.': 'افتحه في القيود اليدوية.', 'Open it in Petty cash to post it.': 'افتحه في العهدة النقدية لترحيله.',
+  // the new look (v26): one item beside its list
+  'Previous item': 'العنصر السابق', 'Next item': 'العنصر التالي', 'Open full screen': 'افتح بملء الشاشة', 'Close (Esc)': 'إغلاق (Esc)',
   // interactive screens (v25): sort, find and add up in tables, charts, pinned screens, keyboard shortcuts
   'Sort': 'ترتيب', 'Find in this table…': 'ابحث في هذا الجدول…', 'Find in this table': 'ابحث في هذا الجدول',
   '{n} of {n}': '{n} من {n}', '{n} rows': '{n} صف', 'Nothing in this table matches.': 'لا يوجد في هذا الجدول ما يطابق.',
