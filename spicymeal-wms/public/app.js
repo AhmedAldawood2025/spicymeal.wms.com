@@ -203,28 +203,81 @@ async function router(quiet) {
     try { await page(main, params, query); } catch { ok = false; }
     if (!ok || seq !== live.seq || !old.isConnected || !canAutoRefresh()) { main.remove(); if (old.isConnected) old.id = 'main'; return; }
     const y = window.scrollY;
+    const was = tileNumbers(old);
     old.remove(); main.hidden = false; live.shown = v; stampUpdated(main);
     window.scrollTo(0, y);
+    countUp(main, was); // only the numbers that changed move, from what was on the screen to the new value
     helpSync();
     return;
   }
   $('#main-old')?.remove();
   state.dirty = false;
   state.items = null; state.sources = null; // the item list is read again on every screen, so items added or switched off show at once
-  renderShell(path);
-  const old = $('#main');
-  const main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
-  old.replaceWith(main);
-  main.innerHTML = SKELETON;
   live.shown = v;
-  const hud = $('#hud');
-  hud?.classList.add('busy'); // the thin moving line under the top bar while the screen loads
-  try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
-  if (seq === live.seq) hud?.classList.remove('busy');
+  let main, done, covered = false;
+  const swap = () => {
+    renderShell(path);
+    const old = $('#main');
+    main = old.cloneNode(false); // fresh element → no stale listeners from the previous page
+    old.replaceWith(main);
+    main.innerHTML = SKELETON;
+    $('#hud')?.classList.add('busy'); // the thin moving line under the top bar while the screen loads
+    window.scrollTo(0, 0);
+    done = (async () => { try { await page(main, params, query); stampUpdated(main); } catch (e) { main.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; } })();
+    return done;
+  };
+  const vt = glideStart(path, () => { swap(); return Promise.race([done.then(() => 'ready'), wait(GLIDE_WAIT)]).then((w) => { covered = w === 'ready'; }); });
+  if (vt) await vt.updateCallbackDone.catch(() => {}); else swap();
+  await done;
+  if (seq === live.seq) $('#hud')?.classList.remove('busy');
   window.scrollTo(0, 0);
-  if (main.isConnected) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 500); countUp(main); }
+  if (main?.isConnected) {
+    // the glide already brought the finished screen in; when the screen came later, its parts rise in as before
+    if (!covered) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 500); }
+    countUp(main);
+  }
   helpSync();
   if (seq === live.seq) deckPortalDone(); // the zoom from a control panel card fades away once the screen is drawn
+}
+
+/* Smooth changes between screens. The browser keeps a picture of the screen you were on, draws the
+   next one, and glides between the two: going deeper (a list → one item) slides forward, going back
+   slides back, a screen beside it rises in, and the same screen redrawn simply cross-fades. The top
+   bar stays still. When the next screen is ready within GLIDE_WAIT ms it arrives finished (no grey
+   placeholders); when it takes longer, the placeholders glide in and the screen fills them as before.
+   Nothing moves for people who asked their device for less motion, on the first screen after signing
+   in, during the zoom from a control panel card, or in browsers without this feature. */
+const GLIDE_WAIT = 220;
+const glide = { at: null, vt: null };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function glideWay(from, to) {
+  if (from === to) return 'same';
+  const depth = (p) => (p === 'panel' ? 0 : p.split('/').length);
+  const a = depth(from), b = depth(to);
+  return b > a ? 'in' : b < a ? 'out' : 'side';
+}
+function glideStart(path, update) {
+  const from = glide.at;
+  glide.at = path;
+  const html = document.documentElement;
+  if (!document.startViewTransition || lessMotion() || document.hidden || from === null || !$('#main') || deck.portal) return null;
+  html.dataset.vt = glideWay(from.split('?')[0], path);
+  const nav = $('#nav'), hud = $('#hud');
+  // the row of screens under the top bar keeps still too, when it is in view
+  const railShown = nav && hud && nav.getBoundingClientRect().bottom > hud.getBoundingClientRect().bottom + 4;
+  if (nav) nav.style.viewTransitionName = railShown ? 'rail' : '';
+  let vt;
+  try { vt = document.startViewTransition(update); } catch { delete html.dataset.vt; if (nav) nav.style.viewTransitionName = ''; return null; }
+  glide.vt = vt;
+  vt.ready.catch(() => {}); // cut short (another click, the window resized): the screen still changes, only the glide is dropped
+  vt.finished.catch(() => {}).then(() => {
+    if (glide.vt !== vt) return;
+    glide.vt = null;
+    if (html.dataset.vt !== 'theme') delete html.dataset.vt;
+    const n = $('#nav'); if (n) n.style.viewTransitionName = '';
+  });
+  return vt;
 }
 
 /* Refresh when there is something new. Every 20 seconds an open screen asks the server one small
@@ -320,26 +373,49 @@ const SKELETON = `<div class="sk-page" aria-busy="true" aria-label="Loading"><di
   <div class="sk-tiles"><div class="skel sk-tile"></div><div class="skel sk-tile"></div><div class="skel sk-tile"></div></div>
   <div class="card card-b"><div class="skel"></div><div class="skel"></div><div class="skel short"></div><div class="skel"></div></div></div>`;
 
-/** Big numbers on the summary tiles count up when a screen opens. The final text is exactly what the screen wrote. */
-function countUp(root) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (const el of root.querySelectorAll('.tile .v, .summary .v, .pod-v')) {
+/** Big numbers on the summary tiles count up when a screen opens. The final text is exactly what the screen wrote.
+    With `was` (the numbers on the screen before a quiet refresh), only the numbers that changed move,
+    from their old value to the new one, and glow for a moment. */
+const TILE_NUMS = '.tile .v, .summary .v, .pod-v';
+const NUM_RE = /^([^\p{L}\d]*?)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?([^\p{L}\d]*)$/u; // plain numbers and amounts only, no words
+function tileNumbers(root) {
+  return [...root.querySelectorAll(TILE_NUMS)].map((el) => {
+    const m = el.children.length ? null : NUM_RE.exec(el.textContent);
+    return { key: tileKey(el), n: m ? Number((m[2] + (m[3] || '')).replace(/,/g, '')) : null, text: el.textContent };
+  });
+}
+function tileKey(el) {
+  const t = el.closest('.tile, .summary > *, .pod') || el.parentElement;
+  return (t ? t.textContent.replace(el.textContent, '') : '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+function countUp(root, was) {
+  if (lessMotion()) return;
+  const before = was ? new Map(was.map((x) => [x.key, x])) : null;
+  for (const el of root.querySelectorAll(TILE_NUMS)) {
     if (el.children.length) continue;
     const text = el.textContent;
-    const m = /^([^\p{L}\d]*?)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?([^\p{L}\d]*)$/u.exec(text); // plain numbers and amounts only, no words
+    const m = NUM_RE.exec(text);
     if (!m || /^-?0\d/.test(m[2])) continue;
     const target = Number((m[2] + (m[3] || '')).replace(/,/g, ''));
-    if (!Number.isFinite(target) || Math.abs(target) < 2) continue;
+    let from = 0;
+    if (before) {
+      const old = before.get(tileKey(el));
+      if (!old || old.text === text || old.n === null || !Number.isFinite(target)) continue;
+      from = old.n;
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 1600);
+    } else if (!Number.isFinite(target) || Math.abs(target) < 2) continue;
     const dec = m[3] ? m[3].length - 1 : 0, comma = m[2].includes(',');
     const fmt = (n) => { const s = Math.abs(n).toFixed(dec); const [i, f] = s.split('.'); return (n < 0 ? '-' : '') + (comma ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); };
-    const start = performance.now(), dur = 650;
+    let start = null; const dur = 650;
     const step = (now) => {
       if (!el.isConnected || el.textContent !== el.dataset.cu) return; // the screen changed it: leave it alone
-      const t = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - t, 3);
-      el.textContent = el.dataset.cu = t < 1 ? m[1] + fmt(target * e) + m[4] : text;
+      start ??= now; // timed from the first frame drawn, so the number never runs past either end
+      const t = Math.min(1, Math.max(0, (now - start) / dur)), e = 1 - Math.pow(1 - t, 3);
+      el.textContent = el.dataset.cu = t < 1 ? m[1] + fmt(from + (target - from) * e) + m[4] : text;
       if (t < 1) requestAnimationFrame(step); else delete el.dataset.cu;
     };
-    el.textContent = el.dataset.cu = m[1] + fmt(0) + m[4];
+    el.textContent = el.dataset.cu = m[1] + fmt(from) + m[4];
     requestAnimationFrame(step);
   }
 }
@@ -456,7 +532,7 @@ function meMenu() {
     <button type="button" role="menuitem" id="me-out" class="danger">${icon('out')}<span>Sign out</span></button>`;
   document.body.append(m);
   btn.setAttribute('aria-expanded', 'true');
-  $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme(); };
+  $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme($('#me-btn')); };
   $('#me-keys', m).onclick = () => { closeMeMenu(); ttShortcuts(); };
   $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
   m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch]')) closeMeMenu(); });
@@ -884,7 +960,7 @@ function chooseSource(srcs) {
         <span class="choice-t">${esc(srcLabel(x.code, x.name))}</span>
         <span class="choice-s">${x.code === 'FAC' ? 'Chicken, meat, sauces, vegetables' : 'Frozen, dry, drinks, packaging, cleaning'}</span></button>`).join('')}</div></div>
       <div class="mf"><button class="btn" data-x>Cancel</button></div></div>`;
-    const close = (v) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const close = (v) => { popGone(bg); document.removeEventListener('keydown', key); resolve(v); };
     const key = (e) => { if (e.key === 'Escape') close(null); };
     bg.addEventListener('click', (e) => {
       const c = e.target.closest('[data-src]');

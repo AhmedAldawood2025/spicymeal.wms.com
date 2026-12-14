@@ -623,6 +623,19 @@ Nothing on the server changed: these work on what each screen already shows, and
 - **Pinned and recent screens.** The star beside a screen's name in the top bar pins it; pinned screens are the first area of the control panel (gold) and come first in Go to…, followed by the screens opened lately. Stored in the browser for that person on that device (screen addresses only, no records); if the browser blocks storage they last for the visit.
 - **Keyboard shortcuts** are listed in the account menu and in Go to… (Ctrl K, /, sort, Ctrl+click, Esc, Ctrl+Enter, ? or F1 for help).
 
+## 37. Smooth changes — v25.1
+
+Nothing on the server changed, and no screen needed changing: it is all in the router (`public/app.js`), the pop-up (`public/ui.js`) and `public/styles.css`.
+
+- **Between screens** the browser's View Transitions feature keeps a picture of the screen you were on, draws the next one and glides between the two. The way it moves follows where you go: deeper (more parts in the address: a list → one item, the control panel → a screen) slides forward; back slides back; a screen at the same level rises in; the same screen drawn again (after saving, another month or filter) cross-fades, so what did not change stays put. In Arabic the forward and back slides are mirrored.
+  - The top bar, the row of screens under it (when it is in view), the messages in the corner and the help panel are kept apart, so they stay still while the screen glides under them.
+  - The next screen gets up to 220 ms to be ready. Ready in time: it glides in finished, with no grey placeholders and no second animation. Later: the placeholders glide in, the loading line runs under the top bar, and the screen fills them with its usual rise-in.
+  - Clicking somewhere else during a glide cuts it short and goes there. The quiet refresh of the waiting screens never glides (it already swaps in place).
+  - No glide for people whose device asks for less motion, on the first screen after signing in, during the zoom from a control panel card (it has its own), or in browsers without the feature: there the screen changes as before.
+- **Pop-ups** fade and sink away when closed (about 0.2 s). The closing pop-up stops counting as open at once: it loses its ids, takes no clicks or keys, and is ignored by everything that checks for an open pop-up, so a second pop-up opened right after works normally.
+- **Light ↔ dark** spreads the new colours in a circle from the button pressed (the moon / sun in the top bar, or the account button when chosen from its menu). Without the feature, or with less motion, the colours blend over as before.
+- **Live numbers.** When a waiting screen refreshes itself, a number on a summary tile that changed moves from the old value to the new one and glows gold for a moment; unchanged numbers stay still. Tiles are matched by their label, so a tile that appears or disappears is not confused with another. On opening a screen the numbers count up as before (now timed from the first frame drawn, so they never run past either end).
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.

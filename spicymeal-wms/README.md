@@ -324,8 +324,14 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
   device. Printing is always in light colours.
 * **Go to…** (Ctrl K / ⌘ K) — type a few letters to jump to any screen of your menu, start a request, change
   the language or the colours, or open Help.
-* Screens fade in, show grey placeholders while loading, and the big numbers on summary tiles count up.
-  People who switched off animations on their device get none of this.
+* **Smooth changes** — screens glide into each other: forward when you open something (a list → one item),
+  back when you return, a soft cross-fade when the same screen is drawn again (after saving, another month).
+  The top bar and the row of screens stay still. A screen that is ready quickly arrives finished, with no grey
+  placeholders; a slower one shows them and fills them in. Pop-ups fade away when closed, the light / dark
+  button spreads the new colours in a circle from where you pressed, and a number on a tile that changes while
+  you look (the screens that refresh themselves) moves to its new value and glows for a moment. The big
+  numbers on summary tiles count up when a screen opens. People who switched off animations on their device
+  get none of this; browsers without the gliding feature simply change screens as before.
 * **Tables, on every screen** — tap a column heading to sort by it (again for the other way, a third time for
   the first order); long tables have a **Find in this table** box; **Add up** (or Ctrl+click a number) picks
   numbers or a whole column and shows how many, the total and the average at the bottom. Reference codes copy

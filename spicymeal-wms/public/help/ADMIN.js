@@ -1117,9 +1117,9 @@ H("panel", "*", {
     ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
   ],
   tips: [
-    ["The numbers refresh by themselves when something changes, as on **Overview**.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**."],
+    ["The numbers refresh by themselves when something changes, as on **Overview**. A number that changed glows for a moment as it moves to its new value.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**. والرقم الذي تغيّر يتوهّج لحظة وهو ينتقل إلى قيمته الجديدة."],
     ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
-    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."],
+    ["Screens glide into each other: forward when you open something, back when you return. If your device is set to reduce motion, the control panel and the changes between screens stay still.","تنتقل الشاشات بانسيابية: للأمام عندما تفتح شيئًا، وللخلف عندما تعود. إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم والانتقال بين الشاشات بلا حركة."],
     ["In every table: tap a column heading to sort by it (again for the other way, a third time for the first order). Long tables have a **Find in this table** box.","في كل جدول: اضغط عنوان أي عمود للترتيب حسبه (مرة ثانية للعكس، ومرة ثالثة للترتيب الأصلي). والجداول الطويلة فيها مربع **ابحث في هذا الجدول**."],
     ["**Add up** over a table: tap numbers (or a column heading for the whole column) and a bar at the bottom shows how many, the total and the average. On a computer, Ctrl+click a number does the same.","زر **اجمع** فوق الجدول: اضغط على الأرقام (أو عنوان العمود لجمعه كله) فيظهر شريط في الأسفل بعددها ومجموعها ومتوسطها. وعلى الكمبيوتر، Ctrl مع النقر على رقم يفعل الشيء نفسه."],
     ["The keyboard shortcuts are in your account menu (the round button) under **Keyboard shortcuts**.","اختصارات لوحة المفاتيح موجودة في قائمة حسابك (الزر الدائري) تحت **اختصارات لوحة المفاتيح**."]

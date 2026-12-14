@@ -1459,3 +1459,47 @@ a.vr-row:focus-visible { box-shadow: inset 0 0 0 2px var(--info); }
 .quick-sec { padding: 10px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
 .deck-pins .deck-sec-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c2) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) { .crumb-pin.on svg { animation: none; } }
+
+/* ── Smooth changes (v25.1): screens glide into each other, pop-ups fade away, colours change in a circle ── */
+/* While a screen changes, the top bar, the row of screens, the messages in the corner and the help panel
+   are kept apart so they stay still; everything else (the screen itself) glides. */
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) .hud { view-transition-name: hud; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) #toasts { view-transition-name: toasts; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) .help-panel { view-transition-name: help; }
+::view-transition-group(hud), ::view-transition-group(toasts), ::view-transition-group(help) { animation-duration: .3s; }
+::view-transition-group(rail) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-old(root),
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-new(root) { mix-blend-mode: normal; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-old(root) { animation: vtFadeOut .17s cubic-bezier(.4,0,1,1) both; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-new(root) { animation: vtRise .34s cubic-bezier(.2,.8,.2,1) .05s both; }
+/* deeper (a list → one item): forward; back: backward. Arabic reads the other way, so the slide does too. */
+html[data-vt="in"]::view-transition-old(root) { animation-name: vtLeaveStart; }
+html[data-vt="in"]::view-transition-new(root) { animation-name: vtEnterEnd; }
+html[data-vt="out"]::view-transition-old(root) { animation-name: vtLeaveEnd; }
+html[data-vt="out"]::view-transition-new(root) { animation-name: vtEnterStart; }
+html[dir="rtl"][data-vt="in"]::view-transition-old(root) { animation-name: vtLeaveEnd; }
+html[dir="rtl"][data-vt="in"]::view-transition-new(root) { animation-name: vtEnterStart; }
+html[dir="rtl"][data-vt="out"]::view-transition-old(root) { animation-name: vtLeaveStart; }
+html[dir="rtl"][data-vt="out"]::view-transition-new(root) { animation-name: vtEnterEnd; }
+/* the same screen drawn again (after saving, a new month…): a soft cross-fade, what did not change stays put */
+html[data-vt="same"]::view-transition-old(root), html[data-vt="same"]::view-transition-new(root) { animation-duration: .22s; }
+@keyframes vtFadeOut { to { opacity: 0; } }
+@keyframes vtRise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes vtLeaveStart { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes vtLeaveEnd { to { opacity: 0; transform: translateX(28px); } }
+@keyframes vtEnterEnd { from { opacity: 0; transform: translateX(44px); } }
+@keyframes vtEnterStart { from { opacity: 0; transform: translateX(-44px); } }
+/* light ↔ dark: the new colours spread in a circle from the button (the circle itself is drawn in ui.js) */
+html[data-vt="theme"]::view-transition-old(root), html[data-vt="theme"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* a closed pop-up fades and sinks away instead of vanishing (ui.js popGone) */
+.modal-bye { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(28,16,12,.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); pointer-events: none; animation: vtFadeOut .2s ease-in forwards; }
+.modal-bye .modal { animation: modalOut .18s cubic-bezier(.4,0,1,1) forwards; }
+@keyframes modalOut { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+/* a number on a tile that changed while you were looking glows for a moment as it moves to its new value */
+.bump { border-radius: 8px; animation: numBump 1.5s ease-out; }
+@keyframes numBump { 12% { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gold) 24%, transparent), 0 0 0 5px color-mix(in srgb, var(--gold) 24%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .modal-bye, .modal-bye .modal, .bump { animation: none !important; }
+}
+@media print { .modal-bye { display: none !important; } }

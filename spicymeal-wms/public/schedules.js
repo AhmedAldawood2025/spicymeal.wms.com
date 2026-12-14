@@ -231,7 +231,7 @@ function scEditDay(d, p, day, cur) {
     };
     [0, 1].forEach((i) => { el(`kind${i}`).onchange = () => { const u = usual[el(`kind${i}`).value]; el(`from${i}`).value = u ? u[0] : ''; el(`to${i}`).value = u ? u[1] : ''; show(); }; });
     show();
-    const close = (v) => { bg.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const close = (v) => { popGone(bg); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') close(null); };
     bg.addEventListener('click', (e) => { if (e.target === bg || e.target.hasAttribute('data-x')) close(null); });
     form.onsubmit = (e) => {
