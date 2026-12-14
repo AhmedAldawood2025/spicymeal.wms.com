@@ -28,3 +28,32 @@ test('money received: the same invoice listed twice is refused with a clear mess
   AR.addReceipt(db, acc, { ...body, allocations: [{ invoice_id: i.id, amount: '115' }] });
   assert.equal(AR.getInvoice(db, acc, i.id).open_h, 0);
 });
+
+test('VAT return: zero-rated lines on an invoice that also has standard-rated lines are reported as zero-rated sales', () => {
+  const { db, acc } = setup();
+  const c = AR.saveCustomer(db, acc, null, { name: 'TEST Mixed VAT client' });
+  const before = VT.vatReturn(db, acc, { from: D, to: D }).figures;
+  const i = AR.createInvoice(db, acc, { customer_id: c.id, date: D, lines: [
+    { description: 'TEST catering', quantity: 1, unit_price: '1000' },
+    { description: 'TEST zero-rated export', quantity: 1, unit_price: '500', vat_rate: '0' }] });
+  assert.deepEqual([i.subtotal_h, i.vat_h, i.total_h], [150000, 15000, 165000]);
+  let f = VT.vatReturn(db, acc, { from: D, to: D }).figures;
+  assert.equal(f.sales_std_base_h - before.sales_std_base_h, 100000, 'only the 15% line is standard-rated');
+  assert.equal(f.sales_std_vat_h - before.sales_std_vat_h, 15000);
+  assert.equal(f.sales_zero_base_h - before.sales_zero_base_h, 50000, 'the 0% line is zero-rated');
+  // a credit note giving back part of each line
+  AR.createCredit(db, acc, i.id, { date: D, reason: 'TEST part returned', lines: [
+    { description: 'TEST catering', quantity: 1, unit_price: '100' },
+    { description: 'TEST zero-rated export', quantity: 1, unit_price: '50', vat_rate: '0' }] });
+  f = VT.vatReturn(db, acc, { from: D, to: D }).figures;
+  assert.equal(f.sales_std_base_h - before.sales_std_base_h, 90000);
+  assert.equal(f.sales_zero_base_h - before.sales_zero_base_h, 45000);
+  assert.equal(f.output_h - before.output_h, 13500);
+  // an invoice that is wholly zero-rated is still zero-rated, and one wholly at 15% still standard-rated
+  AR.createInvoice(db, acc, { customer_id: c.id, date: D, lines: [{ description: 'TEST zero only', quantity: 1, unit_price: '200', vat_rate: '0' }] });
+  AR.createInvoice(db, acc, { customer_id: c.id, date: D, lines: [{ description: 'TEST standard only', quantity: 1, unit_price: '300' }] });
+  f = VT.vatReturn(db, acc, { from: D, to: D }).figures;
+  assert.equal(f.sales_std_base_h - before.sales_std_base_h, 120000);
+  assert.equal(f.sales_zero_base_h - before.sales_zero_base_h, 65000);
+  assert.equal(f.output_h - before.output_h, 18000);
+});
