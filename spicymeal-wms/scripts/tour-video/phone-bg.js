@@ -12,14 +12,14 @@ const logo = 'data:image/png;base64,' + b64('logo.png');
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const ph = { x: 840, y: 41, w: 332, h: 718, r: 40, bz: 14 };
   await p.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
-    @font-face{font-family:I;src:url(data:font/woff2;base64,${b64('fonts/inter-latin-wght.woff2')}) format('woff2');font-weight:100 900}
-    @font-face{font-family:J;src:url(data:font/woff2;base64,${b64('fonts/jakarta-latin-wght.woff2')}) format('woff2');font-weight:200 800}
+    @font-face{font-family:I;src:url(data:font/woff2;base64,${b64('fonts/plex-sans-latin-wght.woff2')}) format('woff2');font-weight:100 700}
+    @font-face{font-family:J;src:url(data:font/woff2;base64,${b64('fonts/plex-sans-latin-wght.woff2')}) format('woff2');font-weight:100 700}
     body{margin:0;width:1280px;height:800px;overflow:hidden;font-family:I,sans-serif;color:#fff;
       background:radial-gradient(1100px 700px at 22% 18%,#c8102e 0%,#7a0b1e 46%,#1b100d 100%)}
     .txt{position:absolute;left:92px;top:150px;width:640px}
     img{width:86px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))}
     i{display:block;font-style:normal;font-size:15px;font-weight:700;letter-spacing:.3em;color:#f6b823;text-transform:uppercase;margin:18px 0 6px}
-    h1{margin:0 0 26px;font-family:J,I,sans-serif;font-size:62px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+    h1{margin:0 0 26px;font-family:J,I,sans-serif;font-size:58px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
     ul{margin:0;padding:0;list-style:none} li{position:relative;padding-left:30px;font-size:22px;line-height:1.4;margin:0 0 16px;color:#f6ebe5}
     li:before{content:"";position:absolute;left:4px;top:11px;width:10px;height:10px;border-radius:50%;background:#f6b823;box-shadow:0 0 0 5px rgba(246,184,35,.18)}
   </style></head><body>

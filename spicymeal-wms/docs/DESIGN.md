@@ -564,7 +564,7 @@ The workforce-planning work done in a separate application (Python / React / Pos
 
 A visual refresh only: no screen, rule, permission or saved data changed.
 
-- **Fonts served by the system itself** (`public/fonts`, SIL Open Font Licence): Inter for English and numbers, Cairo for Arabic (since v26: Plus Jakarta Sans for titles and IBM Plex Sans Arabic for Arabic, see §38). No outside sites are contacted, so the security headers stay as they are.
+- **Fonts served by the system itself** (`public/fonts`, SIL Open Font Licence): Inter for English and numbers, Cairo for Arabic (since v26: Plus Jakarta Sans for titles and IBM Plex Sans Arabic for Arabic, see §38; since v27: IBM Plex Sans and IBM Plex Sans Arabic only, see §39). No outside sites are contacted, so the security headers stay as they are.
 - **Side bar**: a smaller logo with the bell, new request, help and light/dark buttons in one row; the open screen is a white pill with a gold marker; the long menus (administrator, accounts, CFO) have group headings (Payments, Stock and purchasing, Factory, Closing and records; for the administrator: Purchasing and payments, Stock and factory, People and setup); the menu scrolls to the open screen; the account box shows the person's initials.
 - **Screens**: a red-to-gold mark over every page title, softer cards with depth, number tiles in a red gradient (tiles that need attention are tinted gold), tables with a hover marker, buttons with depth, rounded fields with a soft focus ring, status badges with a coloured dot, a blurred background behind pop-ups.
 - **Phone**: the bottom menu is frosted glass with a pill behind the open screen's icon.
@@ -653,6 +653,25 @@ The whole look was written again from scratch, and the busiest screens were rear
 - **Frame.** The top bar is quieter (frosted, a hairline under it); the row of screens is a row of tabs with a red underline that slides to the open one; the control panel lost its moving floor grid and its cards are plain until pointed at; the sign-in page is a red brand card beside a plain form.
 - **Checked** with the 21st design rules (code only, no data): no errors or warnings; the five suggestions (fixed colours in a few animations and badges) were fixed.
 - **Tour video.** `scripts/tour-video` records the five-minute tour (English, a driver on a phone, then Arabic) on a copy of the demo database only; the demo password is passed in, never written down.
+
+## 39. A work tool, not a showcase — v27.0
+
+The owner's verdict on v26 was that it "still looks AI generated". A restaurant company's back-office system (the kind of tool Foodics, Toast, MarketMan or Restaurant365 sell) is a plain work tool: the first screen says what needs doing today, the data sits in tables, there is one brand colour and one typeface family, and nothing is there to decorate. v27 applies that to the whole look. Every screen, address, rule and saved record stayed the same; nothing on the server changed.
+
+- **One typeface family.** IBM Plex Sans for English and numbers, IBM Plex Sans Arabic for Arabic — drawn as one family, so both languages look alike. Inter and Plus Jakarta Sans were removed (font files, preloads, phone-app cache). Plex Sans is served by the system itself (`public/fonts/plex-sans-latin-wght.woff2`, SIL Open Font Licence in `OFL-IBMPlexSans.txt`); no outside site is contacted. Titles are 22 px, weight 600 (was 28 px, 750).
+- **Plain colours.** Warm greys (page `#f4f4f2`, white panels, thin `#e4e2df` lines), SpicyMeal red `#c8102e` for the main button, the open tab and the open row only, amber only for numbers that need attention. No gradients (`--brand-grad` and `--warm-grad` are now the plain red, kept as names), no frosted glass (`--glass` is the plain panel), no glows. Corners are 4–8 px (were 10–24 px); cards have no shadow, only a border; only things that float (menus, pop-ups, the panel beside a list, the help panel) have one. Buttons and fields are 34 px high (were 38), table rows are denser, table headings are in normal case (were small capitals).
+- **Page titles** no longer have the coloured area label above them (the area is already in the top bar). Section headings (`h2.sec`), calendar day names, chat dates and category rows are in normal case too.
+- **Number strip.** A box that needs attention shows its number in amber with a small amber square before its label (was a gold top edge, a warm tint and a glowing dot).
+- **Top bar.** Solid white with a line under it (was frosted). The logo is smaller; "Control panel" is a plain button that turns dark while you are on the panel. Your initials are in a plain grey circle. The help panel and the panel beside a list are attached to the edge of the window under the top bar (were floating cards).
+- **Control panel** (`public/deck.js`), now laid out like the home page of a back-office system:
+  - a title line: name, branch, today's Gregorian and Hijri dates, and the first two main buttons of the person's Overview (the first red, the second plain) beside **Go to…**;
+  - **Needs your attention**: the Overview numbers marked as needing attention, as a list you can click; when there are none it says "Nothing needs your attention right now.";
+  - **Today**: the other Overview numbers (up to 8) in one band;
+  - **All screens**: one box per area with a plain list of its screens (icon, name, count badge); **Pinned** is the first box. Pointing at a name shows the first sentence of that screen's help guide.
+  - Removed: the greeting in coloured letters, the Riyadh clock dial, the background glow, the coloured area cards that leaned toward the mouse and the zoom from a card into a screen (`deckPortalDone` is kept as an empty step that app.js still calls).
+- **Sign-in page.** The logo and the name above one plain form on the grey page (was a red brand card with feature chips beside the form). The first-password and "can't reach the server" pages share it.
+- **Motion.** Short and plain: screens slide 12–18 px in about a fifth of a second (were 26–40 px, a third of a second), a screen arrives with a 4 px rise and no blur, the panel's boxes fade in one after another in a quarter of a second, a number that changed is shaded blue for a moment. Removed: the background drift, the clock's orbit, the coloured-letters flow, the card tilt and zoom, the gold pulse, the logo's turn on hover.
+- **Help guide** for the control panel rewritten to match; "Inventory card" became "next to Inventory". Arabic added for the two new lines.
 
 ## 30. Recommendations — NOT built (flagged per brief)
 

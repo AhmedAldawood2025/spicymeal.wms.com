@@ -520,7 +520,7 @@ H('inventory', 'FACTORY WAREHOUSE_MANAGER', {
     ['**Stock count** opens the count screen; **Receive goods** (**Purchases** at the factory) opens receiving.', '**جرد المخزون** يفتح شاشة الجرد؛ و**استلام بضائع** (**المشتريات** في المصنع) يفتح شاشة الاستلام.'],
   ],
   tips: [
-    ['Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows on the **Inventory** card of the control panel and in the row of screens at the top.', 'الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها على بطاقة **المخزون** في لوحة التحكم وفي صف الشاشات في الأعلى.'],
+    ['Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows next to **Inventory** on the control panel and in the row of screens at the top.', 'الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها بجانب **المخزون** في لوحة التحكم وفي صف الشاشات في الأعلى.'],
     ['Items marked **Internal — not orderable** cannot be ordered by branches.', 'الأصناف المعلَّمة **داخلي — لا يمكن طلبه** لا تستطيع الفروع طلبها.'],
   ],
 });

@@ -6,7 +6,7 @@
   body { background-image: none !important; }
 
   /* the frame and everything that only makes sense on a screen */
-  .hud, .rail, .aurora, .portal, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
+  .hud, .rail, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
   .shell { display: block; }
   body.help-open .shell { margin: 0 !important; }
   /* an item open beside its list: the item is printed, not the list */
@@ -18,7 +18,7 @@
   .print-only { display: block; }
 
   /* cards, tiles and tables: plain lines */
-  .card, .tiles, .tile, .tile.hot, .btn, .mod, .pod { box-shadow: none !important; }
+  .card, .tiles, .tile, .tile.hot, .btn, .area, .pod { box-shadow: none !important; }
   .card, .tiles { border-color: #bbb !important; break-inside: avoid; }
   .tile.hot, .tile.hot::before { background: none !important; }
   .tile .v { color: #000; }
@@ -65,7 +65,7 @@
 
 /* the operating system's high-contrast mode */
 @media (forced-colors: active) {
-  .tile.hot::before, .hud-load, .aurora { display: none; }
+  .hud-load { display: none; }
   .btn.primary { border: 1px solid ButtonText; }
   .rail a.on::after { background: Highlight; }
 }

@@ -2547,6 +2547,7 @@ const AR = {
   'Point at a branch for what its costs are made of; click it for its Profit & Loss.': 'أشر إلى فرع لترى مكوّنات تكاليفه، واضغط عليه لفتح الأرباح والخسائر للفرع.', 'Value issued per day': 'القيمة المصروفة يوميًا', 'Take off the control panel': 'أزلها من لوحة التحكم',
   'Pin to the control panel': 'ثبّتها في لوحة التحكم', 'Pinned to the top of the control panel': 'ثُبّتت في أعلى لوحة التحكم', 'Taken off the control panel': 'أُزيلت من لوحة التحكم',
   'Pinned': 'المثبّتة', 'Opened lately': 'فُتحت مؤخرًا', 'All screens': 'كل الشاشات',
+  'Needs your attention': 'يحتاج انتباهك', 'Nothing needs your attention right now.': 'لا يوجد ما يحتاج انتباهك الآن.',
   // Change log action names, and messages and screen texts added later
   'Accepted order changed': 'تعديل طلب مقبول', 'Account added to the chart': 'إضافة حساب إلى دليل الحسابات', 'Account in the chart changed': 'تعديل حساب في دليل الحسابات',
   'Bank account added': 'إضافة حساب بنكي', 'Bank account changed': 'تعديل حساب بنكي', 'Bank line booked': 'قيد حركة بنكية', 'Bank line booking undone': 'إلغاء قيد حركة بنكية',

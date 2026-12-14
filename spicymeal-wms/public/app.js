@@ -760,12 +760,10 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art">
       <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
-      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>ERP System</h1><p>Warehouse, purchasing, production, branches and payments — in one place.</p>
-      <div class="login-chips">${[['box', 'Warehouse'], ['file', 'Purchases'], ['cut', 'Production'], ['grid', 'Branches'], ['money', 'Payments']].map(([i, t]) => `<span>${icon(i)}<span>${t}</span></span>`).join('')}</div>
-      <div class="ar-line">نظام إدارة مستودع سبايسي ميل</div></div>
+      <div><h1><span>SpicyMeal</span><br>ERP System</h1></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="lf" autocomplete="on">
-      <div><div class="login-eyebrow">Welcome back</div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
+      <div><h2 style="margin:0 0 4px">Sign in</h2><div class="muted">Use the account provided by the warehouse.</div></div>
       <label class="f">Username<input class="input" name="email" type="text" autocomplete="username" required autofocus></label>
       <label class="f">Password<input class="input" name="password" type="password" autocomplete="current-password" required></label>
       <div id="lerr" class="note bad" hidden></div>
@@ -793,7 +791,7 @@ function renderFirstPassword() {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art">
       <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
-      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>Choose your password</h1><p>Welcome, ${esc(state.me.name)}. You signed in with a temporary password. Choose your own to continue.</p></div>
+      <div><h1><span>SpicyMeal</span><br>ERP System</h1><p>Welcome, ${esc(state.me.name)}. You signed in with a temporary password. Choose your own to continue.</p></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="fp" autocomplete="on">
       <div><h2 style="margin:0 0 4px">Choose your password</h2><div class="muted">At least 8 characters. Don’t share it with anyone.</div></div>
@@ -896,7 +894,7 @@ async function reloadKeeping(except) {
 function renderOffline(retry) {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
-      <div style="position:relative;z-index:1"><h1><span>SpicyMeal</span><br>ERP System</h1></div></div>
+      <div><h1><span>SpicyMeal</span><br>ERP System</h1></div></div>
     <div class="login-form"><div class="stack">
       <div><h2 style="margin:0 0 4px">Can't reach the SpicyMeal server</h2><div class="muted">Check the internet or Wi-Fi connection, then try again. Nothing you saved before is lost.</div></div>
       <button class="btn primary" id="retry">Try again</button></div></div></div>`;

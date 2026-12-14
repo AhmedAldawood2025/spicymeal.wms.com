@@ -285,7 +285,7 @@ function ttScan(root) {
   if (root.matches?.('table.t')) ttEnhance(root);
   root.querySelectorAll?.('table.t').forEach(ttEnhance);
   root.querySelectorAll?.('.code').forEach((c) => {
-    if (c.dataset.cp || c.closest('a, button, label, tr[data-href], .quick-box, .mod, select')) return;
+    if (c.dataset.cp || c.closest('a, button, label, tr[data-href], .quick-box, .area-l, select')) return;
     c.dataset.cp = '1'; c.classList.add('tt-copy'); if (!c.title) c.title = tr('Click to copy');
   });
 }

@@ -17,7 +17,7 @@ const want = (k) => !only.length || only.includes(k);
 const INIT = ({ lang, theme }) => {
   try { if (!sessionStorage.__t) { localStorage.setItem('wms_lang', lang); localStorage.setItem('wms_theme', theme); localStorage.setItem('wms_help_seen', '1'); sessionStorage.__t = '1'; } } catch { /* */ }
   const css = `
-  #__tour{direction:ltr;position:fixed;inset:0;pointer-events:none;z-index:2147483647;font-family:"SM Inter","SM Plex Arabic",system-ui,sans-serif}
+  #__tour{direction:ltr;position:fixed;inset:0;pointer-events:none;z-index:2147483647;font-family:"SM Plex","SM Plex Arabic",system-ui,sans-serif}
   #__cur{position:fixed;left:0;top:0;opacity:0;transition:opacity .3s}
   #__cur svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
   @media (pointer: coarse){#__cur{display:none}}
@@ -28,20 +28,20 @@ const INIT = ({ lang, theme }) => {
   #__cap{position:fixed;inset-inline-start:24px;bottom:24px;max-width:640px;padding:13px 20px 15px;border-radius:16px;background:rgba(26,17,15,.9);backdrop-filter:blur(10px);color:#fff;box-shadow:0 16px 44px rgba(0,0,0,.38);border-inline-start:4px solid #f6b823;opacity:0;transform:translateY(16px);transition:opacity .35s ease,transform .35s ease}
   #__cap.on{opacity:1;transform:none}
   #__cap i{font-style:normal;display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#f6b823;margin-bottom:3px}
-  #__cap b{display:block;font-family:"SM Jakarta","SM Inter","SM Plex Arabic",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+  #__cap b{display:block;font-family:"SM Plex","SM Plex Arabic",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
   #__cap span{display:block;margin-top:4px;font-size:15.5px;line-height:1.45;color:#eadfd8}
   #__cap span:empty{display:none}
   #__card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(1100px 680px at 30% 18%,#c8102e 0%,#7a0b1e 46%,#1b100d 100%);color:#fff;opacity:0;transition:opacity .45s ease}
   #__card.on{opacity:1}
   #__card img{width:112px;height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35));margin-bottom:12px}
   #__card i{font-style:normal;font-size:15px;font-weight:700;letter-spacing:.3em;color:#f6b823;text-transform:uppercase}
-  #__card b{display:block;font-family:"SM Jakarta","SM Inter","SM Plex Arabic",sans-serif;font-size:64px;font-weight:800;letter-spacing:-.03em;margin:8px 0 14px;line-height:1.1}
+  #__card b{display:block;font-family:"SM Plex","SM Plex Arabic",sans-serif;font-size:60px;font-weight:700;letter-spacing:-.03em;margin:8px 0 14px;line-height:1.1}
   #__card span{display:block;font-size:21px;color:#f5e8e1;max-width:820px;line-height:1.55;white-space:pre-line}
   #__card.on img,#__card.on i{animation:__up .7s cubic-bezier(.2,.8,.2,1) both}
   #__card.on b{animation:__up .7s .08s cubic-bezier(.2,.8,.2,1) both}
   #__card.on span{animation:__up .7s .18s cubic-bezier(.2,.8,.2,1) both}
-  #__tour.__ar #__cap,#__tour.__ar #__card{direction:rtl;font-family:"SM Plex Arabic","SM Inter",sans-serif}
-  #__tour.__ar #__cap b,#__tour.__ar #__card b{font-family:"SM Plex Arabic","SM Jakarta",sans-serif;letter-spacing:0}
+  #__tour.__ar #__cap,#__tour.__ar #__card{direction:rtl;font-family:"SM Plex Arabic","SM Plex",sans-serif}
+  #__tour.__ar #__cap b,#__tour.__ar #__card b{font-family:"SM Plex Arabic","SM Plex",sans-serif;letter-spacing:0}
   #__tour.__ar #__cap i,#__tour.__ar #__card i{letter-spacing:0;font-size:13.5px}
   #__tour.__ar #__cap span{font-size:16.5px;line-height:1.6}
   @keyframes __up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}`;
@@ -126,12 +126,12 @@ const INIT = ({ lang, theme }) => {
     const onPanel = () => p.evaluate(() => document.body.classList.contains('on-panel'));
     const go = async (hash, extra) => {
       if (await p.evaluate(() => window.scrollY > 0)) await top(450);
-      for (const s of [`#nav a[href="${hash}"]`, `#main a.mod[href="${hash}"]`]) {
+      for (const s of [`#nav a[href="${hash}"]`, `#main a.area-l[href="${hash}"]`]) {
         const l = vis(s); if (await l.count()) { await tap(l); await leaveGuard(); await settle(extra); await shot('go'); return; }
       }
       if (!(await onPanel()) && await vis('#deck-btn').count()) {
         await tap(vis('#deck-btn')); await leaveGuard(); await settle(650);
-        const l = vis(`#main a.mod[href="${hash}"]`); if (await l.count()) { await tap(l); await settle(extra); await shot('go'); return; }
+        const l = vis(`#main a.area-l[href="${hash}"]`); if (await l.count()) { await tap(l); await settle(extra); await shot('go'); return; }
       }
       mark('(typed address ' + hash + ')');
       await p.evaluate((x) => { location.hash = x; }, hash); await settle(extra); await shot('go');
@@ -153,7 +153,7 @@ const INIT = ({ lang, theme }) => {
       await p.waitForSelector('[name=email]');
       if (typed) { await tap(vis('[name=email]'), 120); await p.keyboard.type(u, { delay: 75 }); await tap(vis('[name=password]'), 100); await p.keyboard.type(PW, { delay: 28 }); await tap(vis('button.primary'), 200); }
       else { await p.fill('[name=email]', u); await p.fill('[name=password]', PW); await p.click('button.primary'); }
-      await p.waitForSelector('a.mod', { timeout: 15000 }); await settle(300);
+      await p.waitForSelector('a.area-l', { timeout: 15000 }); await settle(300);
     };
     const switchTo = async (u, k, t, s, hold = 1500) => {
       await card(k, t, s); await sleep(600);
@@ -182,7 +182,7 @@ const INIT = ({ lang, theme }) => {
     await cap('Control panel', 'Calmer, warmer, easier to read', 'Today\'s numbers sit in one band. Gold marks what is waiting for you.');
     await spot('#pods', 2400); await sweep('#pods .pod', 4, 300); await sleep(400);
     await cap('Control panel', 'Every screen you may open, as a card', 'Grouped by area. The row of tabs at the top follows you to every screen.');
-    await scroll(330, 1000); await sweep('a.mod', 4, 260); await top(350);
+    await scroll(330, 1000); await sweep('a.area-l', 4, 260); await top(350);
 
     // list layout + smart table
     await go('#/orders', 450);
@@ -283,7 +283,7 @@ const INIT = ({ lang, theme }) => {
     await go('#/panel', 450);
     await tap(vis('[data-theme-btn]')); await sleep(700);
     await cap('For everyone · Dark colours', 'Finished in light and dark', 'Follows the device, or each person chooses.');
-    await sweep('a.mod', 3, 360); await sleep(1100);
+    await sweep('a.area-l', 3, 360); await sleep(1100);
     await capOff(); await sleep(300);
   });
 
@@ -293,11 +293,11 @@ const INIT = ({ lang, theme }) => {
     const touch = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block: 'nearest', behavior: 'smooth' })).catch(() => {}); await sleep(400); const bb = await loc.boundingBox(); if (!bb) return; await p.evaluate(([x, y]) => { const r = document.createElement('div'); r.className = '__rip'; r.style.left = x + 'px'; r.style.top = y + 'px'; document.getElementById('__tour').appendChild(r); setTimeout(() => r.remove(), 700); }, [bb.x + bb.width / 2, bb.y + bb.height / 2]); await sleep(200); await p.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2); };
     await p.goto(B); await p.waitForSelector('[name=email]'); await sleep(900);
     await p.fill('[name=email]', 'driver1'); await sleep(300); await p.fill('[name=password]', PW); await sleep(300);
-    await touch(vis('button.primary')); await p.waitForSelector('a.mod'); await settle(2200);
+    await touch(vis('button.primary')); await p.waitForSelector('a.area-l'); await settle(2200);
     await scroll(360, 1400); await top(600);
-    await touch(vis('a.mod[href="#/home"]')); await settle(2000);
+    await touch(vis('a.area-l[href="#/home"]')); await settle(2000);
     await scroll(420, 1600); await top(600);
-    await touch(vis('#nav a[href="#/tasks"], a.mod[href="#/tasks"]')); await settle(2400);
+    await touch(vis('#nav a[href="#/tasks"], a.area-l[href="#/tasks"]')); await settle(2400);
   });
 
   // ───────────────────────── Arabic, desktop ─────────────────────────
@@ -334,7 +334,7 @@ const INIT = ({ lang, theme }) => {
     await go('#/panel', 500);
     await tap(vis('[data-theme-btn]')); await sleep(700);
     await cap('الألوان الداكنة', 'مريحة للعين ليلاً', 'تتبع إعداد الجهاز، أو يختار كل شخص بنفسه.');
-    await sweep('a.mod', 3, 380); await sleep(1600);
+    await sweep('a.area-l', 3, 380); await sleep(1600);
     await capOff();
     await card('شكراً', 'SpicyMeal ERP', 'بالعربية والإنجليزية · على الكمبيوتر والجوال\nالمظهر الجديد — بيانات تجريبية فقط');
     await sleep(4400);

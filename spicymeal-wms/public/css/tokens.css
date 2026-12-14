@@ -1,21 +1,19 @@
-/* SpicyMeal ERP — design tokens (v26, "warm brand, refined").
+/* SpicyMeal ERP — design tokens (v27, "a work tool for a restaurant company").
+   The look of a real back-office system: one typeface family, plain warm greys, white panels with thin
+   borders, small corners, almost no shadow, and one brand colour (SpicyMeal red) for the main button and
+   the open screen. Amber is kept for "needs attention". Nothing decorative.
    Three layers:
      1. primitives  — the raw palette, type, space, radius, shadow and motion scales (--p-*, --t-*, --sp-*, --r-*, --sh-*);
      2. semantic    — what a colour is for (--bg, --panel, --ink, --accent, --ok …). Screens use only these;
      3. component   — sizes of the parts (--hud-h, --btn-h, --field-h …).
    Light is the default; dark changes the semantic layer only. The screens' own code uses a few of these
    names inline (--line, --gold, --warn, --ink, --ink-3, --s1…--s3), so those names are kept.
-   Fonts are served by the system itself (SIL Open Font Licence, see /fonts): Inter for English and
-   numbers, Plus Jakarta Sans for titles, IBM Plex Sans Arabic for Arabic. No outside site is contacted. */
+   Fonts are served by the system itself (SIL Open Font Licence, see /fonts): IBM Plex Sans for English
+   and numbers, IBM Plex Sans Arabic for Arabic — one family, drawn to match. No outside site is contacted. */
 
 @font-face {
-  font-family: "SM Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
-  src: url(/fonts/inter-latin-wght.woff2) format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "SM Jakarta"; font-style: normal; font-display: swap; font-weight: 500 800;
-  src: url(/fonts/jakarta-latin-wght.woff2) format("woff2");
+  font-family: "SM Plex"; font-style: normal; font-display: swap; font-weight: 100 700;
+  src: url(/fonts/plex-sans-latin-wght.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face { font-family: "SM Plex Arabic"; font-style: normal; font-display: swap; font-weight: 400; src: url(/fonts/plex-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
@@ -26,112 +24,112 @@
 :root {
   /* ── 1. primitives ── */
   /* SpicyMeal red, sampled from the logo */
-  --p-red-50: #fff1f2; --p-red-100: #ffe1e4; --p-red-200: #ffc6cd; --p-red-300: #ff98a5; --p-red-400: #f75b70;
-  --p-red-500: #e31937; --p-red-600: #c8102e; --p-red-700: #a50d27; --p-red-800: #870f25; --p-red-900: #6c0f22; --p-red-950: #3d040f;
-  /* golden yellow — kept for what needs attention */
-  --p-gold-50: #fffaeb; --p-gold-100: #fff0c4; --p-gold-200: #ffe08a; --p-gold-300: #ffcc4c; --p-gold-400: #f6b823;
-  --p-gold-500: #df9a08; --p-gold-600: #bd7604; --p-gold-700: #8f5506; --p-gold-800: #74430c; --p-gold-900: #5f370f;
-  /* warm stone — every neutral leans a little toward the brand */
-  --p-stone-0: #ffffff; --p-stone-25: #fcfbf9; --p-stone-50: #f8f6f2; --p-stone-100: #f2efea; --p-stone-150: #ebe6de;
-  --p-stone-200: #ddd6cc; --p-stone-300: #c8bfb3; --p-stone-400: #a3998d; --p-stone-500: #766c61; --p-stone-600: #5f564d;
-  --p-stone-700: #4b433c; --p-stone-800: #35302b; --p-stone-850: #2b2723; --p-stone-900: #1f1b18; --p-stone-950: #12100e;
+  --p-red-50: #fdf1f2; --p-red-100: #fbe0e3; --p-red-200: #f6c2c9; --p-red-300: #ee95a2; --p-red-400: #e05a6e;
+  --p-red-500: #d91535; --p-red-600: #c8102e; --p-red-700: #a50d27; --p-red-800: #870f25; --p-red-900: #6c0f22; --p-red-950: #3d040f;
+  /* amber — only for what needs attention */
+  --p-gold-50: #fffaeb; --p-gold-100: #fef0c7; --p-gold-200: #fde08a; --p-gold-300: #fcc94d; --p-gold-400: #f2b01e;
+  --p-gold-500: #d99008; --p-gold-600: #b46d05; --p-gold-700: #8c5208; --p-gold-800: #72420e; --p-gold-900: #5e3710;
+  /* warm grey — the neutrals (kept under the old "stone" names that a few screens use) */
+  --p-stone-0: #ffffff; --p-stone-25: #fafaf9; --p-stone-50: #f4f4f2; --p-stone-100: #eeedeb; --p-stone-150: #e4e2df;
+  --p-stone-200: #d5d2ce; --p-stone-300: #bcb8b2; --p-stone-400: #99948d; --p-stone-500: #6c6761; --p-stone-600: #57524d;
+  --p-stone-700: #423e3a; --p-stone-800: #2e2b28; --p-stone-850: #252320; --p-stone-900: #1b1917; --p-stone-950: #11100f;
   /* the logo's navy, for the warehouse tag */
   --p-navy-500: #3a2a86;
 
-  /* type */
-  --font-ui: "SM Inter", "SM Plex Arabic", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
-  --font-display: "SM Jakarta", "SM Plex Arabic", "SM Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif;
+  /* type: one family */
+  --font-ui: "SM Plex", "SM Plex Arabic", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --font: var(--font-ui);
-  --t-2xs: 11px; --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 14px; --t-md: 15px; --t-lg: 17px; --t-xl: 20px; --t-2xl: 24px; --t-3xl: 28px; --t-4xl: 40px;
+  --t-2xs: 11px; --t-xs: 12px; --t-sm: 12.5px; --t-base: 14px; --t-md: 15px; --t-lg: 16px; --t-xl: 18px; --t-2xl: 20px; --t-3xl: 22px; --t-4xl: 28px;
   /* space (4-point) */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
-  /* radius */
-  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-2xl: 24px; --r-full: 999px;
-  /* shadow — warm, soft, low */
-  --sh-xs: 0 1px 1px rgba(43, 28, 18, .05);
-  --sh-sm: 0 1px 2px rgba(43, 28, 18, .05), 0 1px 3px rgba(43, 28, 18, .04);
-  --sh-md: 0 6px 16px -6px rgba(43, 28, 18, .14), 0 2px 4px -2px rgba(43, 28, 18, .06);
-  --sh-lg: 0 18px 40px -14px rgba(43, 28, 18, .26), 0 4px 10px -4px rgba(43, 28, 18, .08);
-  --sh-xl: 0 30px 64px -20px rgba(43, 28, 18, .36), 0 8px 18px -8px rgba(43, 28, 18, .12);
-  /* motion */
-  --dur-1: 120ms; --dur-2: 180ms; --dur-3: 260ms; --dur-4: 420ms;
-  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-spring: cubic-bezier(.2, .9, .3, 1.2); --ease-io: cubic-bezier(.65, 0, .35, 1);
+  /* radius: small, like a work tool */
+  --r-xs: 3px; --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 8px; --r-2xl: 10px; --r-full: 999px;
+  /* shadow: only for things that float (menus, pop-ups, the panel beside a list) */
+  --sh-xs: none;
+  --sh-sm: 0 1px 2px rgba(27, 25, 23, .05);
+  --sh-md: 0 4px 12px -4px rgba(27, 25, 23, .14);
+  --sh-lg: 0 10px 28px -10px rgba(27, 25, 23, .24), 0 2px 6px -2px rgba(27, 25, 23, .08);
+  --sh-xl: 0 18px 44px -14px rgba(27, 25, 23, .3), 0 4px 10px -4px rgba(27, 25, 23, .1);
+  /* motion: short and plain */
+  --dur-1: 100ms; --dur-2: 150ms; --dur-3: 220ms; --dur-4: 320ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-spring: cubic-bezier(.2, .8, .2, 1); --ease-io: cubic-bezier(.65, 0, .35, 1);
 
   /* ── 2. semantic (light) ── */
   --bg: var(--p-stone-50);
   --panel: var(--p-stone-0);         /* cards, menus, pop-ups */
   --panel-2: var(--p-stone-25);      /* a hovered row, a quiet box */
   --sunk: var(--p-stone-100);        /* category rows, days outside the month, tool bars */
-  --head: #faf8f4;                   /* table and calendar headings */
-  --chip: #f0ece6;                   /* neutral chips and badges */
-  --gold-tint: #fff9ec;              /* rows with something entered, today's column */
+  --head: var(--p-stone-25);         /* table and calendar headings */
+  --chip: var(--p-stone-100);        /* neutral chips and badges */
+  --gold-tint: #fffbef;              /* rows with something entered, today's column */
   --line: var(--p-stone-150);
   --line-2: var(--p-stone-200);
   --line-3: var(--p-stone-300);
   --ink: var(--p-stone-900);
   --ink-2: var(--p-stone-700);
-  --ink-3: var(--p-stone-500);       /* 4.9:1 on white */
-  --brand-red: var(--p-red-500);
+  --ink-3: var(--p-stone-500);       /* 5.4:1 on white */
+  --brand-red: var(--p-red-600);
   --brand-red-dark: var(--p-red-700);
   --brand-red-deep: #7a0a1d;
-  --accent: var(--p-red-500);        /* main buttons and the open screen — the only loud colour */
+  --accent: var(--p-red-600);        /* the main button and the open screen — the only loud colour */
   --accent-2: var(--p-red-700);      /* red text and links */
   --accent-soft: var(--p-red-50);
   --on-accent: #fff;
   --gold: var(--p-gold-400);         /* things that need attention */
   --gold-dark: var(--p-gold-600);
-  --gold-ink: var(--p-gold-700);     /* gold words on gold-soft */
-  --gold-soft: #fff6dc;
+  --gold-ink: var(--p-gold-700);     /* amber words on gold-soft */
+  --gold-soft: #fef5dc;
   --navy: var(--p-navy-500); --navy-soft: #eeebf9;
-  --ok: #15803d; --ok-soft: #e8f5ec;
+  --ok: #157f3c; --ok-soft: #e7f4eb;
   --warn: #a65006; --warn-soft: #fdf2e1;
-  --bad: #be123c; --bad-soft: #fdecef;
+  --bad: #be123c; --bad-soft: #fcebee;
   --info: #1d4ed8; --info-soft: #ebf1fe;
   --violet: #6d28d9; --violet-soft: #f2ecfd;
   --teal: #0e7490; --teal-soft: #e5f5f8;
   --focus: var(--p-red-600);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-  --scrim: rgba(28, 18, 12, .46);
-  --shadow: var(--sh-sm);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  --scrim: rgba(20, 18, 16, .42);
+  --shadow: none;
   --shadow-lg: var(--sh-lg);
-  --glass: color-mix(in srgb, var(--panel) 82%, transparent);
-  --glass-line: color-mix(in srgb, var(--line) 85%, transparent);
-  --brand-grad: linear-gradient(135deg, var(--p-red-500) 0%, var(--p-red-700) 100%);
-  --warm-grad: linear-gradient(120deg, var(--p-red-500), #f2603d 55%, var(--p-gold-400));
+  --glass: var(--panel);             /* no frosted glass: bars are solid */
+  --glass-line: var(--line);
+  --brand-grad: var(--accent);       /* no gradients: kept as names so older rules still work */
+  --warm-grad: var(--accent);
 
   /* ── 3. component ── */
-  --hud-h: 60px;
-  --main-max: 1520px;
-  --main-pad: 28px;
-  --btn-h: 38px; --btn-h-sm: 30px; --btn-h-lg: 46px;
-  --field-h: 38px;
-  --cell-x: 14px; --cell-y: 10px;
+  --hud-h: 52px;
+  --main-max: 1480px;
+  --main-pad: 24px;
+  --btn-h: 34px; --btn-h-sm: 28px; --btn-h-lg: 42px;
+  --field-h: 34px;
+  --cell-x: 12px; --cell-y: 8px;
   --radius: var(--r-lg);           /* cards */
   --peek-w: clamp(460px, 44vw, 760px);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #12100e;
-  --panel: #1b1815;
-  --panel-2: #211e1a;
-  --sunk: #171512;
-  --head: #1f1c18;
-  --chip: #2a2622;
-  --gold-tint: #29220f;
-  --line: #2d2823;
-  --line-2: #3d3731;
-  --line-3: #544c44;
-  --ink: #f3eee7;
-  --ink-2: #cbc2b7;
-  --ink-3: #a1978b;
-  --accent: #e0233f;
+  --bg: #121110;
+  --panel: #1a1917;
+  --panel-2: #1f1e1c;
+  --sunk: #161514;
+  --head: #1e1d1b;
+  --chip: #282624;
+  --gold-tint: #262010;
+  --line: #2c2a27;
+  --line-2: #3a3734;
+  --line-3: #514d48;
+  --ink: #f1efec;
+  --ink-2: #c9c5bf;
+  --ink-3: #9e9992;
+  --accent: #d92440;
   --accent-2: #ff8597;
-  --accent-soft: #3a1a1f;
-  --gold-ink: #f6c453;
-  --gold-soft: #33290f;
-  --gold-dark: #f6c453;
+  --accent-soft: #351a1e;
+  --gold-ink: #f3c252;
+  --gold-soft: #30270f;
+  --gold-dark: #f3c252;
   --navy: #b8adff; --navy-soft: #26214a;
   --ok: #4ade80; --ok-soft: #12301d;
   --warn: #fbbf24; --warn-soft: #35280d;
@@ -140,18 +138,15 @@
   --violet: #c4b5fd; --violet-soft: #2a2145;
   --teal: #67e8f9; --teal-soft: #0f2f37;
   --focus: #ff8597;
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
   --scrim: rgba(0, 0, 0, .6);
-  --sh-xs: 0 1px 1px rgba(0, 0, 0, .4);
-  --sh-sm: 0 1px 2px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
-  --sh-md: 0 6px 16px -6px rgba(0, 0, 0, .6), 0 2px 4px -2px rgba(0, 0, 0, .4);
-  --sh-lg: 0 18px 40px -14px rgba(0, 0, 0, .75), 0 4px 10px -4px rgba(0, 0, 0, .45);
-  --sh-xl: 0 30px 64px -20px rgba(0, 0, 0, .85), 0 8px 18px -8px rgba(0, 0, 0, .5);
-  --glass: color-mix(in srgb, var(--panel) 78%, transparent);
-  --brand-grad: linear-gradient(135deg, #e0233f 0%, #9c0d27 100%);
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --sh-md: 0 4px 12px -4px rgba(0, 0, 0, .6);
+  --sh-lg: 0 10px 28px -10px rgba(0, 0, 0, .7), 0 2px 6px -2px rgba(0, 0, 0, .4);
+  --sh-xl: 0 18px 44px -14px rgba(0, 0, 0, .8), 0 4px 10px -4px rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
 
 @media (max-width: 860px) {
-  :root { --hud-h: calc(56px + env(safe-area-inset-top, 0px)); --main-pad: 16px; --cell-x: 12px; }
+  :root { --hud-h: calc(52px + env(safe-area-inset-top, 0px)); --main-pad: 14px; --cell-x: 10px; }
 }
