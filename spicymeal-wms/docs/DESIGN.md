@@ -534,7 +534,7 @@ The workforce-planning work done in a separate application (Python / React / Pos
 - **How-to manual** (`public/help.js`, `help-src/`, `public/help/<role>.js`): a guide per screen and role in English and
   Arabic, written from what the code does. `npm run build:help` checks the shape, the Arabic, and that each
   *Show me* pointer exists in the screen's code. Each role downloads only its own file, and only when Help is opened.
-- **Look** (`public/ui.js`, `public/styles.css`): colour tokens with a dark set (`html[data-theme]`), following the
+- **Look** (`public/ui.js`, `public/css/`; one `styles.css` until v26): colour tokens with a dark set (`html[data-theme]`), following the
   device setting until someone picks; print is always light. *Go to…* (Ctrl K), fade-in screens, loading
   placeholders, numbers counting up on summary tiles; all motion is switched off for people who ask their device
   for reduced motion. On phones, the name at the top opens a menu with Password, Notifications, User manual,
@@ -564,7 +564,7 @@ The workforce-planning work done in a separate application (Python / React / Pos
 
 A visual refresh only: no screen, rule, permission or saved data changed.
 
-- **Fonts served by the system itself** (`public/fonts`, SIL Open Font Licence): Inter for English and numbers, Cairo for Arabic. No outside sites are contacted, so the security headers stay as they are.
+- **Fonts served by the system itself** (`public/fonts`, SIL Open Font Licence): Inter for English and numbers, Cairo for Arabic (since v26: Plus Jakarta Sans for titles and IBM Plex Sans Arabic for Arabic, see §38). No outside sites are contacted, so the security headers stay as they are.
 - **Side bar**: a smaller logo with the bell, new request, help and light/dark buttons in one row; the open screen is a white pill with a gold marker; the long menus (administrator, accounts, CFO) have group headings (Payments, Stock and purchasing, Factory, Closing and records; for the administrator: Purchasing and payments, Stock and factory, People and setup); the menu scrolls to the open screen; the account box shows the person's initials.
 - **Screens**: a red-to-gold mark over every page title, softer cards with depth, number tiles in a red gradient (tiles that need attention are tinted gold), tables with a hover marker, buttons with depth, rounded fields with a soft focus ring, status badges with a coloured dot, a blurred background behind pop-ups.
 - **Phone**: the bottom menu is frosted glass with a pill behind the open screen's icon.
@@ -625,7 +625,7 @@ Nothing on the server changed: these work on what each screen already shows, and
 
 ## 37. Smooth changes — v25.1
 
-Nothing on the server changed, and no screen needed changing: it is all in the router (`public/app.js`), the pop-up (`public/ui.js`) and `public/styles.css`.
+Nothing on the server changed, and no screen needed changing: it is all in the router (`public/app.js`), the pop-up (`public/ui.js`) and the stylesheet (now `public/css/motion.css`).
 
 - **Between screens** the browser's View Transitions feature keeps a picture of the screen you were on, draws the next one and glides between the two. The way it moves follows where you go: deeper (more parts in the address: a list → one item, the control panel → a screen) slides forward; back slides back; a screen at the same level rises in; the same screen drawn again (after saving, another month or filter) cross-fades, so what did not change stays put. In Arabic the forward and back slides are mirrored.
   - The top bar, the row of screens under it (when it is in view), the messages in the corner and the help panel are kept apart, so they stay still while the screen glides under them.
@@ -635,6 +635,23 @@ Nothing on the server changed, and no screen needed changing: it is all in the r
 - **Pop-ups** fade and sink away when closed (about 0.2 s). The closing pop-up stops counting as open at once: it loses its ids, takes no clicks or keys, and is ignored by everything that checks for an open pop-up, so a second pop-up opened right after works normally.
 - **Light ↔ dark** spreads the new colours in a circle from the button pressed (the moon / sun in the top bar, or the account button when chosen from its menu). Without the feature, or with less motion, the colours blend over as before.
 - **Live numbers.** When a waiting screen refreshes itself, a number on a summary tile that changed moves from the old value to the new one and glows gold for a moment; unchanged numbers stay still. Tiles are matched by their label, so a tile that appears or disappears is not confused with another. On opening a screen the numbers count up as before (now timed from the first frame drawn, so they never run past either end).
+
+## 38. The new look — v26.0
+
+The whole look was written again from scratch, and the busiest screens were rearranged. Every screen, address, rule and saved record stayed the same; nothing on the server changed.
+
+- **Style: warm brand, refined.** SpicyMeal red and gold stay, but calmer: an off-white page and warm greys, red only for the main action and the open screen, gold only for what needs attention. Light and dark are both finished. Titles use Plus Jakarta Sans, text and numbers Inter, Arabic IBM Plex Sans Arabic; all three are served by the system itself (SIL Open Font Licence, `public/fonts`), so no outside site is contacted and the security headers stay as they are. Cairo was removed.
+- **One stylesheet became seven** in `public/css/`, loaded in this order by `index.html` and kept by the phone app (cache `wms-shell-v22`):
+  - `tokens.css`: the palette (red, gold, warm stone), type, spacing, corners, shadows and motion scales; what each colour is for (`--bg`, `--panel`, `--ink`, `--accent`, `--ok` …); sizes of the parts. Dark mode changes only what each colour is for. The names the screens' own code uses inline (`--line`, `--gold`, `--warn`, `--ink`, `--ink-3`, `--s1…--s3`) are kept.
+  - `base.css` (page, text, small helpers), `components.css` (titles, cards, the number strip, buttons, fields, badges, tables, pop-ups, messages), `shell.css` (top bar, row of screens, menus, Go to…, help panel, the panel beside a list), `screens.css` (control panel, sign-in, branch orders, driver board, messages, calendar, payment calendar, schedules, labels, scanner, charts), `motion.css` (every animation, the screen glide, less motion) and `print.css`.
+  - Every class the old stylesheet styled is styled again (checked by a script that compares the two).
+- **Screen layouts.**
+  - *Page title*: the area the screen belongs to sits above the title (for example ORDERS AND DELIVERY); "Updated hh:mm · Refresh" now sits with the screen's own buttons instead of on a line of its own.
+  - *Number strip*: the summary boxes at the top of a screen are one band with thin lines between them; the label is above the number; a gold top edge and dot mark the boxes that need attention.
+  - *Filters and table*: a filter bar directly above a table joins it into one panel.
+  - *One item beside its list* (wide screens, 1100 px and up): a row opened from daily orders, payment requests, invoices, purchase orders, maintenance jobs, recurring and due payments, bank lines, staff, drivers, items, journals, the general journal, customers and their invoices, fixed assets, messages or recipes opens in a panel beside the list. The list keeps its rows, scroll, sort and search; the row stays marked; ‹ › step to the row above or below (without adding Back steps); ⤢ opens the item on its own; ×, Esc or Back return to the list, which is read again only if something changed meanwhile (it keeps its sort and search). The address is always the item's own, so a link sent to someone, Back, Refresh and the help guide work exactly as before. Buttons in the item that lead back to the list are hidden there (× does it). Phones and narrow windows open the item on its own as before; making the window narrow turns an open panel into the full screen. Printing with the panel open prints the item. Built in the router (`public/app.js`, `peekShow`): the panel's content is the screen's normal page drawn into the panel, so no screen needed changing.
+- **Frame.** The top bar is quieter (frosted, a hairline under it); the row of screens is a row of tabs with a red underline that slides to the open one; the control panel lost its moving floor grid and its cards are plain until pointed at; the sign-in page is a red brand card beside a plain form.
+- **Checked** with the 21st design rules (code only, no data): no errors or warnings; the five suggestions (fixed colours in a few animations and badges) were fixed.
 
 ## 30. Recommendations — NOT built (flagged per brief)
 

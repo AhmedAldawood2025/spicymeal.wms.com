@@ -2532,6 +2532,7 @@ const AR = {
   'Open it in the books.': 'افتحه في الدفاتر.', 'Open it in Journals.': 'افتحه في القيود اليدوية.', 'Open it in Petty cash to post it.': 'افتحه في العهدة النقدية لترحيله.',
   // the new look (v26): one item beside its list
   'Previous item': 'العنصر السابق', 'Next item': 'العنصر التالي', 'Open full screen': 'افتح بملء الشاشة', 'Close (Esc)': 'إغلاق (Esc)',
+  'Close a window or the item beside a list, stop adding up, clear the search': 'أغلق نافذة أو العنصر المفتوح بجانب القائمة، أوقف الجمع، امسح البحث',
   // interactive screens (v25): sort, find and add up in tables, charts, pinned screens, keyboard shortcuts
   'Sort': 'ترتيب', 'Find in this table…': 'ابحث في هذا الجدول…', 'Find in this table': 'ابحث في هذا الجدول',
   '{n} of {n}': '{n} من {n}', '{n} rows': '{n} صف', 'Nothing in this table matches.': 'لا يوجد في هذا الجدول ما يطابق.',

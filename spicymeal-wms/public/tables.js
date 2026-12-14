@@ -276,7 +276,7 @@ async function ttCopy(text, what) {
 function ttShortcuts() {
   if ($('.modal-bg')) return;
   const rows = [['Ctrl K', 'Go to any screen, or do something'], ['/', 'Find in the table on this screen'], [tr('Click a column heading'), 'Sort by it — again for the other way, a third time for the first order'],
-    ['Ctrl + click', 'Add up a number (or press Add up over the table)'], ['Esc', 'Close a window, stop adding up, clear the search'], ['Ctrl Enter', 'Save the open window'], ['? · F1', 'Help for this screen']];
+    ['Ctrl + click', 'Add up a number (or press Add up over the table)'], ['Esc', 'Close a window or the item beside a list, stop adding up, clear the search'], ['Ctrl Enter', 'Save the open window'], ['? · F1', 'Help for this screen']];
   dialog({ title: 'Keyboard shortcuts', ok: 'Close', cancel: '', body: `<table class="t compact kbd-list" data-nosort><tbody>${rows.map(([k, l]) => `<tr><td><kbd data-noi18n>${esc(k)}</kbd></td><td>${esc(l)}</td></tr>`).join('')}</tbody></table>` });
 }
 
