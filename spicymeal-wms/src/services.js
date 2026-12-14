@@ -31,6 +31,8 @@ function grams(v, field = 'weight') {
 
 function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; } // 2026-02-30 is not a date
 function reqDate(s, field = 'date') { if (!isDate(s)) throw bad(`Invalid ${field}`); return s; }
+// The date of something that has already happened (goods received, a count, production): today or earlier.
+function pastDate(s, field = 'date') { reqDate(s, field); if (s > today()) throw bad('The date cannot be in the future'); return s; }
 function qty(v, field = 'quantity') {
   if (v === '' || v === null || v === undefined) return 0;
   const n = Number(v);
@@ -687,7 +689,7 @@ function listSuppliers(db) {
 function supplierReceipt(db, user, { supplier_id, supplier_name, date, lines, notes, invoice_no, override_reason }) {
   const name = String(supplier_name || '').trim().replace(/\s+/g, ' ');
   if (!supplier_id && !name) throw bad('Supplier name is required');
-  reqDate(date);
+  pastDate(date);
   const clean = new Map();
   const prices = new Map();
   const expiry = new Map();
@@ -762,7 +764,7 @@ function listReceipts(db, user, { from, to } = {}) {
 // ───────────────────────── stock count ─────────────────────────
 
 function confirmStockCount(db, user, { date, reason, lines }) {
-  reqDate(date);
+  pastDate(date);
   const why = String(reason || '').trim();
   if (!why) throw bad('A reason is required for the stock count');
   const input = new Map();
@@ -806,7 +808,7 @@ function listStockCounts(db, user) {
 // Raw material used goes out of stock (PRODUCTION_INPUT), cut/produced items come in (PRODUCTION_OUTPUT), in one step.
 function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   if (whOf(user) !== 2) throw new AppError(403, 'Only the factory manager records production');
-  reqDate(date);
+  pastDate(date);
   const collect = (list, field) => {
     const m = new Map();
     for (const l of arr(list, field)) {

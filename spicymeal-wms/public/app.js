@@ -1362,7 +1362,7 @@ async function SupplierReceiving(main) {
     <div class="card"><div class="card-b filters">
       <label class="f grow">Supplier<input class="input" id="sup" list="sup-dl" placeholder="e.g. ABC Food" autocomplete="off"></label>
       <datalist id="sup-dl">${suppliers.map((s) => `<option value="${esc(s.supplier_name)}">`).join('')}</datalist>
-      <label class="f">Date received<input class="input" type="date" id="rdate" value="${state.me.today}"></label>
+      <label class="f">Date received<input class="input" type="date" id="rdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f">Supplier invoice no.<input class="input" id="rinv" placeholder="If you have it"></label>
     </div>
     ${itemPicker(list)}
@@ -1431,7 +1431,7 @@ async function Production(main) {
   main.innerHTML = head('Production', 'Record raw chicken used and the cuts produced — stock updates on confirm') + `<div class="stack">
     ${itemPicker(list)}
     <div class="card"><div class="card-b filters">
-      <label class="f">Production date<input class="input" type="date" id="pdate" value="${state.me.today}"></label>
+      <label class="f">Production date<input class="input" type="date" id="pdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f grow">Note (optional)<input class="input" id="pnote" placeholder="e.g. Morning cut — batch 1"></label>
       <label class="f">Expiry date of what is produced (optional)<input class="input" type="date" id="pexpiry" min="${state.me.today}"></label></div></div>
     <div class="grid2">
@@ -1591,7 +1591,7 @@ async function StockCount(main) {
   const todays = new Set(sugg.map((x) => x.item_id)); let onlyTodays = false;
   main.innerHTML = head('Stock Count', 'Enter physical counts — adjustments are posted only when you confirm') + `<div class="stack">
     <div class="card"><div class="card-b filters">
-      <label class="f">Count date<input class="input" type="date" id="cdate" value="${state.me.today}"></label>
+      <label class="f">Count date<input class="input" type="date" id="cdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f grow">Reason (required)<input class="input" id="reason" list="reasons" placeholder="e.g. Monthly count"></label>
       <datalist id="reasons"><option value="Monthly count"><option value="Weekly count"><option value="Opening balance"><option value="Damaged goods"><option value="Expired goods"><option value="Correction"></datalist>
     </div>

@@ -505,7 +505,7 @@ async function RequestDetail(main, { id }) {
         accts.length
           ? { name: 'paid_from', label: 'Paid from (our bank account)', full: true, required: true, value: accts.length === 1 ? acctLabel(accts[0]) : '', options: [['', 'Select bank account ▾'], ...accts.map((a) => [acctLabel(a), acctLabel(a)])] }
           : { name: 'paid_from', label: 'Paid from (our bank / account)', full: true, required: true, placeholder: 'e.g. Al Rajhi Bank · SA03…' },
-        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }],
+        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true, attrs: `max="${state.me.today}"` }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }],
       save: async (v) => {
         if (!v.paid_from) throw new Error('Choose the bank account the payment was made from');
         await api('POST', `/api/finance/requests/${p.id}/paid`, v);

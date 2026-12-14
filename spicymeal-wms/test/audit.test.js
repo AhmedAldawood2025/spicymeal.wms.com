@@ -57,3 +57,24 @@ test('VAT return: zero-rated lines on an invoice that also has standard-rated li
   assert.equal(f.sales_zero_base_h - before.sales_zero_base_h, 65000);
   assert.equal(f.output_h - before.output_h, 18000);
 });
+
+test('things that have already happened cannot be dated in the future: deliveries, stock counts, production, payments', () => {
+  const { db, mgr, fmgr, acc, cfo, item } = setup();
+  const FF = item('W0001');
+  const future = /cannot be in the future/;
+  assert.throws(() => S.supplierReceipt(db, mgr, { supplier_name: 'TEST Supplier', date: TOMORROW, lines: [{ item_id: FF, quantity: 10 }] }), future);
+  assert.throws(() => S.confirmStockCount(db, mgr, { date: TOMORROW, reason: 'TEST count', lines: [{ item_id: FF, physical_quantity: 5 }] }), future);
+  assert.equal(S.stockOf(db, FF), 0, 'stock did not change');
+  const RAW = item('FR001'), NUG = item('F0006');
+  S.supplierReceipt(db, fmgr, { supplier_name: 'TEST Poultry', date: D, lines: [{ item_id: RAW, quantity: 10 }] });
+  assert.throws(() => S.recordProduction(db, fmgr, { date: TOMORROW, inputs: [{ item_id: RAW, quantity: 1 }], outputs: [{ item_id: NUG, quantity: 2 }] }), future);
+  S.recordProduction(db, fmgr, { date: D, inputs: [{ item_id: RAW, quantity: 1 }], outputs: [{ item_id: NUG, quantity: 2 }] });
+
+  const r = S.supplierReceipt(db, mgr, { supplier_name: 'TEST Supplier', invoice_no: 'TEST-INV-9', date: D, lines: [{ item_id: FF, quantity: 10, unit_price: '5' }] });
+  const sup = db.prepare("SELECT id FROM suppliers WHERE supplier_name='TEST Supplier'").get().id;
+  F.setInvoiceMatched(db, acc, r.id, { matched: true });
+  const pr = F.createPaymentRequest(db, acc, { supplier_id: sup, receipt_ids: [r.id] });
+  F.approveRequest(db, cfo, pr.id);
+  assert.throws(() => F.markPaid(db, cfo, pr.id, { paid_date: TOMORROW, payment_ref: 'TEST-TRF', paid_from: 'TEST Bank' }), future);
+  assert.equal(F.markPaid(db, cfo, pr.id, { paid_date: D, payment_ref: 'TEST-TRF', paid_from: 'TEST Bank' }).status, 'PAID');
+});
