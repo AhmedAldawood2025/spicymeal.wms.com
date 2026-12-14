@@ -611,13 +611,17 @@ H("panel", "*", {
     ["When your **Overview** has numbers, the same boxes appear under it. A gold dot means something is waiting for you; tap a box to open the list behind it.","عندما تحتوي **نظرة عامة** على أرقام، تظهر نفس المربعات تحتها. النقطة الذهبية تعني أن شيئًا ينتظرك؛ اضغط أي مربع لفتح القائمة الخاصة به.","#pods"],
     ["Every screen is a card in a coloured area. Tap a card to open that screen.","كل شاشة بطاقة داخل قسم ملوّن. اضغط البطاقة لفتح تلك الشاشة.",".mods"],
     ["Inside a screen, the row under the top bar shows the other screens of the same area, and **Control panel** at the top brings you back here.","داخل أي شاشة، يعرض الصف تحت الشريط العلوي باقي شاشات القسم نفسه، وزر **لوحة التحكم** في الأعلى يعيدك إلى هنا.","#deck-btn"],
-    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة.","#quick1"],
+    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word. Before you type, it lists your pinned screens and the ones you opened lately.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة. وقبل أن تكتب، يعرض الشاشات المثبّتة والتي فتحتها مؤخرًا.","#quick1"],
+    ["To keep a screen at the top of this panel, open it and tap the **star** next to its name in the top bar. Tap the star again to take it off.","لتبقى شاشة في أعلى هذه اللوحة، افتحها واضغط **النجمة** بجانب اسمها في الشريط العلوي. اضغط النجمة مرة أخرى لإزالتها."],
     ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
   ],
   tips: [
     ["The numbers refresh by themselves when something changes, as on **Overview**.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**."],
     ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
-    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."]
+    ["If your device is set to reduce motion, the control panel stays still.","إذا كان جهازك مضبوطًا على تقليل الحركة، تبقى لوحة التحكم ثابتة."],
+    ["In every table: tap a column heading to sort by it (again for the other way, a third time for the first order). Long tables have a **Find in this table** box.","في كل جدول: اضغط عنوان أي عمود للترتيب حسبه (مرة ثانية للعكس، ومرة ثالثة للترتيب الأصلي). والجداول الطويلة فيها مربع **ابحث في هذا الجدول**."],
+    ["**Add up** over a table: tap numbers (or a column heading for the whole column) and a bar at the bottom shows how many, the total and the average. On a computer, Ctrl+click a number does the same.","زر **اجمع** فوق الجدول: اضغط على الأرقام (أو عنوان العمود لجمعه كله) فيظهر شريط في الأسفل بعددها ومجموعها ومتوسطها. وعلى الكمبيوتر، Ctrl مع النقر على رقم يفعل الشيء نفسه."],
+    ["The keyboard shortcuts are in your account menu (the round button) under **Keyboard shortcuts**.","اختصارات لوحة المفاتيح موجودة في قائمة حسابك (الزر الدائري) تحت **اختصارات لوحة المفاتيح**."]
   ],
 });
 H("help", "*", {

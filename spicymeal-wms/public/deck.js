@@ -72,9 +72,10 @@ async function ControlPanel(main) {
         </div>
       </section>
       <section class="pods" id="pods" aria-label="${esc(tr("Today's numbers"))}" hidden></section>
-      ${sections.map(([g, list], si) => {
-        const [c1, c2] = DECK_HUES[si % DECK_HUES.length];
-        return `<section class="deck-sec" style="--c1:${c1};--c2:${c2}"><h2 class="deck-sec-h"><span class="deck-sec-dot" aria-hidden="true"></span><span>${esc(g)}</span><small data-noi18n>${list.length}</small></h2>
+      ${(pinnedScreens().length ? [['Pinned', pinnedScreens()], ...sections] : sections).map(([g, list], si, all) => {
+        const pin = g === 'Pinned' && all.length > sections.length;
+        const [c1, c2] = pin ? ['#c98a00', '#ffcf4a'] : DECK_HUES[(si - (all.length - sections.length)) % DECK_HUES.length];
+        return `<section class="deck-sec${pin ? ' deck-pins' : ''}" style="--c1:${c1};--c2:${c2}"><h2 class="deck-sec-h"><span class="deck-sec-dot" aria-hidden="true"></span><span>${esc(g)}</span><small data-noi18n>${list.length}</small></h2>
           <div class="mods">${list.map(card).join('')}</div></section>`;
       }).join('')}
     </div>`;

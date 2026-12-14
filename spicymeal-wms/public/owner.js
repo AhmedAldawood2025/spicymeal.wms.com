@@ -10,12 +10,10 @@ function deltaTag(now, before, good) {
   const cls = (p > 0) === (good === 'up') ? 'pos' : 'neg';
   return `<span class="${cls}" data-noi18n>${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span> <span class="muted">vs last month</span>`;
 }
-function trendChart(trend) {
-  const max = Math.max(1, ...trend.map((d) => d.value_h)), W = 14 * 44, H = 150;
-  return `<svg class="trend" viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="Value issued per day" data-noi18n>
-    ${trend.map((d, i) => { const h = Math.round((d.value_h / max) * H); return `<g><title>${fmtDate(d.date)} · SAR ${sar(d.value_h)} · ${d.orders}</title>
-      <rect x="${i * 44 + 7}" y="${H - h}" width="30" height="${Math.max(h, 1)}" rx="3" class="${i === trend.length - 1 ? 'today' : ''}"/>
-      <text x="${i * 44 + 22}" y="${H + 16}" text-anchor="middle">${d.date.slice(8)}</text></g>`; }).join('')}</svg>`;
+/** Value issued to branches per day: one column per day, the numbers on pointing (charts.js). */
+function trendChart(host, trend) {
+  vizColumns(host, { label: 'Value issued per day', cats: trend.map((d) => ({ label: fmtDate(d.date), short: d.date.slice(8), notes: [['Orders', String(d.orders)]] })),
+    bars: [{ name: 'Issued to branches (SAR)', values: trend.map((d) => d.value_h / 100) }] });
 }
 async function OwnerDashboard(main) {
   const d = await GET('/api/dashboard');
@@ -35,7 +33,7 @@ async function OwnerDashboard(main) {
     </div>
     ${d.missing_costs ? '<div class="note warn no-print">Some items have no cost price, so the money figures are lower than the truth. Accounts can add the prices in Item Costs.</div>' : ''}
     <div class="grid2">
-      <div class="card"><div class="card-h"><h2>Issued to branches, last 14 days</h2></div><div class="card-b">${trendChart(d.trend)}</div></div>
+      <div class="card"><div class="card-h"><h2>Issued to branches, last 14 days</h2></div><div class="card-b"><div id="own-trend"></div></div></div>
       <div class="card"><div class="card-h"><h2>Waiting for someone</h2></div><table class="t compact"><tbody>
         ${wait.map(([n, l, href]) => `<tr class="${n && href ? 'click' : ''}" ${n && href ? `data-href="${href}"` : ''}><td>${l}</td><td class="num"><b class="${n ? '' : 'muted'}">${n}</b></td></tr>`).join('')}</tbody></table></div>
     </div>
@@ -47,6 +45,7 @@ async function OwnerDashboard(main) {
           <td class="num"><span class="${a.over ? 'neg' : ''}" data-noi18n>${a.used_pct ?? 0}%</span><div class="muted" data-noi18n>${sar(a.spent_h + a.on_order_h)} / ${sar(a.budget_h)}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No budgets set yet. The CFO sets them in Budgets.</div>'}</div>
     </div></div>`;
   clickRows(main);
+  trendChart($('#own-trend', main), d.trend);
   $('[data-print]', main).onclick = () => window.print();
 }
 

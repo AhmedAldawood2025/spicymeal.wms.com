@@ -606,6 +606,23 @@ The side bar and the phone's bottom menu are gone. No rule, permission or saved 
 - **Who sees what:** the books show totals by account — salaries appear only as the expense totals accounts and the CFO already pay; no employee-level data is in the books. Branches see only their own petty cash box. The warehouse, drivers and maintenance have no access.
 - **Not built yet (planned):** restaurant sales and till closings from LazyWait (every statement says so until the link is set up; food cost % appears then), payroll, a read-only General Manager login, sending e-invoices to ZATCA, and photos of petty cash receipts.
 
+## 36. Interactive screens — v25.0
+
+Nothing on the server changed: these work on what each screen already shows, and never change saved data.
+
+- **Tables on every screen (`public/tables.js`).** A watcher sets up every `table.t` when it appears (also after a screen redraws its rows or refreshes itself), so no screen needed changing.
+  - *Sort:* click (or Enter on) a column heading. Amounts (right-aligned columns) and dates sort biggest / newest first; words and codes A–Z first; a third click brings the first order back. Numbers read as 1,234.50, (1,234.50), 12%, SAR 40; dates as dd/mm/yyyy, yyyy-mm-dd or a month name; empty cells always go last. Rows marked as totals stay at the bottom. The order is kept when the screen refreshes itself and forgotten on another screen.
+  - *Find in this table:* on tables of 8 rows or more that have no search box of their own. It matches every word typed (Arabic without vowel marks, any form of alef), shows "12 of 240", and hides total rows while searching (they would include the hidden rows). Esc clears it; **/** jumps to it.
+  - *Add up:* the button over the table (or Ctrl/⌘+click a number) picks numbers; a column heading picks every visible number of that column, without total or subtotal rows. A bar at the bottom shows how many, the total and the average, and copies the total. Codes are never picked. Esc or × stops it.
+  - Left as they are: tables whose order means something (statement sections, category rows, cells across several columns), tables with boxes to type in, and tables marked `data-nosort`.
+  - A reference code that is not a link copies itself with a click.
+- **Charts (`public/charts.js`).** Columns over time with an optional line (`vizColumns`), and ranked bars (`vizRanked`). Used on the Books Dashboard (income and costs as columns, the result as a line, last 12 months), Profit & Loss month by month or branch by branch (income, costs, net profit), Branch Results (total cost per branch, biggest first, what each is made of on pointing) and the Dashboard (issued to branches per day).
+  - One y-axis from zero (negatives below), hairline grid, axis numbers short from 10,000 (10K, 1.2M), the latest value of the line written at its end.
+  - Point at a month, tap it on a phone, or Tab to it: one card lists every value of that month; click, tap again or Enter opens it. Arrow keys move between months.
+  - Three colours (blue, orange, aqua) checked for colour-blind readers in light and dark; the same numbers are always in the table beside the chart. Columns grow once when the chart appears (not for people who reduce motion); charts are not printed with statements.
+- **Pinned and recent screens.** The star beside a screen's name in the top bar pins it; pinned screens are the first area of the control panel (gold) and come first in Go to…, followed by the screens opened lately. Stored in the browser for that person on that device (screen addresses only, no records); if the browser blocks storage they last for the visit.
+- **Keyboard shortcuts** are listed in the account menu and in Go to… (Ctrl K, /, sort, Ctrl+click, Esc, Ctrl+Enter, ? or F1 for help).
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.

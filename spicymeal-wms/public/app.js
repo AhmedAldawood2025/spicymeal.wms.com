@@ -106,6 +106,10 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  sigma: '<path d="M18 7V4H6l6 8-6 8h12v-3"/>',
+  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
+  keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
@@ -234,7 +238,7 @@ async function changeMark() {
   try { const r = await fetch('/api/changes', { credentials: 'same-origin' }); if (r.status === 401) return 'signed-out'; return r.ok ? (await r.json()).v : null; } catch { return null; }
 }
 function formTouched(root) {
-  for (const el of root.querySelectorAll('input, select, textarea')) {
+  for (const el of root.querySelectorAll('input:not([data-nodirty]), select, textarea')) {
     if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) return true; } else if (el.tagName === 'SELECT') {
       const anyDefault = [...el.options].some((o) => o.defaultSelected);
       if ([...el.options].some((o, i) => o.selected !== (anyDefault ? o.defaultSelected : i === 0))) return true;
@@ -340,6 +344,39 @@ function countUp(root) {
   }
 }
 
+// ───────────────────────── pinned and recently opened screens ─────────────────────────
+// Kept on this device, for the person signed in (only the screens' addresses: no records, no amounts).
+// If the browser blocks saved settings they last for this visit only.
+const MINE = {
+  mem: {},
+  key: (k) => `wms_${k}_${state.me?.id || 0}`,
+  get(k) { try { const v = JSON.parse(localStorage.getItem(MINE.key(k)) || 'null'); if (Array.isArray(v)) return v; } catch { /* blocked */ } return MINE.mem[MINE.key(k)] || []; },
+  set(k, v) { MINE.mem[MINE.key(k)] = v; try { localStorage.setItem(MINE.key(k), JSON.stringify(v)); } catch { /* blocked: this visit only */ } },
+};
+/** The screens this person may open, by address. */
+const myScreen = (h) => navFor(state.me).find((n) => n[0] === h);
+const pinnedScreens = () => MINE.get('pins').map(myScreen).filter(Boolean);
+const recentScreens = () => MINE.get('recent').map(myScreen).filter(Boolean);
+function togglePin(href) {
+  const p = MINE.get('pins').filter((h) => h !== href);
+  const on = p.length === MINE.get('pins').length;
+  if (on) p.push(href);
+  MINE.set('pins', p.slice(-12));
+  return on;
+}
+function noteRecent(href) { MINE.set('recent', [href, ...MINE.get('recent').filter((h) => h !== href)].slice(0, 6)); }
+function pinButton(href) {
+  const on = MINE.get('pins').includes(href);
+  return `<button type="button" class="crumb-pin${on ? ' on' : ''}" data-pin="${esc(href)}" aria-pressed="${on}" title="${on ? 'Take off the control panel' : 'Pin to the control panel'}" aria-label="${on ? 'Take off the control panel' : 'Pin to the control panel'}">${icon('star')}</button>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pin]');
+  if (!b) return;
+  const on = togglePin(b.dataset.pin);
+  b.outerHTML = pinButton(b.dataset.pin);
+  toast(on ? 'Pinned to the top of the control panel' : 'Taken off the control panel');
+});
+
 // ───────────────────────── quick search: Ctrl+K (or "Go to…" in the menu) ─────────────────────────
 function quickItems() {
   const items = [{ h: '#/panel', l: tr('Control panel'), i: 'grid', k: 'screen' }, ...navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }))];
@@ -352,12 +389,17 @@ function quickItems() {
   items.push({ act: () => setLang(LANG === 'ar' ? 'en' : 'ar'), l: LANG === 'ar' ? 'English' : 'العربية', i: 'globe', k: 'action' });
   items.push({ act: toggleTheme, l: tr(document.documentElement.dataset.theme === 'dark' ? 'Light colours' : 'Dark colours'), i: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', k: 'action' });
   items.push({ act: () => openHelp(), l: tr('Help for this screen'), i: 'help', k: 'action' });
+  items.push({ act: () => ttShortcuts(), l: tr('Keyboard shortcuts'), i: 'keys', k: 'action' });
   return items;
 }
 function openQuick() {
   if ($('.quick-bg') || !state.me || state.me.must_change_password) return;
   const opener = document.activeElement;
   const items = quickItems();
+  // with nothing typed: pinned screens first, then the ones opened lately, then everything else
+  const firstOf = [['Pinned', pinnedScreens(), 'star'], ['Opened lately', recentScreens(), 'history']].map(([g, list, ic]) => [g, list.map(([h, l]) => ({ h, l: tr(l), i: ic, k: 'screen', g }))]);
+  const lead = []; for (const [, list] of firstOf) for (const x of list) if (!lead.some((y) => y.h === x.h)) lead.push(x);
+  const start = [...lead, ...items.filter((x) => !lead.some((y) => y.h && y.h === x.h))];
   const bg = document.createElement('div');
   bg.className = 'quick-bg';
   bg.innerHTML = `<div class="quick-box" role="dialog" aria-label="Go to">
@@ -365,17 +407,18 @@ function openQuick() {
       <div class="quick-list" role="listbox"></div></div>`;
   document.body.append(bg);
   const inp = $('input', bg), list = $('.quick-list', bg);
-  let hits = items, at = 0;
+  let hits = start, at = 0, typed = false;
   const close = () => { bg.classList.add('closing'); setTimeout(() => bg.remove(), 150); if (opener?.isConnected) opener.focus(); };
   const go = (x) => { close(); if (!x) return; if (x.act) x.act(); else location.hash = x.h; };
   const draw = () => {
-    list.innerHTML = hits.length ? hits.map((x, i) => `<button type="button" role="option" class="quick-opt${i === at ? ' hi' : ''}" data-i="${i}" aria-selected="${i === at}">${icon(x.i)}<span data-noi18n>${esc(x.l)}</span>${x.k === 'action' ? '<small>⏎</small>' : ''}</button>`).join('')
+    list.innerHTML = hits.length ? hits.map((x, i) => `${!typed && (i === 0 ? x.g : x.g !== hits[i - 1].g) ? `<div class="quick-sec" data-noi18n>${esc(tr(x.g || 'All screens'))}</div>` : ''}<button type="button" role="option" class="quick-opt${i === at ? ' hi' : ''}" data-i="${i}" aria-selected="${i === at}">${icon(x.i)}<span data-noi18n>${esc(x.l)}</span>${x.k === 'action' ? '<small>⏎</small>' : ''}</button>`).join('')
       : `<div class="muted quick-none">${esc(tr('Nothing matches — try another word.'))}</div>`;
     list.querySelector('.hi')?.scrollIntoView({ block: 'nearest' });
   };
   inp.oninput = () => {
     const q = inp.value.trim().toLowerCase();
-    hits = !q ? items : items.filter((x) => x.l.toLowerCase().includes(q) || (x.h || '').toLowerCase().includes(q));
+    typed = !!q;
+    hits = !q ? start : items.filter((x) => x.l.toLowerCase().includes(q) || (x.h || '').toLowerCase().includes(q));
     at = 0; draw();
   };
   inp.onkeydown = (e) => {
@@ -407,12 +450,14 @@ function meMenu() {
     <a role="menuitem" href="#/notifications">${icon('bell')}<span>Notifications</span></a>
     <a role="menuitem" href="#/help">${icon('help')}<span>User manual</span></a>
     <button type="button" role="menuitem" data-quick>${icon('search')}<span>Go to…</span></button>
+    <button type="button" role="menuitem" id="me-keys">${icon('keys')}<span>Keyboard shortcuts</span></button>
     <button type="button" role="menuitem" data-lang-switch data-noi18n>${icon('globe')}<span>${LANG === 'ar' ? 'English' : 'العربية'}</span></button>
     <button type="button" role="menuitem" id="me-theme">${icon(dark ? 'sun' : 'moon')}<span>${dark ? 'Light colours' : 'Dark colours'}</span></button>
     <button type="button" role="menuitem" id="me-out" class="danger">${icon('out')}<span>Sign out</span></button>`;
   document.body.append(m);
   btn.setAttribute('aria-expanded', 'true');
   $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme(); };
+  $('#me-keys', m).onclick = () => { closeMeMenu(); ttShortcuts(); };
   $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
   m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch]')) closeMeMenu(); });
   m.querySelector('a').focus();
@@ -463,13 +508,13 @@ function renderShell(path) {
   }
   const cur = onPanel ? null : nav.find((n) => isOn(n[0]));
   const group = cur ? deckGroup(me.role, cur[0]) : 'Your day';
-  if (cur) deck.last = cur[0];
+  if (cur) { deck.last = cur[0]; noteRecent(cur[0]); }
   document.body.classList.toggle('on-panel', onPanel);
   const db = $('#deck-btn');
   db.classList.toggle('on', onPanel);
   if (onPanel) db.setAttribute('aria-current', 'page'); else db.removeAttribute('aria-current');
   const label = cur ? cur[1] : PAGE_LABEL[top] || '';
-  $('#crumb').innerHTML = onPanel ? '' : `<span class="crumb-g">${esc(group)}</span>${label ? `<span class="crumb-s" aria-hidden="true">${icon('chevR')}</span><b>${esc(label)}</b>` : ''}`;
+  $('#crumb').innerHTML = onPanel ? '' : `<span class="crumb-g">${esc(group)}</span>${label ? `<span class="crumb-s" aria-hidden="true">${icon('chevR')}</span><b>${esc(label)}</b>${cur ? pinButton(cur[0]) : ''}` : ''}`;
   // the row: every screen for the short menus, the screens of the same area for the long ones
   const list = onPanel ? [] : nav.length <= 10 ? nav : deckSections(me).find(([g]) => g === group)?.[1] || [];
   const rail = $('#nav'), set = list.map((n) => n[0]).join(), sameSet = rail.dataset.set === set;

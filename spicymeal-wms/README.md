@@ -326,6 +326,16 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
   the language or the colours, or open Help.
 * Screens fade in, show grey placeholders while loading, and the big numbers on summary tiles count up.
   People who switched off animations on their device get none of this.
+* **Tables, on every screen** — tap a column heading to sort by it (again for the other way, a third time for
+  the first order); long tables have a **Find in this table** box; **Add up** (or Ctrl+click a number) picks
+  numbers or a whole column and shows how many, the total and the average at the bottom. Reference codes copy
+  with a click, and **/** jumps to the find box. Nothing here changes saved data.
+* **Charts you can point at** — the Books Dashboard (last 12 months), Profit & Loss month by month or branch
+  by branch, Branch Results and the Dashboard. Point at (or tap) a month for its numbers; click it to open it.
+  The same numbers are always in the table under the chart.
+* **Pinned and recent screens** — the star next to a screen's name in the top bar pins it to the top of the
+  control panel; Go to… lists pinned and recently opened screens first. Kept on that device only.
+* **Keyboard shortcuts** — listed in the account menu and in Go to….
 
 ## Arabic / English
 
@@ -374,7 +384,7 @@ src/fixedassets.js fixed assets and depreciation
 src/vat.js        VAT return from the books, filed and paid
 src/backup.js     daily backup copies
 src/seed-data.js  items, branches and drivers from the SpicyMeal order sheet
-public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, ledger.js + bookkeeping.js = the books, xlsx.js = Excel export, xlsxread.js = Excel/CSV import)
+public/           web app (plain HTML/CSS/JS, no build step; finance.js = accounts screens, ledger.js + bookkeeping.js = the books, tables.js = sort / find / add up in every table, charts.js = charts, xlsx.js = Excel export, xlsxread.js = Excel/CSV import)
 scripts/          demo data, users, password reset, backup now
 test/             automated scenario and permission tests
 docs/DESIGN.md    design document

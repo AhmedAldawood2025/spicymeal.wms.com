@@ -440,7 +440,7 @@ H('dashboard', 'CFO ADMIN', {
   steps: [
     ['Read the tiles; each shows the change from last month. Tap a tile to open its list.', 'اقرأ البطاقات؛ كل بطاقة تعرض التغير عن الشهر الماضي. اضغط البطاقة لفتح قائمتها.'],
     ['Check **Waiting for someone** and tap a row to open it.', 'راجع **بانتظار إجراء** واضغط سطرًا لفتحه.'],
-    ['Look at the chart of what was issued to branches in the last 14 days, and the top branches.', 'راجع الرسم البياني لما صُرف للفروع خلال آخر 14 يومًا، وأعلى الفروع.'],
+    ['Look at the chart of what was issued to branches in the last 14 days (point at a day for its value and number of orders), and the top branches.', 'راجع الرسم البياني لما صُرف للفروع خلال آخر 14 يومًا (أشر إلى يوم لترى قيمته وعدد الطلبات)، وأعلى الفروع.'],
     ['Check **Budgets this month** for areas near or over budget.', 'راجع **ميزانيات هذا الشهر** للبنود القريبة من الميزانية أو المتجاوزة لها.'],
     ['Press **Branch scorecard** for branch scores, or **Print / PDF**.', 'اضغط **تقييم الفروع** لدرجات الفروع، أو **طباعة / PDF**.'],
   ],

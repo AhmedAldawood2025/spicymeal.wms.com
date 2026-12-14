@@ -2530,6 +2530,20 @@ const AR = {
   'Stock in the books differs from the Stock Value report (stock dated back, or items without a cost price)': 'المخزون في الدفاتر يختلف عن تقرير قيمة المخزون (مخزون بتاريخ سابق أو أصناف بلا سعر تكلفة)', 'Opening balances are waiting to be moved to capital and retained earnings': 'الأرصدة الافتتاحية بانتظار نقلها إلى رأس المال والأرباح المبقاة', 'Opening balances are cleared': 'الأرصدة الافتتاحية مُصفّاة',
   'VAT return for {n}-{n}-{n} to {n}-{n}-{n} is recorded': 'إقرار الضريبة للفترة {n}-{n}-{n} إلى {n}-{n}-{n} مسجّل', 'No VAT in {n}-{n}-{n} to {n}-{n}-{n}': 'لا توجد ضريبة من {n}-{n}-{n} إلى {n}-{n}-{n}', 'VAT return for {n}-{n}-{n} to {n}-{n}-{n} is not recorded yet (due {n}-{n}-{n})': 'إقرار الضريبة للفترة {n}-{n}-{n} إلى {n}-{n}-{n} لم يُسجَّل بعد (مستحق {n}-{n}-{n})',
   'Open it in the books.': 'افتحه في الدفاتر.', 'Open it in Journals.': 'افتحه في القيود اليدوية.', 'Open it in Petty cash to post it.': 'افتحه في العهدة النقدية لترحيله.',
+  // interactive screens (v25): sort, find and add up in tables, charts, pinned screens, keyboard shortcuts
+  'Sort': 'ترتيب', 'Find in this table…': 'ابحث في هذا الجدول…', 'Find in this table': 'ابحث في هذا الجدول',
+  '{n} of {n}': '{n} من {n}', '{n} rows': '{n} صف', 'Nothing in this table matches.': 'لا يوجد في هذا الجدول ما يطابق.',
+  'Totals are hidden while you search': 'المجاميع مخفية أثناء البحث', 'Pick numbers to add them up': 'اختر أرقامًا لجمعها', 'Add up': 'اجمع',
+  '{n} picked': 'تم اختيار {n}', 'Average': 'المتوسط', 'Copy total': 'انسخ المجموع',
+  'Stop adding up': 'أوقف الجمع', 'Clear': 'مسح', 'Click numbers to add them up, or a column heading for the whole column.': 'اضغط على الأرقام لجمعها، أو على عنوان العمود لجمع العمود كله.',
+  'Copied': 'تم النسخ', 'Click to copy': 'اضغط للنسخ', 'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
+  'Go to any screen, or do something': 'اذهب إلى أي شاشة أو نفّذ أمرًا', 'Find in the table on this screen': 'ابحث في جدول هذه الشاشة', 'Click a column heading': 'اضغط على عنوان عمود',
+  'Sort by it — again for the other way, a third time for the first order': 'رتّب حسبه — مرة ثانية للعكس، ومرة ثالثة للترتيب الأصلي', 'Add up a number (or press Add up over the table)': 'اجمع رقمًا (أو اضغط «اجمع» فوق الجدول)', 'Close a window, stop adding up, clear the search': 'أغلق النافذة، أوقف الجمع، امسح البحث',
+  'Save the open window': 'احفظ النافذة المفتوحة', 'Costs and expenses': 'التكاليف والمصروفات', 'Point at a month to see its numbers; click it to open its Profit & Loss.': 'أشر إلى شهر لترى أرقامه، واضغط عليه لفتح الأرباح والخسائر لذلك الشهر.',
+  'Income, costs and net profit by month': 'الإيرادات والتكاليف وصافي الربح حسب الشهر', 'Income, costs and net profit by branch': 'الإيرادات والتكاليف وصافي الربح حسب الفرع', 'Total costs by branch (SAR)': 'إجمالي التكاليف حسب الفرع (ريال)',
+  'Point at a branch for what its costs are made of; click it for its Profit & Loss.': 'أشر إلى فرع لترى مكوّنات تكاليفه، واضغط عليه لفتح الأرباح والخسائر للفرع.', 'Value issued per day': 'القيمة المصروفة يوميًا', 'Take off the control panel': 'أزلها من لوحة التحكم',
+  'Pin to the control panel': 'ثبّتها في لوحة التحكم', 'Pinned to the top of the control panel': 'ثُبّتت في أعلى لوحة التحكم', 'Taken off the control panel': 'أُزيلت من لوحة التحكم',
+  'Pinned': 'المثبّتة', 'Opened lately': 'فُتحت مؤخرًا', 'All screens': 'كل الشاشات',
 };
 
 // Patterns with a variable part (item names etc.)

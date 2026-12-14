@@ -8,6 +8,7 @@ H('books', 'ACCOUNTANT CFO ADMIN', {
   steps: [
     ['Nothing has to be entered: every delivery, branch order, count, payment, bank line, petty cash record, customer invoice and asset is booked by itself.', 'لا يلزم إدخال شيء: كل توريد وطلب فرع وجرد ودفعة وحركة بنكية وعهدة نقدية وفاتورة عميل وأصل يُقيَّد تلقائيًا.'],
     ['Press a tile to open the statement or list behind it.', 'اضغط أي مربع لفتح القائمة أو الكشف الذي خلفه.'],
+    ['In **The last 12 months**, point at a month in the chart (or tap it on a phone) to see its income, costs and result; click it (or tap again) to open that month\'s Profit & Loss.', 'في **آخر 12 شهرًا**، أشر إلى شهر في الرسم (أو اضغطه على الجوال) لترى إيراداته وتكاليفه ونتيجته؛ واضغطه (أو اضغط مرة ثانية) لفتح الأرباح والخسائر لذلك الشهر.', '#bk-trend'],
     ['Gold tiles need attention: journals waiting, petty cash waiting, payments the books cannot tie to a bank, and the books check of last month.', 'المربعات الذهبية تحتاج انتباهًا: قيود بانتظار الاعتماد، وعهدة بانتظار الترحيل، ومدفوعات لم تُربط ببنك، وفحص دفاتر الشهر الماضي.'],
     ['**Bring the books up to date** books the latest records at once (the system also does it every hour).', 'زر **تحديث الدفاتر الآن** يقيّد آخر السجلات فورًا (والنظام يفعل ذلك كل ساعة أيضًا).', '#bk-refresh'],
   ],
@@ -36,7 +37,7 @@ H('profit-loss', 'ACCOUNTANT CFO ADMIN', {
   what: ['Income, cost of sales and expenses for any period, for the whole company or one branch.', 'الإيرادات وتكلفة المبيعات والمصروفات لأي فترة، للشركة كلها أو لفرع واحد.'],
   steps: [
     ['Choose **From** and **To**.', 'اختر **من** و**إلى**.'],
-    ['In **Show**, pick one column, a column per month or a column per branch.', 'في **العرض**، اختر عمودًا واحدًا أو عمودًا لكل شهر أو عمودًا لكل فرع.'],
+    ['In **Show**, pick one column, a column per month or a column per branch. Month by month and branch by branch also draw a chart: point at a column for its numbers, click it to open that month or branch.', 'في **العرض**، اختر عمودًا واحدًا أو عمودًا لكل شهر أو عمودًا لكل فرع. وعرض شهر بشهر أو فرع بفرع يرسم أيضًا رسمًا بيانيًا: أشر إلى عمود لترى أرقامه، واضغطه لفتح ذلك الشهر أو الفرع.'],
     ['In **Compare with**, pick the previous period or the same period last year to see the change.', 'في **مقارنة مع**، اختر الفترة السابقة أو نفس الفترة من العام الماضي لرؤية الفرق.'],
     ['Press an account to see the entries behind it.', 'اضغط أي حساب لرؤية القيود خلفه.'],
   ],
@@ -105,6 +106,7 @@ H('branch-results', 'ACCOUNTANT CFO ADMIN', {
   steps: [
     ['Choose **From** and **To**.', 'اختر **من** و**إلى**.'],
     ['Press a branch to open its own Profit & Loss.', 'اضغط فرعًا لفتح قائمة الأرباح والخسائر الخاصة به.'],
+    ['The bars at the top rank the branches by total cost; point at one to see what its costs are made of.', 'الأشرطة في الأعلى ترتّب الفروع حسب إجمالي التكلفة؛ أشر إلى أحدها لترى مكوّنات تكاليفه.', '#br-viz'],
   ],
   tips: [
     ['Food cost % appears once the branch sales come from the tills.', 'نسبة تكلفة الطعام تظهر عندما تأتي مبيعات الفرع من الكاشير.'],

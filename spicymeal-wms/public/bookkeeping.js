@@ -360,12 +360,16 @@ async function BranchResults(main, _p, q) {
   main.innerHTML = head('Branch Results', `<span>What each branch costs, from the books</span> · <span data-noi18n>${fmtDate(from)} – ${fmtDate(to)}</span>`, exportBtns()) + `<div class="stack">
     ${filterForm('brf', periodFields(q, from, to))}
     ${salesNote(r.sales_link)}
+    ${r.rows.length > 1 ? '<div class="card no-print"><div class="card-h"><h2>Total costs by branch (SAR)</h2><span class="muted">Point at a branch for what its costs are made of; click it for its Profit &amp; Loss.</span></div><div class="card-b"><div id="br-viz"></div></div></div>' : ''}
     <div class="card">${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Branch</th><th class="num">Sales</th>${C.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Total costs</th><th class="num">Result</th><th class="num">Food cost %</th></tr></thead><tbody>
       ${r.rows.map((x) => `<tr class="click" data-href="#/profit-loss?${qs({ from, to, branch_id: x.branch_id || 'none' })}"><td data-noi18n><b>${esc(x.branch_name || tr('Head office and not by branch'))}</b></td><td class="num">${amtOrBlank(x.sales_h)}</td>${C.map(([k]) => `<td class="num">${amtOrBlank(x[k])}</td>`).join('')}<td class="num"><b>${amt(x.total_cost_h)}</b></td><td class="num"><b>${amt(x.result_h)}</b></td><td class="num">${x.food_cost_pct == null ? '<span class="muted">—</span>' : `<span data-noi18n>${x.food_cost_pct}%</span>`}</td></tr>`).join('')}
       <tr class="total"><td><b>Total</b></td><td class="num"><b>${amt(tot('sales_h'))}</b></td>${C.map(([k]) => `<td class="num"><b>${amt(tot(k))}</b></td>`).join('')}<td class="num"><b>${amt(tot('total_cost_h'))}</b></td><td class="num"><b>${amt(tot('result_h'))}</b></td><td></td></tr></tbody></table></div>` : '<div class="empty">Nothing booked in this period.</div>'}</div>
     <div class="muted"><span>“Food sent” is the cost of what the warehouse and factory accepted for the branch; “Shelf stock change” comes from the branch's month-end count. Food cost % shows once sales are in the books.</span></div></div>`;
   onFilter(main, 'brf', '#/branch-results');
   clickRows(main);
+  if (r.rows.length > 1) vizRanked($('#br-viz', main), { label: 'Total costs by branch (SAR)',
+    rows: [...r.rows].sort((a, b) => b.total_cost_h - a.total_cost_h).map((x) => ({ label: x.branch_name || tr('Head office and not by branch'), value: x.total_cost_h / 100,
+      href: `#/profit-loss?${qs({ from, to, branch_id: x.branch_id || 'none' })}`, notes: C.filter(([k]) => x[k]).map(([k, l]) => [l, sar(x[k])]) })) });
   wireExport(main, `branch-results-${from}-${to}`, () => [{ name: 'Branch results', header: ['Branch', 'Sales', ...C.map(([, l]) => l), 'Total costs', 'Result', 'Food cost %'], rows: r.rows.map((x) => [x.branch_name || 'Head office and not by branch', sarNum(x.sales_h), ...C.map(([k]) => sarNum(x[k])), sarNum(x.total_cost_h), sarNum(x.result_h), x.food_cost_pct ?? '']) }]);
 }
 

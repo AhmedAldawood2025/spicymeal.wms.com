@@ -49,7 +49,6 @@ async function BooksHome(main) {
   const r = await GET('/api/gl/dashboard');
   const k = r.kpi, tm = r.this_month, lm = r.last_month;
   const tile = (v, l, href, hot) => `<a class="card tile money-t ${hot ? 'hot' : ''}" href="${href}"><div class="v">${v}</div><div class="l">${l}</div></a>`;
-  const max = Math.max(1, ...r.trend.map((m) => Math.max(m.sales_h + m.other_income_h, m.cost_h + m.expenses_h)));
   main.innerHTML = head('Books Dashboard', `<span>Worked out from the books</span> · <span data-noi18n>${fmtDate(r.today)}</span>`, `${refreshBtn()}<a class="btn primary" href="#/balance-sheet">Balance Sheet</a><a class="btn" href="#/profit-loss">Profit &amp; Loss</a>`) + `<div class="stack">
     ${salesNote(r.sales_link)}
     <div class="tiles">
@@ -72,15 +71,18 @@ async function BooksHome(main) {
       <div class="card"><div class="card-h"><h2>Biggest costs this month</h2></div>${r.top_costs.length ? `<div class="tbl-wrap"><table class="t"><tbody>
         ${r.top_costs.map((c) => `<tr><td>${accLink({ ...c, account_id: c.id }, firstOfMonth(r.today), r.today)}</td><td class="num">${amt(c.s)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No costs booked this month yet.</div>'}</div>
     </div>
-    <div class="card"><div class="card-h"><h2>The last 12 months</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Month</th><th class="num">Income (SAR)</th><th class="num">Costs and expenses (SAR)</th><th style="min-width:160px"></th><th class="num">Result (SAR)</th></tr></thead><tbody>
-      ${r.trend.map((m) => `<tr class="click" data-href="#/profit-loss?${qs({ from: `${m.month}-01`, to: monthEndC(m.month) })}"><td>${esc(monthName(m.month))}</td><td class="num">${amt(m.sales_h + m.other_income_h)}</td><td class="num">${amt(m.cost_h + m.expenses_h)}</td>
-        <td><div class="bbar"><i style="width:${Math.round(((m.sales_h + m.other_income_h) * 100) / max)}%"></i></div><div class="bbar over"><i style="width:${Math.round(((m.cost_h + m.expenses_h) * 100) / max)}%"></i></div></td><td class="num"><b>${amt(m.profit_h)}</b></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><div class="card-h"><h2>The last 12 months</h2><span class="muted no-print">Point at a month to see its numbers; click it to open its Profit &amp; Loss.</span></div><div class="card-b"><div id="bk-trend"></div></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Month</th><th class="num">Income (SAR)</th><th class="num">Costs and expenses (SAR)</th><th class="num">Result (SAR)</th></tr></thead><tbody>
+      ${r.trend.map((m) => `<tr class="click" data-href="#/profit-loss?${qs({ from: `${m.month}-01`, to: monthEndC(m.month) })}"><td>${esc(monthName(m.month))}</td><td class="num">${amt(m.sales_h + m.other_income_h)}</td><td class="num">${amt(m.cost_h + m.expenses_h)}</td><td class="num"><b>${amt(m.profit_h)}</b></td></tr>`).join('')}</tbody></table></div></div>
     <div class="card"><div class="card-h"><h2>Cash and bank accounts</h2><a class="btn sm" href="#/cash-flow">Cash Flow</a></div>${r.cash.length ? `<div class="tbl-wrap"><table class="t"><tbody>
       ${r.cash.map((c) => `<tr><td>${accLink(c, firstOfMonth(r.today), r.today)}</td><td class="num"><b>${amt(c.balance_h)}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No money recorded in any bank or cash account yet.</div>'}</div>
     <div class="muted"><span>The books are kept up to date by themselves from every record in the system. Closed months never change; anything changed later is booked as a correction in the first open month.</span></div>
   </div>`;
   wireRefresh(main);
   clickRows(main);
+  vizColumns($('#bk-trend', main), { label: 'The last 12 months',
+    cats: r.trend.map((m, i) => { const t = vizMonth(m.month, i === 0 || m.month.endsWith('-01')); return { label: t.full, short: t.short, href: `#/profit-loss?${qs({ from: `${m.month}-01`, to: monthEndC(m.month) })}` }; }),
+    bars: [{ name: 'Income', values: r.trend.map((m) => (m.sales_h + m.other_income_h) / 100) }, { name: 'Costs and expenses', values: r.trend.map((m) => (m.cost_h + m.expenses_h) / 100) }],
+    line: { name: 'Result', values: r.trend.map((m) => m.profit_h / 100) } });
 }
 
 // ───────────────────────── balance sheet ─────────────────────────
@@ -138,10 +140,21 @@ async function ProfitLoss(main, _p, q) {
       <label class="f">Compare with<select class="input" name="compare">${opt('', tr('Nothing'), q.compare)}${opt('previous', tr('The period before'), q.compare)}${opt('last_year', tr('The same period last year'), q.compare)}</select></label>
       <label class="f">Branch<select class="input" name="branch_id" data-noi18n>${branchOptions(o.branches, q.branch_id, 'All branches', [['none', 'Head office and not by branch']])}</select></label>`)}
     ${salesNote(r.sales_link)}
+    ${!single && n > 1 ? `<div class="card no-print"><div class="card-h"><h2>${r.by === 'month' ? 'Income, costs and net profit by month' : 'Income, costs and net profit by branch'}</h2></div><div class="card-b"><div id="pl-viz"></div></div></div>` : ''}
     <div class="card doc"><div class="print-only">${docHead({}, 'Profit & Loss', `<div data-noi18n>${fmtDate(from)} – ${fmtDate(to)}</div>`)}</div><div class="tbl-wrap"><table class="t"><thead><tr><th></th>${showPct ? r.columns.map(() => '<th class="num">SAR</th><th class="num">% of sales</th>').join('') : single && n === 1 ? '<th class="num">SAR</th>' : colHead}${n === 2 && single ? '<th class="num">Change</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div></div>
     <div class="muted"><span>Every amount opens the account's statement for the period.</span> <span>The cost of food is booked when the warehouse accepts a branch's order; the month-end branch count moves what is still on the shelves back into stock.</span></div></div>`;
   onFilter(main, 'plf', '#/profit-loss');
   wireRefresh(main);
+  if (!single && n > 1) {
+    const inc = r.columns.map((_, i) => r.sections.filter((s) => ['SALES', 'OTHER_INCOME'].includes(s.key)).reduce((t, s) => t + s.totals[i], 0));
+    vizColumns($('#pl-viz', main), { label: r.by === 'month' ? 'Income, costs and net profit by month' : 'Income, costs and net profit by branch',
+      cats: r.columns.map((c, i) => {
+        const t = r.by === 'month' ? vizMonth(c.key, i === 0 || c.key.endsWith('-01')) : { full: tr(c.label), short: tr(c.label).length > 14 ? tr(c.label).slice(0, 13) + '…' : tr(c.label) };
+        return { label: t.full, short: t.short, href: `#/profit-loss?${qs({ from: c.from, to: c.to, branch_id: r.by === 'branch' ? c.branch_id : q.branch_id || '' })}` };
+      }),
+      bars: [{ name: 'Income', values: inc.map((v) => v / 100) }, { name: 'Costs and expenses', values: inc.map((v, i) => (v - r.lines.net_profit[i]) / 100) }],
+      line: { name: 'Net profit', values: r.lines.net_profit.map((v) => v / 100) } });
+  }
   wireExport(main, `profit-loss-${from}-${to}`, () => [{ name: 'Profit and loss', header: ['Section', 'Code', 'Account', ...r.columns.map((c) => c.label)],
     rows: PL_ORDER.flatMap((p) => (p[0] === '=' ? [['', '', p[2], ...r.lines[p[1]].map(sarNum)]] : (() => { const s = r.sections.find((x) => x.key === p[0]); return [...s.rows.map((x) => [s.label, x.code, accName(x), ...x.values.map(sarNum)]), [s.label, '', `Total ${s.label.toLowerCase()}`, ...s.totals.map(sarNum)]]; })())) }]);
 }
