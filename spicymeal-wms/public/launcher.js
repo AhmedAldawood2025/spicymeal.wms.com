@@ -1,0 +1,292 @@
+'use strict';
+/* SpicyMeal ERP — the applications, the launcher and the navigation that hangs from the top bar.
+
+   There is no side bar anywhere. Getting around works in three steps:
+     1. the launcher (#/panel), the first screen after signing in: the logo, a welcome line, a search
+        box, the person's favourites and recent screens, and one card per application they may open;
+     2. the bar at the top of every screen: the logo (back to the launcher), the application you are
+        in (a menu to change to another), where you are, search, notifications, language, your account;
+     3. the row under the bar: the screens of the application as tabs. What does not fit goes under
+        "More"; a long application (Finance) has sections, changed from a menu at the start of the row.
+
+   Which screens a person has is decided by their role in app.js (NAV) and enforced by the server.
+   APPS below only sorts those screens into applications: a person sees an application when it holds
+   at least one screen of theirs, and nothing is shown that their role cannot open. */
+
+const deck = { last: null, ink: null, portal: null };
+const deckCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Every screen belongs to one application. `sections` only where an application is long. */
+const APPS = [
+  { id: 'day', name: 'My Day', icon: 'home', desc: 'Your overview, messages and calendar.', screens: ['home', 'inbox', 'calendar'] },
+  { id: 'orders', name: 'Orders & Delivery', icon: 'truck', desc: 'Branch orders, picking, drivers and receiving.', screens: ['order', 'orders', 'receiving', 'picking', 'drivers', 'tasks'] },
+  { id: 'inventory', name: 'Inventory', icon: 'box', desc: 'Stock on hand, counts, expiry dates and losses.', screens: ['inventory', 'stock', 'count', 'expiry', 'adjust', 'losses', 'branch-stock', 'report', 'summary', 'stock-value', 'costs'] },
+  { id: 'purchasing', name: 'Purchasing', icon: 'file', desc: 'Purchase orders, supplier receiving and invoices.', screens: ['po', 'supplier', 'invoices', 'statement-check'] },
+  { id: 'production', name: 'Production', icon: 'cut', desc: 'The factory plan, batches, recipes and yield.', screens: ['plan', 'production', 'recipes', 'yield', 'yield-check'] },
+  { id: 'finance', name: 'Finance & Accounting', icon: 'report', desc: 'Statements, journals, VAT and month-end.', sections: [
+    ['Statements', ['books', 'balance-sheet', 'profit-loss', 'cash-flow', 'trial-balance', 'branch-results', 'profit-plan', 'parties', 'gl-journal']],
+    ['Bookkeeping', ['journals', 'petty', 'receivables', 'fixed-assets', 'vat', 'bank-book', 'books-check', 'chart', 'gl-mappings']],
+    ['Closing', ['periods']],
+  ] },
+  { id: 'payments', name: 'Payments', icon: 'money', desc: 'Payment requests, approvals, the bank and budgets.', screens: ['requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'expense-categories'] },
+  { id: 'maintenance', name: 'Maintenance', icon: 'tool', desc: 'Jobs, schedules, vehicles and equipment.', screens: ['maintenance', 'jobs', 'schedules', 'documents', 'assets', 'technicians', 'maint-costs', 'maint-bills'] },
+  { id: 'reports', name: 'Reports', icon: 'grid', desc: 'The company dashboard and the branch scorecard.', screens: ['dashboard', 'scorecard'] },
+  { id: 'staff', name: 'Staff Scheduling', icon: 'cal', desc: 'The staff list and the schedules of each branch.', screens: ['staff'] },
+  { id: 'admin', name: 'Administration', icon: 'gear', desc: 'Users, branches, items and settings.', screens: ['users', 'teams', 'whatsapp', 'branches', 'items', 'settings', 'audit'] },
+];
+
+/** The applications of the person signed in, each with only the screens of their role, in the order
+    written above. A screen that is in no application lands in "More", so nothing can go missing. An
+    application with one screen takes that screen's own name and picture. */
+function appList(me) {
+  const nav = navFor(me), byKey = new Map(nav.map((n) => [n[0].slice(2), n]));
+  const used = new Set(), out = [];
+  const add = (a, sections) => {
+    const screens = sections.flatMap(([, l]) => l);
+    const one = screens.length === 1 ? screens[0] : null;
+    out.push({ id: a.id, name: one ? one[1] : a.name, icon: one ? one[2] : a.icon, desc: one ? '' : a.desc, single: !!one, sections, screens });
+  };
+  for (const a of APPS) {
+    const sections = (a.sections || [[null, a.screens]]).map(([g, keys]) => [g, keys.map((k) => byKey.get(k)).filter(Boolean)]).filter(([, l]) => l.length);
+    if (!sections.length) continue;
+    for (const [, l] of sections) for (const n of l) used.add(n[0]);
+    add(a, sections);
+  }
+  const rest = nav.filter((n) => !used.has(n[0]));
+  if (rest.length) add({ id: 'more', name: 'More', icon: 'grid', desc: 'Other screens you can open.' }, [[null, rest]]);
+  return out;
+}
+const appOf = (me, href) => appList(me).find((a) => a.screens.some((n) => n[0] === href));
+/** The little red counts that ride on a link: messages waiting, items to reorder. */
+const navCount = (h) => (h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : '');
+
+// ───────────────────────── the launcher ─────────────────────────
+async function Launcher(main) {
+  const me = state.me, quiet = main.hidden; // a quiet refresh builds the page out of sight: no entrance motion then
+  const apps = appList(me), ar = LANG === 'ar', now = new Date();
+  const hour = +now.toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false });
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greg = now.toLocaleDateString(ar ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hijri = now.toLocaleDateString(ar ? 'ar-SA-u-ca-islamic-umalqura-nu-latn' : 'en-GB-u-ca-islamic-umalqura', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'long', year: 'numeric' });
+  const who = [me.name === roleLabel(me) ? '' : tr(roleLabel(me)), me.branch_name || ''].filter(Boolean);
+  const pins = pinnedScreens(), recent = recentScreens().filter((n) => !pins.some((p) => p[0] === n[0])).slice(0, 6);
+  const card = (a, i) => `<a class="app-card" href="${a.screens[0][0]}" data-app="${a.id}"${a.single ? ` data-key="${esc(a.screens[0][0].slice(2))}"` : ''} style="--i:${Math.min(i, 14)}">
+      <span class="app-ic" aria-hidden="true">${icon(a.icon)}</span>
+      <span class="app-t"><b class="app-n">${esc(a.name)}</b><span class="app-d">${esc(a.desc)}</span></span>
+      ${a.screens.map((n) => navCount(n[0])).join('')}<span class="app-go" aria-hidden="true">${icon('chevR')}</span></a>`;
+  const chip = ([h, l, ic], fav) => `<a class="lx-chip${fav ? ' fav' : ''}" href="${h}" data-key="${esc(h.slice(2))}">${icon(fav ? 'star' : ic)}<span>${esc(l)}</span></a>`;
+  main.innerHTML = `<div class="lx${quiet || deckCalm() ? '' : ' lx-in'}">
+      <header class="lx-hero">
+        <img class="lx-logo" src="/logo.png" alt="SpicyMeal">
+        <h1 class="lx-hi" data-noi18n>${esc(tr(hello))}${ar ? '،' : ','} <b>${esc(me.name)}</b></h1>
+        <p class="lx-meta" data-noi18n>${[...who, greg, hijri].map((x) => `<span>${esc(x)}</span>`).join('')}</p>
+        <label class="lx-search">${icon('search')}<input type="search" id="lx-q" placeholder="Search applications and screens" aria-label="Search applications and screens" autocomplete="off" spellcheck="false" enterkeyhint="go"><kbd data-noi18n aria-hidden="true">/</kbd></label>
+      </header>
+      <div class="lx-body" id="lx-home">
+        ${pins.length ? `<section class="lx-sec"><h2 class="lx-h">Favourites</h2><div class="lx-chips">${pins.map((n) => chip(n, true)).join('')}</div></section>` : ''}
+        ${recent.length ? `<section class="lx-sec"><h2 class="lx-h">Recent</h2><div class="lx-chips">${recent.map((n) => chip(n, false)).join('')}</div></section>` : ''}
+        <section class="lx-sec"><h2 class="lx-h">Applications</h2><div class="lx-grid">${apps.map(card).join('')}</div></section>
+      </div>
+      <div class="lx-body" id="lx-found" hidden></div>
+    </div>`;
+  deck.last = null;
+  if (cm.last) applyCounts(cm.last);
+  applyReorder();
+  // the search: applications by name, and every screen of yours by its name (English or Arabic)
+  const q = $('#lx-q', main), home = $('#lx-home', main), found = $('#lx-found', main);
+  const has = (s, w) => s.toLowerCase().includes(w) || tr(s).toLowerCase().includes(w);
+  const draw = () => {
+    const w = q.value.trim().toLowerCase();
+    home.hidden = !!w; found.hidden = !w;
+    if (!w) { found.innerHTML = ''; return; }
+    const hitApps = apps.filter((a) => has(a.name, w) || (a.desc && has(a.desc, w)));
+    const hitScreens = apps.flatMap((a) => (a.single ? [] : a.screens.filter((n) => has(n[1], w)).map((n) => [n, a])));
+    found.innerHTML = !hitApps.length && !hitScreens.length ? `<p class="lx-none">Nothing matches — try another word.</p>`
+      : `${hitApps.length ? `<section class="lx-sec"><h2 class="lx-h">Applications</h2><div class="lx-grid">${hitApps.map(card).join('')}</div></section>` : ''}
+         ${hitScreens.length ? `<section class="lx-sec"><h2 class="lx-h">Screens</h2><div class="lx-hits">${hitScreens.map(([[h, l, ic], a]) => `<a class="lx-hit" href="${h}"><span class="app-ic sm" aria-hidden="true">${icon(ic)}</span><b>${esc(l)}</b><small>${esc(a.name)}</small><span class="app-go" aria-hidden="true">${icon('chevR')}</span></a>`).join('')}</div></section>` : ''}`;
+    if (cm.last) applyCounts(cm.last);
+    applyReorder();
+  };
+  q.addEventListener('input', draw);
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const a = $('a', found); if (a) location.hash = a.getAttribute('href'); }
+    else if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; draw(); }
+    else if (e.key === 'ArrowDown') { const a = $('a', found.hidden ? home : found); if (a) { e.preventDefault(); a.focus(); } }
+  });
+  lxDescribe(main);
+}
+/** "/" puts the pointer in the launcher's search box. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const q = $('#lx-q');
+  if (q) { e.preventDefault(); q.focus(); }
+});
+
+/** The app.js router calls this when a screen has been drawn: a page inside a screen (one order,
+    one invoice) gets its own title at the end of the path in the top bar. */
+function deckPortalDone() {
+  deck.portal = null;
+  const leaf = $('#crumb-leaf');
+  if (!leaf) return;
+  const t = ($('#main .page-head h1')?.textContent || '').trim();
+  if (t && t !== leaf.previousElementSibling?.previousElementSibling?.textContent) { leaf.textContent = t; leaf.hidden = false; leaf.previousElementSibling.hidden = false; }
+}
+
+/** A card or chip that is one screen says what the screen is for: the first sentence of its help guide. */
+async function lxDescribe(main) {
+  try { await loadHelp(); } catch { return; }
+  const first = (e) => hl(e.what).replace(/\*\*/g, '').split(/(?<=[.!?؟])\s/)[0];
+  for (const c of $$('.app-card[data-key]', main)) {
+    const e = helpFor(c.dataset.key), d = $('.app-d', c);
+    if (e && d && !d.textContent) { d.dataset.noi18n = ''; d.textContent = first(e); }
+  }
+  for (const c of $$('.lx-chip[data-key]', main)) { const e = helpFor(c.dataset.key); if (e) c.title = first(e); }
+}
+
+// ───────────────────────── menus that drop from a button ─────────────────────────
+let popOpen = null;
+function popClose(refocus) {
+  if (!popOpen) return;
+  const { m, btn } = popOpen;
+  popOpen = null;
+  btn.setAttribute('aria-expanded', 'false');
+  m.classList.add('out');
+  m.inert = true;
+  setTimeout(() => m.remove(), deckCalm() ? 0 : 130);
+  if (refocus && btn.isConnected) btn.focus();
+}
+/** Opens `html` as a menu under `btn` (pressing the button again closes it). Arrow keys move through
+    it, Escape closes it and gives the button back the pointer, a click outside closes it. */
+function popMenu(btn, html, cls = '') {
+  if (popOpen?.btn === btn) { popClose(); return null; }
+  popClose();
+  const m = document.createElement('div');
+  m.className = `pop-menu ${cls}`;
+  m.setAttribute('role', 'menu');
+  m.innerHTML = html;
+  document.body.append(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, rtl = document.documentElement.dir === 'rtl';
+  const x = Math.max(8, Math.min(rtl ? r.right - w : r.left, innerWidth - w - 8));
+  m.style.left = `${x}px`;
+  m.style.top = `${r.bottom + 6}px`;
+  m.style.maxHeight = `${Math.max(160, innerHeight - r.bottom - 18)}px`;
+  m.style.transformOrigin = `${Math.round(r.left + r.width / 2 - x)}px top`;
+  btn.setAttribute('aria-expanded', 'true');
+  popOpen = { m, btn };
+  const items = () => $$('a, button', m);
+  ($('[aria-current]', m) || items()[0])?.focus({ preventScroll: true });
+  m.addEventListener('keydown', (e) => {
+    const it = items(), i = it.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); it[(i + 1) % it.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); it[(i - 1 + it.length) % it.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); it[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); it[it.length - 1]?.focus(); }
+    else if (e.key === 'Tab') popClose();
+  });
+  m.addEventListener('click', (e) => { if (e.target.closest('a, button')) popClose(); });
+  return m;
+}
+document.addEventListener('click', (e) => { if (popOpen && !e.target.closest('.pop-menu') && !popOpen.btn.contains(e.target)) popClose(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && popOpen) { e.stopPropagation(); popClose(true); } }, true);
+window.addEventListener('hashchange', () => popClose());
+window.addEventListener('resize', () => popClose());
+document.addEventListener('scroll', (e) => { if (popOpen && !popOpen.m.contains(e.target)) popClose(); }, { passive: true, capture: true });
+
+/** The menu of applications, from the name of the open one in the top bar. */
+function appMenu() {
+  const btn = $('#app-btn');
+  popMenu(btn, `<a class="pm-all" role="menuitem" href="#/panel"><span class="pm-ic">${icon('grid')}</span><span>All applications</span></a><div class="pm-sep" role="separator"></div>`
+    + appList(state.me).map((a) => `<a role="menuitem" href="${a.screens[0][0]}"${a.id === btn.dataset.app ? ' class="on" aria-current="true"' : ''}><span class="pm-ic">${icon(a.icon)}</span><span>${esc(a.name)}</span></a>`).join(''), 'app-menu');
+}
+
+// ───────────────────────── the top bar and the row of tabs ─────────────────────────
+/** The left of the top bar: the open application (a menu), then the screen, then — on a page inside
+    a screen — that page's own title, and the star that adds the screen to the favourites. */
+function shellBar(app, cur, top, deep) {
+  const b = $('#app-btn');
+  b.hidden = !app;
+  b.dataset.app = app ? app.id : '';
+  if (app) b.innerHTML = `<span class="hud-app-ic" aria-hidden="true">${icon(app.icon)}</span><span class="hud-app-n">${esc(app.name)}</span><span class="hud-app-v" aria-hidden="true">${icon('chevD')}</span>`;
+  const label = cur ? cur[1] : PAGE_LABEL[top] || '';
+  const sep = (hid) => `<span class="crumb-s" aria-hidden="true"${hid ? ' hidden' : ''}>${icon('chevR')}</span>`;
+  const here = !label || (cur && (app?.single || app?.name === label)) ? '' : deep && cur ? `<a class="crumb-a" href="${cur[0]}">${esc(label)}</a>` : `<b>${esc(label)}</b>`;
+  $('#crumb').innerHTML = `${here && app ? sep() : ''}${here}${deep && cur ? `${sep(true)}<b id="crumb-leaf" hidden></b>` : ''}${cur ? pinButton(cur[0]) : ''}`;
+}
+
+/** The row under the bar: the screens of the application (of its section, when it has sections). */
+function shellRail(app, cur, isOn) {
+  const rail = $('#nav');
+  const sec = app && cur ? app.sections.find(([, l]) => l.some((n) => n[0] === cur[0])) : null;
+  const list = sec && app.screens.length > 1 ? sec[1] : [];
+  const set = list.map((n) => n[0]).join(), sameSet = rail.dataset.set === set;
+  rail.dataset.set = set;
+  rail.hidden = !list.length;
+  if (!list.length) { rail.innerHTML = ''; deck.ink = null; return; }
+  const tab = ([h, l]) => `<a class="rail-t${isOn(h) ? ' on' : ''}" href="${h}"${isOn(h) ? ' aria-current="page"' : ''}><span>${esc(l)}</span>${navCount(h)}</a>`;
+  rail.innerHTML = `${app.sections.length > 1 ? `<button type="button" class="rail-sec" id="sec-btn" aria-haspopup="menu" aria-expanded="false" title="Sections of this application"><span>${esc(sec[0])}</span>${icon('chevD')}</button>` : ''}
+    <div class="rail-tabs" id="rail-tabs"><span class="rail-ink" aria-hidden="true"></span>${list.map(tab).join('')}</div>
+    <button type="button" class="rail-more" id="more-btn" aria-haspopup="menu" aria-expanded="false" hidden><span>More</span>${icon('chevD')}</button>`;
+  const sb = $('#sec-btn');
+  if (sb) sb.onclick = () => popMenu(sb, `<div class="pm-cols">${app.sections.map(([g, l]) => `<div class="pm-col"><div class="pm-h">${esc(g)}</div>${l.map(([h, t]) => `<a role="menuitem" href="${h}"${isOn(h) ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</div>`).join('')}</div>`, 'sec-menu');
+  const mb = $('#more-btn');
+  mb.onclick = () => popMenu(mb, (railFit.off || []).map((t) => `<a role="menuitem" href="${t.getAttribute('href')}">${t.innerHTML}</a>`).join(''), 'more-menu');
+  railFit();
+  railInk(rail, sameSet);
+  if (window.ResizeObserver && railFit.el !== rail) { // a wider or narrower window: fit the tabs again
+    railFit.ro?.disconnect();
+    railFit.ro = new ResizeObserver(() => { cancelAnimationFrame(railFit.raf); railFit.raf = requestAnimationFrame(railFit); });
+    railFit.ro.observe(rail);
+    railFit.el = rail;
+  }
+}
+/** Tabs that do not fit in the row go under "More". The row is one line high and lets its tabs wrap:
+    whatever wrapped is out of sight, and that is the list of the menu. The open screen always stays. */
+function railFit() {
+  const box = $('#rail-tabs'), more = $('#more-btn');
+  if (!box || !more) return;
+  const tabs = $$('a.rail-t', box);
+  for (const t of tabs) { t.classList.remove('lead', 'off'); t.removeAttribute('tabindex'); t.removeAttribute('aria-hidden'); }
+  more.hidden = true;
+  const wrapped = () => tabs.filter((t) => t.offsetTop > 6);
+  let off = wrapped();
+  if (off.length) {
+    more.hidden = false; // the button takes room of its own: measure again
+    const on = $('a.on', box);
+    if (on && on.offsetTop > 6) on.classList.add('lead');
+    off = wrapped();
+  }
+  for (const t of off) { t.classList.add('off'); t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); }
+  railFit.off = off;
+  if (cm.last) applyCounts(cm.last);
+  const on = $('a.on', box);
+  if (on && deck.ink) deck.ink = { x: on.offsetLeft, w: on.offsetWidth };
+}
+addEventListener('load', () => document.fonts?.ready?.then(() => railFit())); // the letters arrive a moment after the page: fit again
+
+/** The number of items to reorder, on the Inventory tab and card (warehouse and factory). */
+function loadReorder() {
+  GET('/api/reorder-count').then((r) => { cm.reorder = r.count; applyReorder(); }).catch(() => {});
+}
+function applyReorder() {
+  if (cm.reorder == null) return;
+  $$('[data-reorder]').forEach((b) => { b.hidden = !cm.reorder; b.textContent = cm.reorder; b.title = `${cm.reorder} item(s) to reorder`; });
+}
+
+/** The open tab is underlined, and the line slides from the tab you were on when you move inside
+    the same row. */
+function railInk(rail, sameSet) {
+  const on = $('a.on', rail), ink = $('.rail-ink', rail);
+  if (!on || !ink) { deck.ink = null; return; }
+  const to = { x: on.offsetLeft, w: on.offsetWidth };
+  const from = deck.ink;
+  deck.ink = to;
+  if (!sameSet || !from || deckCalm() || (from.x === to.x && from.w === to.w)) return;
+  ink.style.transition = 'none';
+  ink.style.transform = `translateX(${from.x}px)`; ink.style.width = `${from.w}px`;
+  rail.classList.add('sliding');
+  void ink.offsetWidth;
+  ink.style.transition = '';
+  ink.style.transform = `translateX(${to.x}px)`; ink.style.width = `${to.w}px`;
+  clearTimeout(railInk.t);
+  railInk.t = setTimeout(() => rail.classList.remove('sliding'), 420);
+}

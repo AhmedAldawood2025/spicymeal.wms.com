@@ -167,8 +167,8 @@ const BOOK_PARENT = { 'cust-invoices': '#/receivables', customers: '#/receivable
 { const { 'journals/new': _j, 'cust-invoices/new': _c, 'gl-mappings': _m, 'bank-book': _b, ...read } = BOOK_ROUTES; Object.assign(ROUTES.ADMIN, read); }
 ROUTES.ACCOUNTANT = FIN_ROUTES;
 ROUTES.CFO = { ...FIN_ROUTES, dashboard: OwnerDashboard };
-// The control panel, messages, requests, the calendar and my notifications — for everyone who signs in.
-const COMMS_ROUTES = { panel: ControlPanel, inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications, help: HelpManual };
+// The launcher, messages, requests, the calendar and my notifications — for everyone who signs in.
+const COMMS_ROUTES = { panel: Launcher, inbox: Inbox, 'inbox/new': InboxNew, 'inbox/:id': InboxThread, calendar: CalendarPage, notifications: MyNotifications, help: HelpManual };
 for (const r of Object.keys(ROUTES)) ROUTES[r] = { ...COMMS_ROUTES, ...ROUTES[r], ...(r === 'ADMIN' ? { teams: AdminTeams, whatsapp: AdminWhatsApp } : {}) };
 for (const r of Object.keys(NAV)) NAV[r].splice(1, 0, ['#/inbox', 'Messages', 'chat'], ['#/calendar', 'Calendar', 'cal']);
 NAV.ADMIN.splice(NAV.ADMIN.findIndex((n) => n[0] === '#/settings'), 0, ['#/teams', 'Teams', 'users'], ['#/whatsapp', 'WhatsApp', 'phone']);
@@ -247,7 +247,7 @@ async function router(quiet) {
     countUp(main);
   }
   helpSync();
-  if (seq === live.seq) deckPortalDone(); // the zoom from a control panel card fades away once the screen is drawn
+  if (seq === live.seq) deckPortalDone(); // the path in the top bar gets the title of a page inside a screen
 }
 
 /** Draws the screen again where it is: the new one is built hidden and swapped in, so nothing flickers
@@ -481,27 +481,6 @@ for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) wind
 setInterval(liveCheck, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
 
-/** The areas of the long menus: the control panel shows one block per area, and the row under the
-    top bar shows the screens of the area you are in. Screens not listed are in "Your day" or "Your work" (deck.js). */
-const NAV_GROUPS = {
-  WAREHOUSE_MANAGER: { 'Orders and delivery': ['orders', 'picking', 'drivers'], 'Production': ['plan', 'production', 'recipes', 'yield-check'],
-    'Purchasing': ['po', 'supplier'], 'Stock': ['inventory', 'count', 'expiry', 'adjust', 'losses', 'branch-stock', 'report'] },
-  ACCOUNTANT: { 'The books': ['books', 'balance-sheet', 'profit-loss', 'cash-flow', 'trial-balance', 'branch-results', 'profit-plan', 'parties', 'gl-journal'],
-    'Bookkeeping': ['journals', 'petty', 'receivables', 'fixed-assets', 'vat', 'bank-book', 'books-check', 'chart', 'gl-mappings'], 'Payments': ['invoices', 'requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'statement-check'],
-    'Stock and purchasing': ['po', 'summary', 'report', 'costs', 'stock-value', 'losses', 'branch-stock'],
-    'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-bills', 'audit', 'settings'] },
-  CFO: { 'The books': ['books', 'balance-sheet', 'profit-loss', 'cash-flow', 'trial-balance', 'branch-results', 'profit-plan', 'parties', 'gl-journal'],
-    'Bookkeeping': ['journals', 'petty', 'receivables', 'fixed-assets', 'vat', 'bank-book', 'books-check', 'chart', 'gl-mappings'], 'Payments': ['requests', 'payables', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'budgets', 'statement-check'],
-    'Stock and purchasing': ['summary', 'report', 'invoices', 'po', 'stock-value', 'losses', 'branch-stock', 'costs'],
-    'Factory': ['yield', 'yield-check', 'recipes'], 'Closing and records': ['periods', 'maint-costs', 'audit', 'settings'] },
-  ADMIN: { 'The books (read only)': ['books', 'balance-sheet', 'profit-loss', 'cash-flow', 'trial-balance', 'branch-results', 'profit-plan', 'parties', 'gl-journal', 'journals', 'petty', 'receivables', 'fixed-assets', 'vat', 'books-check', 'chart'],
-    'Purchasing and payments': ['po', 'requests', 'recurring', 'due-payments', 'change-requests', 'bank', 'pay-dashboard', 'pay-reports', 'cost-centers', 'expense-categories'],
-    'Stock and factory': ['losses', 'branch-stock', 'yield-check', 'recipes'], 'People and setup': ['staff', 'users', 'teams', 'whatsapp', 'branches', 'items', 'settings'] },
-};
-function navGroupOf(role, href) {
-  for (const [g, list] of Object.entries(NAV_GROUPS[role] || {})) if (list.includes(href.slice(2))) return g;
-  return '';
-}
 // (the initials on the account button come from initials() in comms.js)
 
 /** The menu of the person signed in (the factory manager's differs from the warehouse manager's). */
@@ -591,19 +570,19 @@ function togglePin(href) {
 function noteRecent(href) { MINE.set('recent', [href, ...MINE.get('recent').filter((h) => h !== href)].slice(0, 6)); }
 function pinButton(href) {
   const on = MINE.get('pins').includes(href);
-  return `<button type="button" class="crumb-pin${on ? ' on' : ''}" data-pin="${esc(href)}" aria-pressed="${on}" title="${on ? 'Take off the control panel' : 'Pin to the control panel'}" aria-label="${on ? 'Take off the control panel' : 'Pin to the control panel'}">${icon('star')}</button>`;
+  return `<button type="button" class="crumb-pin${on ? ' on' : ''}" data-pin="${esc(href)}" aria-pressed="${on}" title="${on ? 'Remove from favourites' : 'Add to favourites'}" aria-label="${on ? 'Remove from favourites' : 'Add to favourites'}">${icon('star')}</button>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pin]');
   if (!b) return;
   const on = togglePin(b.dataset.pin);
   b.outerHTML = pinButton(b.dataset.pin);
-  toast(on ? 'Pinned to the top of the control panel' : 'Taken off the control panel');
+  toast(on ? 'Added to your favourites' : 'Removed from your favourites');
 });
 
 // ───────────────────────── quick search: Ctrl+K (or "Go to…" in the menu) ─────────────────────────
 function quickItems() {
-  const items = [{ h: '#/panel', l: tr('Control panel'), i: 'grid', k: 'screen' }, ...navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }))];
+  const items = [{ h: '#/panel', l: tr('All applications'), i: 'grid', k: 'screen' }, ...navFor(state.me).map(([h, l, i]) => ({ h, l: tr(l), i, k: 'screen' }))];
   const add = (h, l, i) => { if (!items.some((x) => x.h === h)) items.push({ h, l: tr(l), i, k: 'screen' }); };
   add('#/inbox/new?kind=REQUEST', 'New request', 'plus');
   add('#/inbox/new', 'New message', 'chat');
@@ -611,7 +590,6 @@ function quickItems() {
   add('#/account', 'Password', 'lock');
   add('#/help', 'User manual', 'help');
   items.push({ act: () => setLang(LANG === 'ar' ? 'en' : 'ar'), l: LANG === 'ar' ? 'English' : 'العربية', i: 'globe', k: 'action' });
-  items.push({ act: toggleTheme, l: tr(document.documentElement.dataset.theme === 'dark' ? 'Light colours' : 'Dark colours'), i: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', k: 'action' });
   items.push({ act: () => openHelp(), l: tr('Help for this screen'), i: 'help', k: 'action' });
   items.push({ act: () => ttShortcuts(), l: tr('Keyboard shortcuts'), i: 'keys', k: 'action' });
   return items;
@@ -621,7 +599,7 @@ function openQuick() {
   const opener = document.activeElement;
   const items = quickItems();
   // with nothing typed: pinned screens first, then the ones opened lately, then everything else
-  const firstOf = [['Pinned', pinnedScreens(), 'star'], ['Opened lately', recentScreens(), 'history']].map(([g, list, ic]) => [g, list.map(([h, l]) => ({ h, l: tr(l), i: ic, k: 'screen', g }))]);
+  const firstOf = [['Favourites', pinnedScreens(), 'star'], ['Recent', recentScreens(), 'history']].map(([g, list, ic]) => [g, list.map(([h, l]) => ({ h, l: tr(l), i: ic, k: 'screen', g }))]);
   const lead = []; for (const [, list] of firstOf) for (const x of list) if (!lead.some((y) => y.h === x.h)) lead.push(x);
   const start = [...lead, ...items.filter((x) => !lead.some((y) => y.h && y.h === x.h))];
   const bg = document.createElement('div');
@@ -664,23 +642,20 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-quick]')
 function meMenu() {
   const btn = $('#me-btn');
   if ($('.me-menu')) return closeMeMenu();
-  const dark = document.documentElement.dataset.theme === 'dark';
   const m = document.createElement('div');
   m.className = 'me-menu';
   m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="me-h"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(state.me.name))}</span><span><b>${esc(state.me.name)}</b><small>${esc(roleLabel(state.me))}${state.me.branch_name ? ' · ' + esc(state.me.branch_name) : ''}</small></span></div>
-    <a role="menuitem" href="#/panel">${icon('grid')}<span>Control panel</span></a>
+  m.innerHTML = `<div class="me-h"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(state.me.name))}</span><span><b>${esc(state.me.name)}</b><small>${[state.me.name === roleLabel(state.me) ? '' : esc(roleLabel(state.me)), esc(state.me.branch_name || '')].filter(Boolean).join(' · ')}</small></span></div>
+    <a role="menuitem" href="#/panel">${icon('grid')}<span>All applications</span></a>
     <a role="menuitem" href="#/account">${icon('lock')}<span>Password</span></a>
     <a role="menuitem" href="#/notifications">${icon('bell')}<span>Notifications</span></a>
     <a role="menuitem" href="#/help">${icon('help')}<span>User manual</span></a>
     <button type="button" role="menuitem" data-quick>${icon('search')}<span>Go to…</span></button>
     <button type="button" role="menuitem" id="me-keys">${icon('keys')}<span>Keyboard shortcuts</span></button>
     <button type="button" role="menuitem" data-lang-switch data-noi18n>${icon('globe')}<span>${LANG === 'ar' ? 'English' : 'العربية'}</span></button>
-    <button type="button" role="menuitem" id="me-theme">${icon(dark ? 'sun' : 'moon')}<span>${dark ? 'Light colours' : 'Dark colours'}</span></button>
     <button type="button" role="menuitem" id="me-out" class="danger">${icon('out')}<span>Sign out</span></button>`;
   document.body.append(m);
   btn.setAttribute('aria-expanded', 'true');
-  $('#me-theme', m).onclick = () => { closeMeMenu(); toggleTheme($('#me-btn')); };
   $('#me-keys', m).onclick = () => { closeMeMenu(); ttShortcuts(); };
   $('#me-out', m).onclick = () => { closeMeMenu(); $('#logout').click(); };
   m.addEventListener('click', (e) => { if (e.target.closest('a, [data-quick], [data-lang-switch]')) closeMeMenu(); });
@@ -697,8 +672,9 @@ window.addEventListener('hashchange', closeMeMenu);
 /** Names for the crumb in the top bar, for screens that are not cards on the control panel. */
 const PAGE_LABEL = { notifications: 'Notifications', account: 'Password', help: 'User manual' };
 
-/** The frame of every screen: the bar at the top (logo, control panel, where you are, search, bell,
-    help, language, your account) and, under it, the row of screens in the same area as the one open. */
+/** The frame of every screen: the bar at the top (logo, the open application, where you are, search,
+    notifications, help, language, your account) and, under it, the application's screens as tabs.
+    There is no side bar. The menus and the tab row themselves are in launcher.js. */
 function renderShell(path) {
   const me = state.me;
   const nav = navFor(me);
@@ -706,53 +682,37 @@ function renderShell(path) {
   const isOn = (href) => href.slice(2) === top || (top === 'receive' && href === '#/receiving') || (top === 'orders' && href === '#/orders' && !isFin()) || (top === 'statement' && href === '#/summary') || (top === 'maintenance' && href === (isSupv() ? '#/jobs' : isFin() ? '#/maint-bills' : '#/maintenance')) || (top === 'inventory' && href === '#/inventory') || (top === 'drivers' && href === '#/drivers') || BOOK_PARENT[top] === href;
   if (!$('.shell')) {
     peek.list = null; peek.base = null; document.body.classList.remove('peek-open'); // a new sign-in starts with nothing open beside a list
-    const word = me.role === 'WAREHOUSE_MANAGER' ? srcLabel(me.warehouse_code, me.warehouse_name) : me.role === 'BRANCH' ? 'Branch' : me.role === 'DRIVER' ? 'Driver' : me.role === 'CFO' ? 'CFO' : me.role === 'MAINT_SUPERVISOR' || me.role === 'TECHNICIAN' ? 'Maintenance' : me.role === 'ADMIN' ? 'Administration' : 'Accounts';
     $('#app').innerHTML = `<div class="shell">
       <header class="hud" id="hud">
-        <a class="hud-logo" href="#/panel" title="Control panel"><img src="/logo.png" alt="SpicyMeal"><span class="hud-word"><b data-noi18n>SpicyMeal</b><small>${esc(word)}</small></span></a>
-        <a class="hud-deck" id="deck-btn" href="#/panel"><span class="hud-deck-ic">${icon('grid')}</span><span class="hud-deck-t">Control panel</span></a>
-        <div class="hud-crumb" id="crumb"></div>
+        <a class="hud-logo" href="#/panel" title="All applications" aria-label="All applications"><img src="/logo.png" alt=""><span class="hud-word" data-noi18n>SpicyMeal<small>ERP</small></span></a>
+        <button type="button" class="hud-app" id="app-btn" aria-haspopup="menu" aria-expanded="false" title="Change application" hidden></button>
+        <nav class="hud-crumb" id="crumb" aria-label="Where you are"></nav>
         <span class="grow"></span>
-        <button type="button" class="hud-search" id="quick1" data-quick aria-label="Go to…" title="Go to… (Ctrl K)">${icon('search')}<span>Go to…</span><kbd data-noi18n>Ctrl K</kbd></button>
+        <button type="button" class="hud-search" id="quick1" data-quick aria-label="Go to…" title="Go to… (Ctrl K)">${icon('search')}<span>Search</span><kbd data-noi18n>Ctrl K</kbd></button>
         <div class="hud-tools" id="hud-tools"></div>
         ${langSwitch()}
         <button type="button" class="hud-me" id="me-btn" aria-haspopup="menu" aria-expanded="false" aria-label="My account" title="My account"><span class="me-av" data-noi18n aria-hidden="true">${esc(initials(me.name))}</span></button>
         <button type="button" id="logout" hidden>Sign out</button>
         <i class="hud-load" aria-hidden="true"></i>
       </header>
-      <nav class="rail" id="nav" aria-label="Screens in this area"></nav>
+      <nav class="rail" id="nav" aria-label="Screens of this application" hidden></nav>
       <main class="main" id="main"></main>
     </div>`;
     const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; cm.reorder = null; location.hash = ''; renderLogin(); };
     $('#logout').onclick = out;
     $('#me-btn').onclick = (e) => { e.stopPropagation(); meMenu(); };
+    $('#app-btn').onclick = () => appMenu();
     commsShell();
     helpButtons();
-    $('#hud-tools')?.insertAdjacentHTML('beforeend', '<button type="button" class="bell" data-theme-btn></button>');
-    $$('[data-theme-btn]').forEach(themeIcon);
   }
   const cur = onPanel ? null : nav.find((n) => isOn(n[0]));
-  const group = cur ? deckGroup(me.role, cur[0]) : 'Your day';
+  const app = cur ? appOf(me, cur[0]) : null;
   if (cur) { deck.last = cur[0]; noteRecent(cur[0]); }
-  state.area = cur ? group : '';
   document.body.classList.toggle('on-panel', onPanel);
-  const db = $('#deck-btn');
-  db.classList.toggle('on', onPanel);
-  if (onPanel) db.setAttribute('aria-current', 'page'); else db.removeAttribute('aria-current');
-  const label = cur ? cur[1] : PAGE_LABEL[top] || '';
-  $('#crumb').innerHTML = onPanel ? '' : `<span class="crumb-g">${esc(group)}</span>${label ? `<span class="crumb-s" aria-hidden="true">${icon('chevR')}</span><b>${esc(label)}</b>${cur ? pinButton(cur[0]) : ''}` : ''}`;
-  // the row: every screen for the short menus, the screens of the same area for the long ones
-  const list = onPanel ? [] : nav.length <= 10 ? nav : deckSections(me).find(([g]) => g === group)?.[1] || [];
-  const rail = $('#nav'), set = list.map((n) => n[0]).join(), sameSet = rail.dataset.set === set;
-  rail.dataset.set = set;
-  rail.hidden = !list.length;
-  const link = ([h, l, i]) => `<a href="${h}"${isOn(h) ? ' class="on" aria-current="page"' : ''}>${icon(i)}<span>${esc(l)}</span>${h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : ''}${h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : ''}</a>`;
-  rail.innerHTML = '<span class="rail-ink" aria-hidden="true"></span>' + list.map(link).join('');
-  railInk(rail, sameSet);
+  shellBar(app, cur, top, path.includes('/'));
+  shellRail(app, cur, isOn);
   if (cm.last) applyCounts(cm.last);
   applyReorder();
-  const on = $('a.on', rail);
-  if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the open screen stays in view in a long row
   if (me.role === 'WAREHOUSE_MANAGER') loadReorder();
 }
 
@@ -901,7 +861,7 @@ function renderOffline(retry) {
   $('#retry').onclick = (e) => { e.target.disabled = true; e.target.classList.add('is-busy'); location.reload(); };
 }
 
-const head = (title, sub = '', actions = '') => `<div class="page-head"><div>${state.area ? `<div class="eyebrow">${esc(state.area)}</div>` : ''}<h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;
+const head = (title, sub = '', actions = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row no-print">${actions}</div></div>`;
 const itemCell = (l) => `<div class="iname">${esc(l.item_name)}</div><div class="ar">${esc(l.item_name_ar || '')}</div>`;
 
 // ───────────────────────── shared: order detail ─────────────────────────

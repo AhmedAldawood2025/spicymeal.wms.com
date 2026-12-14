@@ -114,7 +114,7 @@ H("_intro", "WAREHOUSE_MANAGER", {
   title: ["Warehouse manager — how your day works","مدير المستودع — كيف يسير يومك"],
   what: ["You accept branch orders, send them out with drivers, receive supplier goods and keep the warehouse stock right.","تقبل طلبات الفروع، وترسلها مع السائقين، وتستلم بضائع الموردين، وتحافظ على صحة مخزون المستودع."],
   steps: [
-    ["Start on **Overview** in the control panel to see what needs you today.","ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم."],
+    ["Start on **Overview** (in **My Day**) to see what needs you today.","ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما يحتاج عملك اليوم."],
     ["In **Daily Orders**, review each submitted order and accept or reject it.","في **الطلبات اليومية** راجع كل طلب مُرسل، ثم اقبله أو ارفضه."],
     ["In **Drivers & Picking**, give each branch a driver, print the sheets and **Dispatch**.","في **السائقون والتجهيز** حدّد سائقًا لكل فرع، واطبع الأوراق، ثم اضغط **إرسال**."],
     ["Order from suppliers in **Purchase Orders**.","اطلب من الموردين في **أوامر الشراء**."],
@@ -132,7 +132,7 @@ H("_intro", "FACTORY", {
   title: ["Factory manager — how your day works","مدير المصنع — كيف يسير يومك"],
   what: ["You plan and record production, buy raw material, and accept and send out the branches’ factory orders.","تخطط للإنتاج وتسجّله، وتشتري المواد الخام، وتقبل طلبات الفروع من المصنع وترسلها."],
   steps: [
-    ["Start on **Overview** in the control panel to see what needs you today.","ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم."],
+    ["Start on **Overview** (in **My Day**) to see what needs you today.","ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما يحتاج عملك اليوم."],
     ["Open **Production Plan** to see what to make tomorrow.","افتح **خطة الإنتاج** لترى ما يجب إنتاجه للغد."],
     ["Buy raw material in **Purchase Orders**, or record direct buys in **Purchases**.","اشترِ المواد الخام من **أوامر الشراء**، أو سجّل المشتريات المباشرة في **المشتريات**."],
     ["After each batch, record it in **Production** and print its **Labels**.","بعد كل دفعة سجّلها في **الإنتاج** واطبع **الملصقات** الخاصة بها."],
@@ -510,7 +510,7 @@ H("inventory", "FACTORY WAREHOUSE_MANAGER", {
     ["**Stock count** opens the count screen; **Receive goods** (**Purchases** at the factory) opens receiving.","**جرد المخزون** يفتح شاشة الجرد؛ و**استلام بضائع** (**المشتريات** في المصنع) يفتح شاشة الاستلام."]
   ],
   tips: [
-    ["Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows next to **Inventory** on the control panel and in the row of screens at the top.","الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها بجانب **المخزون** في لوحة التحكم وفي صف الشاشات في الأعلى."],
+    ["Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows on the **Inventory** card of the home screen and on the **Inventory** tab at the top.","الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها على بطاقة **المخزون** في الشاشة الرئيسية وعلى تبويب **المخزون** في الأعلى."],
     ["Items marked **Internal — not orderable** cannot be ordered by branches.","الأصناف المعلَّمة **داخلي — لا يمكن طلبه** لا تستطيع الفروع طلبها."]
   ],
 });
@@ -604,20 +604,21 @@ H("maintenance/:id", "BRANCH WAREHOUSE_MANAGER DRIVER", {
   ],
 });
 H("panel", "*", {
-  title: ["Control panel","لوحة التحكم"],
-  what: ["Your starting screen: what needs your attention, today’s numbers, and every screen you can open, in areas.","شاشة البداية: ما يحتاج انتباهك، وأرقام اليوم، وكل شاشة يمكنك فتحها مرتّبة في أقسام."],
+  title: ["Home: your applications","الرئيسية: تطبيقاتك"],
+  what: ["Your starting screen: a search box, your favourite and recent screens, and one card for each application you can open.","شاشة البداية: مربع بحث، وشاشاتك المفضلة والأخيرة، وبطاقة لكل تطبيق يمكنك فتحه."],
   steps: [
-    ["At the top: your name, today’s date (Gregorian and Hijri) and your main buttons.","في الأعلى: اسمك، وتاريخ اليوم (ميلادي وهجري)، وأزرارك الرئيسية.",".deck-head"],
-    ["**Needs your attention** lists the numbers of your **Overview** that are waiting for someone (for example orders to approve). Tap a line to open that list. When nothing is waiting, it says so. **Today** shows your other numbers.","قسم **يحتاج انتباهك** يعرض أرقام **نظرة عامة** التي تنتظر أحدًا (مثل طلبات بانتظار الموافقة). اضغط السطر لفتح تلك القائمة. وعندما لا يوجد ما ينتظر يظهر ذلك. وقسم **اليوم** يعرض باقي أرقامك.","#deck-top"],
-    ["Under **All screens**, every screen you can open is listed in a box for its area. Tap a name to open that screen; point at it on a computer to see what it is for.","تحت **كل الشاشات** تجد كل شاشة يمكنك فتحها في مربع القسم الخاص بها. اضغط الاسم لفتح الشاشة، وعلى الكمبيوتر أشر عليه لترى ما الغرض منها.",".areas"],
-    ["Inside a screen, the row under the top bar shows the other screens of the same area, and **Control panel** at the top brings you back here.","داخل أي شاشة، يعرض الصف تحت الشريط العلوي باقي شاشات القسم نفسه، وزر **لوحة التحكم** في الأعلى يعيدك إلى هنا.","#deck-btn"],
-    ["**Go to…** (or Ctrl K on a keyboard) finds any screen by typing a word. Before you type, it lists your pinned screens and the ones you opened lately.","**انتقال إلى…** (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة بكتابة كلمة. وقبل أن تكتب، يعرض الشاشات المثبّتة والتي فتحتها مؤخرًا.","#quick1"],
-    ["To keep a screen in the first box (**Pinned**), open it and tap the **star** next to its name in the top bar. Tap the star again to take it off.","لتبقى شاشة في المربع الأول (**المثبّتة**)، افتحها واضغط **النجمة** بجانب اسمها في الشريط العلوي. اضغط النجمة مرة أخرى لإزالتها."],
-    ["The round button with your initials opens your account: password, notifications, the manual, language, colours and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، والألوان، و**تسجيل الخروج**.","#me-btn"]
+    ["At the top you see your name and today’s date (Gregorian and Hijri).","في الأعلى ترى اسمك وتاريخ اليوم (ميلادي وهجري).",".lx-hero"],
+    ["Type in **Search applications and screens** to find an application or any screen of yours by name. Press Enter to open the first result. On a keyboard, **/** puts you in the box.","اكتب في **ابحث في التطبيقات والشاشات** لتجد تطبيقًا أو أي شاشة من شاشاتك بالاسم. اضغط Enter لفتح أول نتيجة. وعلى لوحة المفاتيح، **/** ينقلك إلى المربع.","#lx-q"],
+    ["Under **Applications**, each card is one part of the system (for example **Inventory** or **Payments**). Tap a card to open it. You only see the applications your account is allowed to use.","تحت **التطبيقات**، كل بطاقة هي جزء من النظام (مثل **المخزون** أو **المدفوعات**). اضغط البطاقة لفتحها. وترى فقط التطبيقات المسموح بها لحسابك.",".lx-grid"],
+    ["Inside an application, the row under the top bar lists its screens as tabs. Screens that do not fit are under **More**. A long application (Finance) has sections: the button at the start of the row changes section.","داخل التطبيق، يعرض الصف تحت الشريط العلوي شاشاته كتبويبات. والشاشات التي لا يتسع لها الصف تجدها تحت **أكثر**. والتطبيق الطويل (المالية) له أقسام: الزر في أول الصف يغيّر القسم.","#nav"],
+    ["The name of the open application in the top bar is a menu: use it to change to another application, or choose **All applications** to come back here. The logo also brings you back here.","اسم التطبيق المفتوح في الشريط العلوي قائمة: استخدمها للانتقال إلى تطبيق آخر، أو اختر **كل التطبيقات** للعودة إلى هنا. والشعار يعيدك إلى هنا أيضًا.","#app-btn"],
+    ["**Search** in the top bar (or Ctrl K on a keyboard) finds any screen from anywhere. Before you type, it lists your favourites and the screens you opened recently.","**بحث** في الشريط العلوي (أو Ctrl K في لوحة المفاتيح) يجد أي شاشة من أي مكان. وقبل أن تكتب، يعرض مفضلتك والشاشات التي فتحتها مؤخرًا.","#quick1"],
+    ["To keep a screen under **Favourites** here, open it and tap the **star** next to its name in the top bar. Tap the star again to remove it.","لتبقى شاشة تحت **المفضلة** هنا، افتحها واضغط **النجمة** بجانب اسمها في الشريط العلوي. اضغط النجمة مرة أخرى لإزالتها."],
+    ["The round button with your initials opens your account: password, notifications, the manual, language and **Sign out**.","الزر الدائري الذي يحمل الأحرف الأولى من اسمك يفتح حسابك: كلمة المرور، والإشعارات، والدليل، واللغة، و**تسجيل الخروج**.","#me-btn"]
   ],
   tips: [
-    ["The numbers refresh by themselves when something changes, as on **Overview**. A number that changed is shaded for a moment as it moves to its new value.","تتحدّث الأرقام تلقائيًا عند حدوث أي تغيير، كما في **نظرة عامة**. والرقم الذي تغيّر يُظلَّل لحظة وهو ينتقل إلى قيمته الجديدة."],
-    ["On a phone, the button with four squares at the top brings you back to the control panel.","على الجوال، الزر ذو المربعات الأربعة في الأعلى يعيدك إلى لوحة التحكم."],
+    ["The numbers of your day (what is waiting, today’s totals) are on **Overview**, in **My Day**. This screen stays a way in: it has no numbers of its own.","أرقام يومك (ما ينتظر، ومجاميع اليوم) موجودة في **نظرة عامة** ضمن **يومي**. وهذه الشاشة مدخل فقط: لا تعرض أرقامًا خاصة بها."],
+    ["On a phone, the logo at the top brings you back here, and the name of the application next to it is the menu of applications.","على الجوال، الشعار في الأعلى يعيدك إلى هنا، واسم التطبيق بجانبه هو قائمة التطبيقات."],
     ["Screens slide in a little: forward when you open something, back when you return. If your device is set to reduce motion, the changes between screens stay still.","تنزلق الشاشات قليلًا: للأمام عندما تفتح شيئًا، وللخلف عندما تعود. إذا كان جهازك مضبوطًا على تقليل الحركة، يبقى الانتقال بين الشاشات بلا حركة."],
     ["In every table: tap a column heading to sort by it (again for the other way, a third time for the first order). Long tables have a **Find in this table** box.","في كل جدول: اضغط عنوان أي عمود للترتيب حسبه (مرة ثانية للعكس، ومرة ثالثة للترتيب الأصلي). والجداول الطويلة فيها مربع **ابحث في هذا الجدول**."],
     ["**Add up** over a table: tap numbers (or a column heading for the whole column) and a bar at the bottom shows how many, the total and the average. On a computer, Ctrl+click a number does the same.","زر **اجمع** فوق الجدول: اضغط على الأرقام (أو عنوان العمود لجمعه كله) فيظهر شريط في الأسفل بعددها ومجموعها ومتوسطها. وعلى الكمبيوتر، Ctrl مع النقر على رقم يفعل الشيء نفسه."],

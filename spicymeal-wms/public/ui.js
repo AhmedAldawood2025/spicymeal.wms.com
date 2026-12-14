@@ -1,46 +1,23 @@
 'use strict';
-/* Light or dark colours. Until someone presses the moon / sun button, the system follows the phone or
-   computer setting; the choice is kept on this device only. Printing is always light. */
-const THEME_KEY = 'wms_theme';
-function savedTheme() { try { return localStorage.getItem(THEME_KEY); } catch { return null; } }
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme() { document.documentElement.dataset.theme = savedTheme() || (systemDark.matches ? 'dark' : 'light'); }
-/** Light ↔ dark. Where the browser can, the new colours spread out in a circle from the button
-    that was pressed (`from`, or the moon / sun button in the top bar); otherwise they blend over. */
-function toggleTheme(from) {
-  const html = document.documentElement;
-  const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem(THEME_KEY, next); } catch { /* private window: this visit only */ }
-  const apply = () => { html.dataset.theme = next; document.querySelectorAll('[data-theme-btn]').forEach(themeIcon); };
-  const btn = [from, document.querySelector('.hud [data-theme-btn]'), document.querySelector('#me-btn')].find((b) => b?.isConnected && b.getClientRects().length);
-  if (document.startViewTransition && btn && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    html.dataset.vt = 'theme';
-    try {
-      const vt = document.startViewTransition(apply);
-      vt.ready.then(() => html.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
-        { duration: 560, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
-      vt.finished.catch(() => {}).then(() => { if (html.dataset.vt === 'theme') delete html.dataset.vt; });
-      return;
-    } catch { delete html.dataset.vt; }
+/* Light only: the system has one set of colours. A choice saved by an older version is forgotten. */
+try { localStorage.removeItem('wms_theme'); } catch { /* private window */ }
+
+/** A field that must be filled gets a red star after its name. Screens only mark the field itself
+    (`required`); this adds the star wherever such a field appears, on screens and in pop-ups. */
+function markRequired() {
+  for (const c of document.querySelectorAll(':is(label.f, div.f):not([data-req]) > :is(input, select, textarea)[required]:not([type="hidden"]):not([hidden])')) {
+    const f = c.parentElement, first = f.firstChild;
+    f.dataset.req = '1';
+    const star = document.createElement('span');
+    star.className = 'req'; star.textContent = '*'; star.setAttribute('aria-hidden', 'true'); star.dataset.noi18n = '';
+    if (first?.nodeType === 3 && first.textContent.trim()) { const wrap = document.createElement('span'); wrap.className = 'f-l'; first.before(wrap); wrap.append(first, star); }
+    else if (first?.nodeType === 1 && first.tagName === 'SPAN') first.append(star);
   }
-  html.classList.add('theme-anim');
-  apply();
-  setTimeout(() => html.classList.remove('theme-anim'), 400);
 }
-function themeIcon(b) {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  b.innerHTML = icon(dark ? 'sun' : 'moon');
-  b.title = dark ? 'Light colours' : 'Dark colours';
-  b.setAttribute('aria-label', b.title);
+{
+  let raf = 0;
+  new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(markRequired); }).observe(document.documentElement, { childList: true, subtree: true });
 }
-applyTheme();
-systemDark.addEventListener?.('change', () => { if (!savedTheme()) { applyTheme(); document.querySelectorAll('[data-theme-btn]').forEach(themeIcon); } });
-let themeBeforePrint = null;
-addEventListener('beforeprint', () => { themeBeforePrint = document.documentElement.dataset.theme; document.documentElement.dataset.theme = 'light'; });
-addEventListener('afterprint', () => { if (themeBeforePrint) document.documentElement.dataset.theme = themeBeforePrint; themeBeforePrint = null; });
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-theme-btn]'); if (b) toggleTheme(b); });
 
 /** A pop-up that closes fades and sinks away instead of vanishing. It stops being a pop-up at once —
     no ids, no keys, no clicks, not counted as open — so the screen and the next pop-up never see it. */

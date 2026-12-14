@@ -1,7 +1,7 @@
 /* SpicyMeal ERP — motion: every named animation in one place, the screen-to-screen glide (view transitions),
-   the soft arrival of a screen, the colour change between light and dark, and the "less motion" setting.
-   v27: motion is short and plain (a fifth of a second, a few pixels) — it shows where things came from,
-   it never decorates. */
+   the soft arrival of a screen and the "less motion" setting.
+   Motion is short and purposeful: it shows where a thing came from and where it went. Nothing bounces,
+   spins or moves on its own (except a loading mark). */
 
 @property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
@@ -29,7 +29,7 @@
 @keyframes vizGrow { from { transform: scaleY(0); } }
 
 /* ───────── pop-ups, messages, panels ───────── */
-@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }
 @keyframes modalOut { to { opacity: 0; transform: translateY(8px) scale(.97); } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(6px) scale(.97); } }
@@ -51,16 +51,15 @@
 @keyframes slideinR { from { opacity: 0; transform: translateX(-40px); } }
 @keyframes slideoutR { to { opacity: 0; transform: translateX(-40px); } }
 
-/* ───────── the control panel ───────── */
-@keyframes cameMark { from { background: var(--accent-soft); } }
+/* ───────── menus and the launcher ───────── */
+@keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes menuOut { to { opacity: 0; transform: translateY(-3px) scale(.985); } }
+@keyframes lxUp { from { opacity: 0; transform: translateY(10px); } }
 
 /* ───────── every screen arrives softly ───────── */
-@keyframes pageIn { from { opacity: 0; transform: translateY(4px); } }
-.main.enter > * { animation: pageIn .2s var(--ease-out) backwards; }
-.main.enter > .deck { animation: none; }
-
-/* light ↔ dark without view transitions: colours fade */
-html.theme-anim, html.theme-anim body, html.theme-anim :is(.card, .btn, .input, .hud, .rail, .t th, .t td, .tiles, .area, .pod) { transition: background-color .3s, color .3s, border-color .3s; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(6px); } }
+.main.enter > * { animation: pageIn .26s var(--ease-out) backwards; }
+.main.enter > .lx { animation: none; }
 
 /* a number on a tile that changed while you were looking glows for a moment */
 .bump { border-radius: var(--r-sm); animation: numBump 1.5s ease-out; }
@@ -92,7 +91,6 @@ html[dir="rtl"][data-vt="in"]::view-transition-new(root) { animation-name: vtEnt
 html[dir="rtl"][data-vt="out"]::view-transition-old(root) { animation-name: vtLeaveStart; }
 html[dir="rtl"][data-vt="out"]::view-transition-new(root) { animation-name: vtEnterEnd; }
 html[data-vt="same"]::view-transition-old(root), html[data-vt="same"]::view-transition-new(root) { animation-duration: .16s; }
-html[data-vt="theme"]::view-transition-old(root), html[data-vt="theme"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 @keyframes vtFadeOut { to { opacity: 0; } }
 @keyframes vtRise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes vtLeaveStart { to { opacity: 0; transform: translateX(-12px); } }
@@ -105,6 +103,6 @@ html[data-vt="theme"]::view-transition-old(root), html[data-vt="theme"]::view-tr
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .live-dot, .hud.busy .hud-load, .scan-line, .rp-step.now .rp-dot { animation: none !important; }
-  .area-go { transform: none !important; }
+  .app-go, .app-card { transform: none !important; }
   .btn.is-busy::after { animation: spin .8s linear infinite !important; animation-duration: .8s !important; animation-iteration-count: infinite !important; }
 }

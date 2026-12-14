@@ -1,12 +1,12 @@
 /* SpicyMeal ERP — printing: picking sheets, driver run sheets, documents, product labels, staff schedules.
    Paper is always white with black ink, whatever colour mode the screen is in. */
 @media print {
-  :root, :root[data-theme="dark"] { --bg: #fff; --panel: #fff; --panel-2: #fff; --sunk: #f3f1ee; --head: #f3f1ee; --line: #bbb; --line-2: #999; --ink: #000; --ink-2: #222; --ink-3: #555; }
+  :root { --bg: #fff; --panel: #fff; --panel-2: #fff; --sunk: #f3f1ee; --head: #f3f1ee; --line: #bbb; --line-2: #999; --ink: #000; --ink-2: #222; --ink-3: #555; }
   html, body { background: #fff !important; color: #000; }
   body { background-image: none !important; }
 
   /* the frame and everything that only makes sense on a screen */
-  .hud, .rail, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
+  .hud, .rail, .pop-menu, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }
   .shell { display: block; }
   body.help-open .shell { margin: 0 !important; }
   /* an item open beside its list: the item is printed, not the list */
@@ -18,7 +18,7 @@
   .print-only { display: block; }
 
   /* cards, tiles and tables: plain lines */
-  .card, .tiles, .tile, .tile.hot, .btn, .area, .pod { box-shadow: none !important; }
+  .card, .tiles, .tile, .tile.hot, .btn, .app-card { box-shadow: none !important; }
   .card, .tiles { border-color: #bbb !important; break-inside: avoid; }
   .tile.hot, .tile.hot::before { background: none !important; }
   .tile .v { color: #000; }
@@ -67,5 +67,5 @@
 @media (forced-colors: active) {
   .hud-load { display: none; }
   .btn.primary { border: 1px solid ButtonText; }
-  .rail a.on::after { background: Highlight; }
+  .rail-t.on::after { background: Highlight; }
 }

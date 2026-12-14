@@ -7,7 +7,7 @@ H('_intro', 'WAREHOUSE_MANAGER', {
   title: ['Warehouse manager — how your day works', 'مدير المستودع — كيف يسير يومك'],
   what: ['You accept branch orders, send them out with drivers, receive supplier goods and keep the warehouse stock right.', 'تقبل طلبات الفروع، وترسلها مع السائقين، وتستلم بضائع الموردين، وتحافظ على صحة مخزون المستودع.'],
   steps: [
-    ['Start on **Overview** in the control panel to see what needs you today.', 'ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم.'],
+    ['Start on **Overview** (in **My Day**) to see what needs you today.', 'ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما يحتاج عملك اليوم.'],
     ['In **Daily Orders**, review each submitted order and accept or reject it.', 'في **الطلبات اليومية** راجع كل طلب مُرسل، ثم اقبله أو ارفضه.'],
     ['In **Drivers & Picking**, give each branch a driver, print the sheets and **Dispatch**.', 'في **السائقون والتجهيز** حدّد سائقًا لكل فرع، واطبع الأوراق، ثم اضغط **إرسال**.'],
     ['Order from suppliers in **Purchase Orders**.', 'اطلب من الموردين في **أوامر الشراء**.'],
@@ -26,7 +26,7 @@ H('_intro', 'FACTORY', {
   title: ['Factory manager — how your day works', 'مدير المصنع — كيف يسير يومك'],
   what: ['You plan and record production, buy raw material, and accept and send out the branches’ factory orders.', 'تخطط للإنتاج وتسجّله، وتشتري المواد الخام، وتقبل طلبات الفروع من المصنع وترسلها.'],
   steps: [
-    ['Start on **Overview** in the control panel to see what needs you today.', 'ابدأ من **نظرة عامة** في لوحة التحكم لترى ما يحتاج عملك اليوم.'],
+    ['Start on **Overview** (in **My Day**) to see what needs you today.', 'ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما يحتاج عملك اليوم.'],
     ['Open **Production Plan** to see what to make tomorrow.', 'افتح **خطة الإنتاج** لترى ما يجب إنتاجه للغد.'],
     ['Buy raw material in **Purchase Orders**, or record direct buys in **Purchases**.', 'اشترِ المواد الخام من **أوامر الشراء**، أو سجّل المشتريات المباشرة في **المشتريات**.'],
     ['After each batch, record it in **Production** and print its **Labels**.', 'بعد كل دفعة سجّلها في **الإنتاج** واطبع **الملصقات** الخاصة بها.'],
@@ -520,7 +520,7 @@ H('inventory', 'FACTORY WAREHOUSE_MANAGER', {
     ['**Stock count** opens the count screen; **Receive goods** (**Purchases** at the factory) opens receiving.', '**جرد المخزون** يفتح شاشة الجرد؛ و**استلام بضائع** (**المشتريات** في المصنع) يفتح شاشة الاستلام.'],
   ],
   tips: [
-    ['Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows next to **Inventory** on the control panel and in the row of screens at the top.', 'الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها بجانب **المخزون** في لوحة التحكم وفي صف الشاشات في الأعلى.'],
+    ['Items at or below their reorder level are marked **Reorder**; at zero or less, **Out of stock**. Their number shows on the **Inventory** card of the home screen and on the **Inventory** tab at the top.', 'الأصناف عند حد إعادة الطلب أو أقل يظهر عليها **إعادة طلب**، وعند الصفر أو أقل **نفد المخزون**. ويظهر عددها على بطاقة **المخزون** في الشاشة الرئيسية وعلى تبويب **المخزون** في الأعلى.'],
     ['Items marked **Internal — not orderable** cannot be ordered by branches.', 'الأصناف المعلَّمة **داخلي — لا يمكن طلبه** لا تستطيع الفروع طلبها.'],
   ],
 });

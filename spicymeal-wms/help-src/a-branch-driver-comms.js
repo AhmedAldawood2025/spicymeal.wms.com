@@ -169,7 +169,7 @@ H('_intro', 'BRANCH', {
     'تطلب من المستودع والمصنع، وتستلم التوريدات، وتتابع مخزون فرعك.',
   ],
   steps: [
-    ['Start on **Overview** in the control panel: today’s orders and any delivery on the way.', 'ابدأ من **نظرة عامة** في لوحة التحكم: طلبات اليوم وأي توصيلة في الطريق.'],
+    ['Start on **Overview** (in **My Day**): today’s orders and any delivery on the way.', 'ابدأ من **نظرة عامة** (ضمن **يومي**): طلبات اليوم وأي توصيلة في الطريق.'],
     ['In **Daily Order**, prepare the warehouse and factory orders and **Submit order** before ordering closes.', 'في **الطلب اليومي** جهّز طلبي المستودع والمصنع واضغط **إرسال الطلب** قبل إغلاق الطلب.'],
     ['When the driver arrives, open **Receiving**, count the goods and **Confirm receiving**.', 'عند وصول السائق افتح **الاستلام**، واعدد البضاعة، واضغط **تأكيد الاستلام**.'],
     ['Check **My Orders** for accepted quantities and any differences.', 'راجع **طلباتي** لمعرفة الكميات المقبولة وأي فروقات.'],

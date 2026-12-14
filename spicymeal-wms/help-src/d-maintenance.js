@@ -411,8 +411,8 @@ H('technicians', 'MAINT_SUPERVISOR', {
 // ───────────── costs and bills ─────────────
 H('maint-costs', 'MAINT_SUPERVISOR', {
   title: ['Maintenance Costs', 'تكاليف الصيانة'],
-  what: ['What finished maintenance jobs cost in a period, excluding VAT (control panel: **Costs**).',
-    'تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة (في لوحة التحكم: **التكاليف**).'],
+  what: ['What finished maintenance jobs cost in a period, excluding VAT.',
+    'تكلفة أعمال الصيانة المنجزة خلال فترة، بدون الضريبة.'],
   steps: [
     ['Pick **From** and **To** dates and tap **Show**; the screen opens on the current month.',
       'اختر تاريخي **من** و**إلى** ثم اضغط **عرض**، وتفتح الشاشة على الشهر الحالي.', '#mcf'],

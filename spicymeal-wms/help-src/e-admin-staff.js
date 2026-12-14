@@ -4,7 +4,7 @@ H('_intro', 'ADMIN', {
   title: ['Administrator — how your day works', 'مدير النظام — كيف يسير يومك'],
   what: ['You approve what is above your limits, follow the business, and keep users, branches, items, staff and settings up to date.', 'توافق على ما يتجاوز حدودك، وتتابع سير العمل، وتحدّث المستخدمين والفروع والأصناف والموظفين والإعدادات.'],
   steps: [
-    ['Start on **Overview** in the control panel to see what is waiting for your approval.', 'ابدأ من **نظرة عامة** في لوحة التحكم لترى ما ينتظر موافقتك.'],
+    ['Start on **Overview** (in **My Day**) to see what is waiting for your approval.', 'ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما ينتظر موافقتك.'],
     ['In **Purchase Orders**, open each order waiting for approval and press **Approve** or **Reject**.', 'في **أوامر الشراء** افتح كل أمر ينتظر الموافقة واضغط **موافقة** أو **رفض**.'],
     ['In **Payment Approvals**, for payments the CFO approved above your limit, press **Approve payment** or **Return to accounts**.', 'في **اعتماد المدفوعات**، للدفعات التي اعتمدها المدير المالي وتتجاوز حدّك، اضغط **اعتماد الدفع** أو **إعادة للحسابات**.'],
     ['Read **Messages** and check the **Calendar**.', 'اقرأ **الرسائل** وراجع **التقويم**.'],

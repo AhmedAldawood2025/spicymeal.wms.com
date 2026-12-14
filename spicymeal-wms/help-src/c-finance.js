@@ -5,7 +5,7 @@ H('_intro', 'ACCOUNTANT', {
   title: ['Accountant — how your day works', 'المحاسب — كيف يسير يومك'],
   what: ['You check invoices, prepare payments for the CFO and keep the bank matched.', 'تدقق الفواتير، وتجهّز الدفعات للمدير المالي، وتُبقي البنك مطابقًا.'],
   steps: [
-    ['Start on **Overview** in the control panel to see what is waiting for you.', 'ابدأ من **نظرة عامة** في لوحة التحكم لترى ما ينتظرك.'],
+    ['Start on **Overview** (in **My Day**) to see what is waiting for you.', 'ابدأ من **نظرة عامة** (ضمن **يومي**) لترى ما ينتظرك.'],
     ['In **Supplier Invoices**, check each invoice and mark it as checked.', 'في **فواتير الموردين**، دقّق كل فاتورة وحدّدها كمُدققة.'],
     ['In **Payment Requests**, send the checked invoices of one supplier to the CFO.', 'في **طلبات الدفع**، أرسل الفواتير المُدققة لمورد واحد إلى المدير المالي.'],
     ['Check **Payables Calendar** and **Due Payments**, and record recurring payments as you pay them.', 'راجع **تقويم المستحقات** و**المدفوعات المستحقة**، وسجّل المدفوعات المتكررة عند دفعها.'],
@@ -23,7 +23,7 @@ H('_intro', 'CFO', {
   title: ['CFO — how your day works', 'المدير المالي — كيف يسير يومك'],
   what: ['You approve and pay supplier payments, decide on change requests and watch the money across the company.', 'توافق على مدفوعات الموردين وتدفعها، وتبتّ في طلبات التغيير، وتتابع الأموال في الشركة كلها.'],
   steps: [
-    ['Start on **Overview** in the control panel: check **Waiting for your approval** and **Approved — to pay**.', 'ابدأ من **نظرة عامة** في لوحة التحكم: راجع **بانتظار موافقتك** و**موافق عليه — للدفع**.'],
+    ['Start on **Overview** (in **My Day**): check **Waiting for your approval** and **Approved — to pay**.', 'ابدأ من **نظرة عامة** (ضمن **يومي**): راجع **بانتظار موافقتك** و**موافق عليه — للدفع**.'],
     ['Press **Review payment requests**, open each request and **Approve** it or **Return to accounts**.', 'اضغط **مراجعة طلبات الدفع**، وافتح كل طلب ثم اختر **موافقة** أو **إعادة للحسابات**.'],
     ['After the bank transfer, open the request and press **Mark as paid** with the transfer reference.', 'بعد التحويل البنكي، افتح الطلب واضغط **تحديد كمدفوع** مع مرجع التحويل.'],
     ['Open **Change Requests** and approve or reject what the accountant asked for.', 'افتح **طلبات التغيير** ووافق أو ارفض ما طلبه المحاسب.'],
