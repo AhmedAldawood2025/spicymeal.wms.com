@@ -34,7 +34,8 @@ function figures(db, from, to) {
   for (const r of rows) {
     const vat = r.account_id === out ? -r.amount_h : r.amount_h;
     if (r.account_id === out) {
-      if (r.vat_box === 'SALES') { if (vat) { f.sales_std_base_h += r.base_h || 0; f.sales_std_vat_h += vat; } else f.sales_zero_base_h += r.base_h || 0; } else f.sales_adj_vat_h += vat;
+      if (r.vat_box === 'SALES_ZERO') f.sales_zero_base_h += r.base_h || 0;
+      else if (r.vat_box === 'SALES') { if (vat) { f.sales_std_base_h += r.base_h || 0; f.sales_std_vat_h += vat; } else f.sales_zero_base_h += r.base_h || 0; } else f.sales_adj_vat_h += vat;
     } else if (r.vat_box === 'PURCHASES') { f.purch_std_base_h += r.base_h || 0; f.purch_std_vat_h += vat; } else f.purch_adj_vat_h += vat;
     docs.push({ side: r.account_id === out ? 'SALES' : 'PURCHASES', date: r.entry_date, ref: r.ref, memo: r.entry_memo, base_h: r.base_h, vat_h: vat, entry_id: r.entry_id, adjustment: !r.vat_box });
   }
@@ -71,7 +72,8 @@ function fileReturn(db, user, body) {
   if (to < from) throw bad('The period ends before it starts');
   if (to >= today()) throw bad('A period can be filed once it has ended');
   const filed = reqDate(body.filed_date || today(), 'filing date');
-  if (filed < to) throw bad('The filing date is after the period ends');
+  if (filed < to) throw bad('The filing date cannot be before the period ends');
+  if (filed > today()) throw bad('The filing date cannot be in the future');
   return db.tx(() => {
     GL.sync(db);
     if (db.prepare("SELECT 1 FROM vat_returns WHERE status='FILED' AND period_from<=? AND period_to>=?").get(to, from)) throw conflict('A return covering part of this period is already recorded');

@@ -505,7 +505,7 @@ async function RequestDetail(main, { id }) {
         accts.length
           ? { name: 'paid_from', label: 'Paid from (our bank account)', full: true, required: true, value: accts.length === 1 ? acctLabel(accts[0]) : '', options: [['', 'Select bank account ▾'], ...accts.map((a) => [acctLabel(a), acctLabel(a)])] }
           : { name: 'paid_from', label: 'Paid from (our bank / account)', full: true, required: true, placeholder: 'e.g. Al Rajhi Bank · SA03…' },
-        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }],
+        { name: 'paid_date', label: 'Payment date', type: 'date', value: state.me.today, required: true, attrs: `max="${state.me.today}"` }, { name: 'payment_ref', label: 'Bank transfer reference', required: true }],
       save: async (v) => {
         if (!v.paid_from) throw new Error('Choose the bank account the payment was made from');
         await api('POST', `/api/finance/requests/${p.id}/paid`, v);
@@ -582,7 +582,47 @@ async function Periods(main) {
 }
 
 // ───────────────────────── change log ─────────────────────────
-const ACTION_LABEL = (a) => a.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+// What each change log action is called. An action not listed here shows its code in plain words.
+const ACTION_NAME = {
+  ALLOCATION_RESET: 'Cost-center split reset', ALLOCATION_SET: 'Cost-center split changed', ALLOCATION_TEMPLATE_SET: 'Standing cost-center split changed', AMOUNT_ADJUSTED: 'Amount adjusted',
+  ASSET_ADDED: 'Fixed asset added', ASSET_CANCELLED: 'Fixed asset cancelled', ASSET_DISPOSED: 'Fixed asset sold or disposed of', ASSET_UPDATED: 'Fixed asset changed',
+  BANK_ACCOUNT_ADDED: 'Bank account added', BANK_ACCOUNT_UPDATED: 'Bank account changed', BANK_LINE_ADDED: 'Bank line added', BANK_LINE_BOOKED: 'Bank line booked',
+  BANK_LINE_BROUGHT_BACK: 'Bank line brought back', BANK_LINE_MATCHED: 'Bank line matched', BANK_LINE_SET_ASIDE: 'Bank line set aside', BANK_LINE_UNBOOKED: 'Bank line booking undone',
+  BANK_LINE_VOIDED: 'Bank line voided', BANK_MATCH_UNDONE: 'Bank match undone', BANK_MONTH_CLOSED: 'Bank month closed', BANK_MONTH_REOPENED: 'Bank month reopened',
+  BANK_RULE: 'Bank rule changed', BANK_STATEMENT_IMPORTED: 'Bank statement imported', BRANCH_ADDED: 'Branch added', BRANCH_CHANGED: 'Branch changed', BRANCH_COUNT: 'Branch stock count',
+  BRANCH_RECEIVED: 'Order received by the branch', BRANCH_RETURN: 'Return from a branch', BRANCH_TRANSFER: 'Transfer between branches', BRANCH_WASTE: 'Branch waste', BUDGET_SET: 'Budget set',
+  CATEGORY_ADDED: 'Expense category added', CATEGORY_CHANGED: 'Expense category changed', CHANGE_APPROVED: 'Change approved', CHANGE_REJECTED: 'Change rejected',
+  CHANGE_REQUESTED: 'Change requested', CHANGE_WITHDRAWN: 'Change request withdrawn', COMPANY_UPDATED: 'Company details changed', COST_CENTERS_IMPORTED: 'Cost centers imported',
+  COST_CENTER_CHANGED: 'Cost center changed', COST_CHANGED: 'Item costs changed', CUSTOMER_CREATED: 'Customer added', CUSTOMER_CREDIT: 'Credit note issued',
+  CUSTOMER_INVOICE: 'Customer invoice issued', CUSTOMER_INVOICE_CANCELLED: 'Customer invoice cancelled', CUSTOMER_RECEIPT: 'Money received from a customer',
+  CUSTOMER_RECEIPT_CANCELLED: 'Customer receipt cancelled', CUSTOMER_UPDATED: 'Customer changed', DOCUMENT_ADDED: 'Document attached', DOCUMENT_REMOVED: 'Document removed',
+  DRIVER_ADDED: 'Driver added', DRIVER_UPDATED: 'Driver changed', DUE_PAYMENT_ADDED: 'Due payment added', DUE_PAYMENT_CANCELLED: 'Due payment cancelled',
+  DUE_PAYMENT_CHANGED: 'Due payment changed', DUE_PAYMENT_PAID: 'Due payment paid', DUE_PAYMENT_RESTORED: 'Due payment restored', DUE_PAYMENT_REVERSED: 'Due payment reversed',
+  DUPLICATE_OVERRIDDEN: 'Invoice number recorded again', GL_ACCOUNT_CREATED: 'Account added to the chart', GL_ACCOUNT_UPDATED: 'Account in the chart changed', GL_EXPORTED: 'Books exported',
+  GL_MAPPING: 'Books account link changed', GL_SETTING: 'Books setting changed', INVOICE_CHANGED: 'Invoice changed', INVOICE_MATCHED: 'Invoice checked', INVOICE_RECORDED: 'Invoice recorded',
+  INVOICE_REMOVED: 'Invoice removed', INVOICE_UNMATCHED: 'Invoice check undone', ITEM_ADDED: 'Item added', ITEM_CHANGED: 'Item changed', ITEM_UNIT: 'Item unit changed',
+  JOURNAL_CREATED: 'Journal written', JOURNAL_POSTED: 'Journal posted', JOURNAL_RETURNED: 'Journal returned', JOURNAL_REVERSED: 'Journal reversed', JOURNAL_WITHDRAWN: 'Journal withdrawn',
+  MAINT_ASSET_ADDED: 'Maintenance asset added', MAINT_ASSET_UPDATED: 'Maintenance asset changed', MAINT_ASSIGNED: 'Maintenance job assigned', MAINT_BILL_CHECKED: 'Maintenance bill checked',
+  MAINT_BILL_UNCHECKED: 'Maintenance bill check undone', MAINT_CANCELLED: 'Maintenance job cancelled', MAINT_CLOSED: 'Maintenance job closed', MAINT_COST: 'Maintenance cost entered',
+  MAINT_DOC_ADDED: 'Maintenance document added', MAINT_DOC_RENEWED: 'Maintenance document renewed', MAINT_DOC_UPDATED: 'Maintenance document changed', MAINT_DONE: 'Maintenance work done',
+  MAINT_REJECTED: 'Maintenance request rejected', MAINT_REQUESTED: 'Maintenance requested', MAINT_SCHEDULED: 'Mandatory maintenance job raised',
+  MAINT_SCHEDULE_ADDED: 'Maintenance schedule added', MAINT_SCHEDULE_UPDATED: 'Maintenance schedule changed', MAINT_SENT_BACK: 'Maintenance job sent back',
+  MAINT_STARTED: 'Maintenance work started', MAINT_UPDATED: 'Maintenance job changed', ORDER_ACCEPTED: 'Order accepted', ORDER_REJECTED: 'Order rejected',
+  ORDER_REVISED: 'Accepted order changed', PAYMENT_APPROVED: 'Payment approved', PAYMENT_CANCELLED: 'Payment request withdrawn',
+  PAYMENT_OWNER_APPROVED: 'Payment approved by the administrator', PAYMENT_PAID: 'Payment made', PAYMENT_REJECTED: 'Payment returned to accounts', PAYMENT_REQUESTED: 'Payment requested',
+  PERIOD_LOCKED: 'Month closed', PERIOD_UNLOCKED: 'Month reopened', PETTY_BOX_CREATED: 'Petty cash box added', PETTY_BOX_UPDATED: 'Petty cash box changed',
+  PETTY_CANCELLED: 'Petty cash entry cancelled', PETTY_POSTED: 'Petty cash entry posted', PETTY_RETURNED: 'Petty cash entry returned', PETTY_SENT: 'Petty cash entry sent to accounts',
+  PO_APPROVED: 'Purchase order approved', PO_CANCELLED: 'Purchase order cancelled', PO_CLOSED: 'Purchase order closed', PO_PLACED: 'Purchase order raised',
+  PO_RECEIVED: 'Purchase order received', PO_REJECTED: 'Purchase order rejected', PO_SENT: 'Purchase order sent to the supplier', PRODUCTION: 'Production recorded',
+  RECEIPT_PRICED: 'Delivery prices changed', RECIPE_CHANGED: 'Recipe changed', RECURRING_ADDED: 'Recurring payment added', RECURRING_APPROVED: 'Recurring payment approved',
+  RECURRING_CHANGED: 'Recurring payment changed', RECURRING_OFF: 'Recurring payment switched off', RECURRING_ON: 'Recurring payment switched on', REORDER_LEVEL: 'Reorder level changed',
+  SETTINGS_CHANGED: 'Settings changed', STOCK_COUNT: 'Stock count', SUPPLIER_ADDED: 'Supplier added', SUPPLIER_RECEIPT: 'Delivery received', SUPPLIER_RETURN: 'Return to supplier',
+  SUPPLIER_UPDATED: 'Supplier changed', TASK_CANCELLED: 'Driver task cancelled', TASK_CREATED: 'Driver task assigned', TEAM_ADDED: 'Team added', TEAM_CHANGED: 'Team changed',
+  TECHNICIAN_ADDED: 'Technician added', TECHNICIAN_UPDATED: 'Technician changed', USER_ADDED: 'User added', USER_CHANGED: 'User changed', USER_PASSWORD_RESET: 'Temporary password issued',
+  VAT_CANCELLED: 'VAT return cancelled', VAT_FILED: 'VAT return filed', VAT_PAID: 'VAT paid', VAT_SETTING: 'VAT return period changed', WHATSAPP_SETTINGS: 'WhatsApp settings changed',
+  WRITE_OFF: 'Write-off',
+};
+const ACTION_LABEL = (a) => ACTION_NAME[a] || a.toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 // Full old → new values kept with a change (e.g. a supplier's IBAN), under the one-line summary.
 const changeVal = (v) => (v === null || v === undefined || v === '' ? '—' : Array.isArray(v) ? (v.map(acctLabel).join('; ') || '—') : String(v));
 function changeLines(details) {

@@ -1142,7 +1142,7 @@ CREATE TABLE IF NOT EXISTS gl_lines (
   warehouse_id INTEGER REFERENCES warehouses(id),
   cost_center_id INTEGER REFERENCES cost_centers(id),
   party TEXT,                                  -- S:supplier, C:customer, R:recurring payee
-  vat_box TEXT,                                -- on a VAT line: SALES / PURCHASES, with base_h the amount the VAT is on
+  vat_box TEXT,                                -- on a VAT line: SALES / SALES_ZERO (0% lines of a mixed sales invoice) / PURCHASES, with base_h the amount the VAT is on
   base_h INTEGER,
   memo TEXT
 );

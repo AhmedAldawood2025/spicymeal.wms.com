@@ -559,8 +559,14 @@ function runSync(db, t) {
     const have = stored.get(src) || [];
     const frozen = have.filter((r) => isLocked(r.entry_date)), open = have.filter((r) => !isLocked(r.entry_date));
     let target = null;
+    // What cannot go in a closed month goes on an open day: today, or the open day it was already booked on (so it does not
+    // move to a new day each time the books are rebuilt, and out of a month that has been reported on).
+    const openDay = () => open[0]?.entry_date ?? fixDate(t, locked);
     if (!frozen.length) {
-      if (want) target = { date: want.date, lines: want.lines, ref: want.ref, memo: want.memo, seq: open[0]?.seq ?? 0 };
+      // a record dated in a closed month that is not in the books yet (e.g. a payment recorded late) goes on an open day
+      if (want) target = isLocked(want.date)
+        ? { date: openDay(), lines: want.lines, ref: want.ref, memo: `${want.memo} (dated ${want.date}, in a month already closed)`, seq: open[0]?.seq ?? 0 }
+        : { date: want.date, lines: want.lines, ref: want.ref, memo: want.memo, seq: open[0]?.seq ?? 0 };
     } else {
       // something of this record is in a closed month: never touched. Only what changed since is booked, on an open day.
       const wl = want ? linesHash(want.lines) : linesHash([]);
@@ -569,8 +575,7 @@ function runSync(db, t) {
         const f = []; for (const r of frozen) f.push(...linesOf.all(r.id));
         const rest = sumLines([...(want ? want.lines : []), ...f.map((l) => ({ ...l, v: -l.v, base: l.base == null ? null : -l.base }))]);
         if (rest.length) {
-          const openDay = want && !isLocked(want.date) ? want.date : fixDate(t, locked);
-          target = { date: openDay, lines: rest, ref: want ? want.ref : (have[0] && db.prepare('SELECT ref FROM gl_entries WHERE id=?').get(have[0].id).ref), seq: open[0]?.seq ?? Math.max(...have.map((r) => r.seq)) + 1,
+          target = { date: want && !isLocked(want.date) ? want.date : openDay(), lines: rest, ref: want ? want.ref : (have[0] && db.prepare('SELECT ref FROM gl_entries WHERE id=?').get(have[0].id).ref), seq: open[0]?.seq ?? Math.max(...have.map((r) => r.seq)) + 1,
             memo: `Correction: ${want ? want.memo : 'record removed'} (changed after its month was closed)` };
         }
       }

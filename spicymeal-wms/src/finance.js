@@ -673,6 +673,7 @@ function rejectRequest(db, user, prId, { reason }) {
 function markPaid(db, user, prId, { paid_date, payment_ref, paid_from }) {
   cfoOnly(user);
   const d = paid_date ? reqDate(paid_date, 'payment date') : today();
+  if (d > today()) throw bad('The payment date cannot be in the future');
   const ref = str(payment_ref, 80);
   if (!ref) throw bad('Enter the payment / transfer reference');
   const from = str(paid_from, 120);

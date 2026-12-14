@@ -963,7 +963,7 @@ function ManagerReview(main, o) {
     <div class="tbl-wrap"><table class="t"><thead><tr><th>Code</th><th>Item</th><th class="num">Available</th><th class="num">Requested</th><th class="num">Accepted</th><th class="num">Stock after</th><th></th></tr></thead>
     <tbody>${o.lines.map((l) => `<tr data-id="${l.item_id}"><td class="code">${esc(l.item_code)}</td><td>${itemCell(l)}</td>
       <td class="num">${n0(avail(l))}</td><td class="num">${n0(l.requested_quantity)}</td>
-      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" value="${val.get(l.item_id)}" aria-label="Accepted ${esc(l.item_name)}"></td>
+      <td class="num"><input class="qty" inputmode="numeric" pattern="[0-9]*" value="${val.get(l.item_id)}" aria-label="Accepted quantity: ${esc(l.item_name)}"></td>
       <td class="num after"></td><td><button class="btn sm ghost zero" title="Don't send this item">Remove</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td></td><td>Total</td><td></td><td class="num">${n0(o.totals.requested)}</td><td class="num" id="acc-total"></td><td></td><td></td></tr></tfoot></table></div></div>
     <div class="actionbar"><div class="grow" id="bar-msg"></div>
@@ -982,7 +982,7 @@ function ManagerReview(main, o) {
       $('.after', tr).textContent = n0(after);
       $('.after', tr).className = 'num after ' + (after < 0 ? 'neg' : '');
       if (after >= 0 && l.reorder_level !== null && l.reorder_level !== undefined && after <= l.reorder_level) {
-        $('.after', tr).innerHTML = `${n0(after)} <span class="badge b-REORDER" title="Reorder level ${l.reorder_level}">Reorder</span>`;
+        $('.after', tr).innerHTML = `${n0(after)} <span class="badge b-REORDER" title="Reorder level: ${l.reorder_level}">Reorder</span>`;
       }
       inp.classList.toggle('err', !okNum);
       tr.classList.toggle('flag', okNum && after < 0);
@@ -1512,7 +1512,7 @@ async function SupplierReceiving(main) {
     <div class="card"><div class="card-b filters">
       <label class="f grow">Supplier<input class="input" id="sup" list="sup-dl" placeholder="e.g. ABC Food" autocomplete="off"></label>
       <datalist id="sup-dl">${suppliers.map((s) => `<option value="${esc(s.supplier_name)}">`).join('')}</datalist>
-      <label class="f">Date received<input class="input" type="date" id="rdate" value="${state.me.today}"></label>
+      <label class="f">Date received<input class="input" type="date" id="rdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f">Supplier invoice no.<input class="input" id="rinv" placeholder="If you have it"></label>
     </div>
     ${itemPicker(list)}
@@ -1581,7 +1581,7 @@ async function Production(main) {
   main.innerHTML = head('Production', 'Record raw chicken used and the cuts produced — stock updates on confirm') + `<div class="stack">
     ${itemPicker(list)}
     <div class="card"><div class="card-b filters">
-      <label class="f">Production date<input class="input" type="date" id="pdate" value="${state.me.today}"></label>
+      <label class="f">Production date<input class="input" type="date" id="pdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f grow">Note (optional)<input class="input" id="pnote" placeholder="e.g. Morning cut — batch 1"></label>
       <label class="f">Expiry date of what is produced (optional)<input class="input" type="date" id="pexpiry" min="${state.me.today}"></label></div></div>
     <div class="grid2">
@@ -1741,7 +1741,7 @@ async function StockCount(main) {
   const todays = new Set(sugg.map((x) => x.item_id)); let onlyTodays = false;
   main.innerHTML = head('Stock Count', 'Enter physical counts — adjustments are posted only when you confirm') + `<div class="stack">
     <div class="card"><div class="card-b filters">
-      <label class="f">Count date<input class="input" type="date" id="cdate" value="${state.me.today}"></label>
+      <label class="f">Count date<input class="input" type="date" id="cdate" value="${state.me.today}" max="${state.me.today}"></label>
       <label class="f grow">Reason (required)<input class="input" id="reason" list="reasons" placeholder="e.g. Monthly count"></label>
       <datalist id="reasons"><option value="Monthly count"><option value="Weekly count"><option value="Opening balance"><option value="Damaged goods"><option value="Expired goods"><option value="Correction"></datalist>
     </div>

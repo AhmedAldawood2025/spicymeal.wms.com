@@ -257,7 +257,7 @@ async function GLEntry(main, { id }) {
       <div class="muted">${e.locked ? '<span class="badge b-RECEIVED">Closed month — never changes</span>' : e.kind === 'AUTO' ? '<span>Kept up to date from the record it came from.</span>' : '<span>Posted by the CFO. It is changed only by a reversing journal.</span>'}${e.seq ? ' <span class="badge b-SUBMITTED">Correction of a closed month</span>' : ''}</div></div>
     <div class="card"><div class="tbl-wrap"><table class="t"><thead><tr><th>Account</th><th>Branch</th><th>Detail</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead><tbody>
       ${e.lines.map((l) => `<tr><td>${accLink({ ...l, account_id: l.account_id }, firstOfMonth(e.entry_date), e.entry_date)}</td><td data-noi18n>${esc(l.branch_name || l.warehouse_name || '')}${l.cc_code ? ` <span class="muted">${esc(l.cc_code)}</span>` : ''}</td>
-        <td data-noi18n>${esc([l.party_name, l.memo, l.vat_box ? `${l.vat_box === 'SALES' ? tr('VAT on sales') : tr('VAT on purchases')}: ${sar(Math.abs(l.base_h || 0))}` : ''].filter(Boolean).join(' · '))}</td><td class="num">${l.amount_h > 0 ? amt(l.amount_h) : ''}</td><td class="num">${l.amount_h < 0 ? amt(-l.amount_h) : ''}</td></tr>`).join('')}
+        <td data-noi18n>${esc([l.party_name, l.memo, l.vat_box ? `${tr(l.vat_box === 'PURCHASES' ? 'VAT on purchases' : l.vat_box === 'SALES_ZERO' ? 'Zero-rated sales' : 'VAT on sales')}: ${sar(Math.abs(l.base_h || 0))}` : ''].filter(Boolean).join(' · '))}</td><td class="num">${l.amount_h > 0 ? amt(l.amount_h) : ''}</td><td class="num">${l.amount_h < 0 ? amt(-l.amount_h) : ''}</td></tr>`).join('')}
       <tr class="total"><td colspan="3"><b>Total</b></td><td class="num"><b>${amt(dr)}</b></td><td class="num"><b>${amt(dr)}</b></td></tr></tbody></table></div></div></div>`;
   wireExport(main, '', () => []);
 }
@@ -280,7 +280,7 @@ async function JournalEditor(main, _p, q) {
   const t = state.me.today;
   const lineRow = (l = {}) => `<tr><td><select class="input" name="account_id" required data-noi18n>${accOptions(o.accounts, l.account_id, () => true, 'Choose an account')}</select></td>
     <td><input class="input num" name="debit" inputmode="decimal" value="${esc(l.debit || '')}" placeholder="0.00"></td><td><input class="input num" name="credit" inputmode="decimal" value="${esc(l.credit || '')}" placeholder="0.00"></td>
-    <td><select class="input" name="branch_id" data-noi18n>${branchOptions(o.branches, l.branch_id, 'No branch')}</select></td><td><input class="input" name="memo" maxlength="200" value="${esc(l.memo || '')}"></td>
+    <td><select class="input" name="branch_id" data-noi18n>${branchOptions(o.branches, l.branch_id, 'No branch')}</select></td><td><input class="input" name="note" maxlength="200" value="${esc(l.memo || '')}"></td>
     <td><button type="button" class="btn sm" data-del aria-label="Remove line">${icon('x')}</button></td></tr>`;
   main.innerHTML = head('New journal', isCfo() ? 'Your journal is posted as soon as you save it' : 'It goes to the CFO to post') + `<form class="stack" id="jv">
     <div class="card card-b"><div class="form-grid">
@@ -303,7 +303,7 @@ async function JournalEditor(main, _p, q) {
   $('#jv', main).onsubmit = (e) => {
     e.preventDefault();
     const f = e.target;
-    const lines = $$('tr', body).map((row) => ({ account_id: $('[name=account_id]', row).value, debit: $('[name=debit]', row).value.trim(), credit: $('[name=credit]', row).value.trim(), branch_id: $('[name=branch_id]', row).value || null, memo: $('[name=memo]', row).value.trim() }))
+    const lines = $$('tr', body).map((row) => ({ account_id: $('[name=account_id]', row).value, debit: $('[name=debit]', row).value.trim(), credit: $('[name=credit]', row).value.trim(), branch_id: $('[name=branch_id]', row).value || null, memo: $('[name=note]', row).value.trim() }))
       .filter((l) => l.account_id || l.debit || l.credit);
     busy($('#jv-save', main), async () => {
       const j = await api('POST', '/api/gl/journals', { date: f.date.value, kind: f.kind.value, memo: f.memo.value, lines });

@@ -311,7 +311,7 @@ async function VatReturn(main, _p, q) {
     { name: 'Details', header: ['Date', 'Reference', 'Side', 'What', 'Amount', 'VAT'], rows: r.docs.map((d) => [d.date, d.ref || '', d.side, d.memo || '', d.base_h == null ? '' : sarNum(d.base_h), sarNum(d.vat_h)]) }]);
   const bind = (sel, fn) => { const b = $(sel, main); if (b) b.onclick = fn; };
   bind('#vat-file', () => formModal({ title: 'Record the return as filed', note: `<div class="note"><span>Period</span> <b data-noi18n>${fmtDate(p.from)} – ${fmtDate(p.to)}</b>: <span>${f.net_h >= 0 ? 'VAT to pay' : 'VAT to reclaim'}</span> <b data-noi18n>${sar(Math.abs(f.net_h))}</b></div>`,
-    fields: [{ name: 'filed_date', label: 'Filed on', type: 'date', value: state.me.today, required: true }, { name: 'reference', label: 'ZATCA reference' }],
+    fields: [{ name: 'filed_date', label: 'Filed on', type: 'date', value: state.me.today, required: true, attrs: `min="${p.to}" max="${state.me.today}"` }, { name: 'reference', label: 'ZATCA reference' }],
     save: async (v) => { await api('POST', '/api/vat/returns', { ...v, from: p.from, to: p.to }); toast('Recorded'); router(); } }));
   bind('#vat-kind', () => formModal({ title: 'VAT returns are', fields: [{ name: 'kind', label: 'Period', value: p.kind, options: [['QUARTER', 'Quarterly'], ['MONTH', 'Monthly']] }], save: async (v) => { await api('PUT', '/api/vat/period', v); toast('Saved'); location.hash = '#/vat'; router(); } }));
   main.addEventListener('click', async (e) => {

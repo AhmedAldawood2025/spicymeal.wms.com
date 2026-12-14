@@ -31,6 +31,8 @@ function grams(v, field = 'weight') {
 
 function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; } // 2026-02-30 is not a date
 function reqDate(s, field = 'date') { if (!isDate(s)) throw bad(`Invalid ${field}`); return s; }
+// The date of something that has already happened (goods received, a count, production): today or earlier.
+function pastDate(s, field = 'date') { reqDate(s, field); if (s > today()) throw bad('The date cannot be in the future'); return s; }
 function qty(v, field = 'quantity') {
   if (v === '' || v === null || v === undefined) return 0;
   const n = Number(v);
@@ -637,9 +639,9 @@ function confirmReceiving(db, user, orderId, { lines, notes }) {
 // An expiry date can be given when goods are received or produced. Stock is not tracked lot by lot;
 // what is on the shelf is ESTIMATED by assuming the oldest stock leaves first, so today's stock is
 // made up of the lots that expire last.
-function expiryDate(v, from) {
+function expiryDate(v, from, fromName = 'the date received') {
   const d = reqDate(v, 'expiry date');
-  if (d < from) throw bad('The expiry date is before the date received');
+  if (d < from) throw bad(`The expiry date is before ${fromName}`);
   return d;
 }
 function addLot(db, { itemId, wh, sourceType, sourceId, date, expiry, quantity }) {
@@ -687,7 +689,7 @@ function listSuppliers(db) {
 function supplierReceipt(db, user, { supplier_id, supplier_name, date, lines, notes, invoice_no, override_reason }) {
   const name = String(supplier_name || '').trim().replace(/\s+/g, ' ');
   if (!supplier_id && !name) throw bad('Supplier name is required');
-  reqDate(date);
+  pastDate(date);
   const clean = new Map();
   const prices = new Map();
   const expiry = new Map();
@@ -762,7 +764,7 @@ function listReceipts(db, user, { from, to } = {}) {
 // ───────────────────────── stock count ─────────────────────────
 
 function confirmStockCount(db, user, { date, reason, lines }) {
-  reqDate(date);
+  pastDate(date);
   const why = String(reason || '').trim();
   if (!why) throw bad('A reason is required for the stock count');
   const input = new Map();
@@ -806,7 +808,7 @@ function listStockCounts(db, user) {
 // Raw material used goes out of stock (PRODUCTION_INPUT), cut/produced items come in (PRODUCTION_OUTPUT), in one step.
 function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   if (whOf(user) !== 2) throw new AppError(403, 'Only the factory manager records production');
-  reqDate(date);
+  pastDate(date);
   const collect = (list, field) => {
     const m = new Map();
     for (const l of arr(list, field)) {
@@ -823,7 +825,7 @@ function recordProduction(db, user, { date, notes, inputs = [], outputs }) {
   const weightOf = (list) => { const m = new Map(); for (const l of list) { const g = grams(l.weight_kg); if (g && qty(l.quantity) > 0) { const k = id(l.item_id, 'item'); m.set(k, (m.get(k) || 0) + g); } } return m; };
   const inW = weightOf(inputs), outW = weightOf(outputs);
   const outExpiry = new Map();
-  for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date));
+  for (const l of outputs) if (l.expiry_date && qty(l.quantity) > 0) outExpiry.set(id(l.item_id, 'item'), expiryDate(l.expiry_date, date, 'the production date'));
   const items = itemsById(db);
   for (const k of [...ins.keys(), ...outs.keys()]) {
     const it = items.get(k);

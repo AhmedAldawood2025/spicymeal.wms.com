@@ -222,9 +222,12 @@ function addReceipt(db, user, body) {
     let left = amount;
     const ins = db.prepare('INSERT INTO cust_allocations (receipt_id, invoice_id, amount_h) VALUES (?,?,?)');
     if (Array.isArray(body.allocations) && body.allocations.length) {
+      const seen = new Set();
       for (const x of body.allocations) {
         const inv = db.prepare("SELECT * FROM cust_invoices WHERE id=? AND customer_id=? AND kind='INVOICE' AND status='ISSUED'").get(id(x.invoice_id, 'invoice'), c.id);
         if (!inv) throw bad('Invoice not found for this customer');
+        if (seen.has(inv.id)) throw bad('The same invoice is listed twice — enter one amount for each invoice');
+        seen.add(inv.id);
         const a = money(x.amount, 'amount');
         if (!a) continue;
         if (a > open(inv).open_h) throw conflict(`More than is owed on ${inv.number}`);
@@ -321,9 +324,14 @@ function glEntries(ctx) {
   const { db } = ctx;
   for (const i of db.prepare("SELECT i.*, c.name AS customer_name FROM cust_invoices i JOIN customers c ON c.id=i.customer_id WHERE i.status='ISSUED'").all()) {
     const s = i.kind === 'INVOICE' ? 1 : -1;
+    // Lines at 0% are zero-rated sales. On an invoice that also has lines with VAT they get a VAT-return line of their own
+    // (SALES_ZERO), so the VAT return does not count them as standard-rated; an invoice wholly at 0% keeps one line with no VAT.
+    const zero = JSON.parse(i.lines || '[]').filter((l) => !l.vat_rate_bp).reduce((t, l) => t + (l.amount_h || 0), 0);
+    const mixed = zero > 0 && zero < i.subtotal_h;
     ctx.add({ source: `CI:${i.id}`, date: i.invoice_date, ref: i.number, memo: `${i.kind === 'INVOICE' ? 'Invoice' : 'Credit note'} ${i.number} — ${i.customer_name}${i.einvoice_no ? ` (e-invoice ${i.einvoice_no})` : ''}`,
       lines: [{ a: ctx.acc('AR'), v: s * i.total_h, p: `C:${i.customer_id}` }, { a: i.account_id, v: -s * i.subtotal_h, b: i.branch_id },
-        { a: ctx.acc('VAT_OUTPUT'), v: -s * i.vat_h, vb: 'SALES', base: s * i.subtotal_h }] });
+        { a: ctx.acc('VAT_OUTPUT'), v: -s * i.vat_h, vb: 'SALES', base: s * (mixed ? i.subtotal_h - zero : i.subtotal_h) },
+        ...(mixed ? [{ a: ctx.acc('VAT_OUTPUT'), v: 0, vb: 'SALES_ZERO', base: s * zero }] : [])] });
   }
   for (const r of db.prepare("SELECT r.*, c.name AS customer_name FROM cust_receipts r JOIN customers c ON c.id=r.customer_id WHERE r.status='POSTED'").all()) {
     ctx.add({ source: `CR:${r.id}`, date: r.receipt_date, ref: r.number, memo: `Money received from ${r.customer_name}${r.reference ? ` (ref ${r.reference})` : ''}`,
