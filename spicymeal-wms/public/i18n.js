@@ -2580,6 +2580,13 @@ const AR = {
   'The filing date cannot be before the period ends': 'لا يمكن أن يكون تاريخ التقديم قبل نهاية الفترة', 'The filing date cannot be in the future': 'لا يمكن أن يكون تاريخ التقديم في المستقبل',
   'Save & mark as checked': 'حفظ وتحديد كمُدققة', 'Supplier invoice number': 'رقم فاتورة المورد', 'Stop number': 'رقم التوقف', 'Barcode': 'الباركود', 'Number of labels': 'عدد الملصقات',
   'e.g. Pick up cups from ABC Food': 'مثال: استلام أكواب من ABC Food',
+  'Add at least one cost center': 'أضف مركز تكلفة واحدًا على الأقل',
+  'Record the invoice first — an estimate can be split only by percentage': 'سجّل الفاتورة أولًا — لا يمكن توزيع التقدير إلا بالنسب المئوية',
+  'Only a split by percentage can be kept for the coming periods': 'لا يُحتفظ للفترات القادمة إلا بالتوزيع بالنسب المئوية',
+  'This due payment already follows the recurring payment': 'هذه الدفعة المستحقة تتبع الدفعة المتكررة أصلًا', 'This recurring payment has no standing split': 'لا يوجد توزيع دائم لهذه الدفعة المتكررة',
+  'Entry not found — it may have been rebuilt; open it again from the list': 'القيد غير موجود — ربما أُعيد بناؤه؛ افتحه مرة أخرى من القائمة',
+  'Choose a period of at most 3 years': 'اختر فترة لا تزيد على 3 سنوات', 'Choose a period of at most 400 days': 'اختر فترة لا تزيد على 400 يوم',
+  'Too many lines (500 at most)': 'عدد الأسطر كبير جدًا (500 كحد أقصى)', 'Invalid payee': 'جهة الدفع غير صالحة', 'Unknown budget area': 'مجال الميزانية غير معروف', 'Invalid date': 'تاريخ غير صالح',
 };
 
 // Patterns with a variable part (item names etc.)
