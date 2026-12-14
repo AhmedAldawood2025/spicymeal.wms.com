@@ -1,13 +1,14 @@
 # Tour video
 
-The script follows the v28 screens (application launcher, top bar, tabs; light only). The video file made earlier
-shows the older look: record again to get one of the new look.
+Records the tour of SpicyMeal ERP in the v28 look (applications on the home page, top bar, tabs; light only):
+about 4¾ minutes in all — 3 minutes in English on a desktop, a driver on a phone, then 1¼ minutes in Arabic —
+with captions on screen and no sound. The mouse goes from screen to screen the way a person does: the card on the
+home page or the application menu in the top bar, then the tab. The video file itself is not kept in the repository.
 
-Records the five-minute tour of SpicyMeal ERP: about 3½ minutes in English (desktop, then a driver on a phone)
-and 1½ minutes in Arabic, with captions on screen and no sound.
-
-- **Demo data only.** Run it on a *copy* of a demo database (`npm run demo` on an empty database). Everything shown is
-  marked TEST. The script refuses to open anything inside `data/`.
+- **Record on the day the demo database is made.** The demo's "today" is the day it was created; a day later the
+  daily screens (orders, routes) are empty and the table scenes have nothing to show.
+- **Demo data only.** Run it on a *copy* of a demo database (`DB_FILE=demo.db DEMO_LOGIN=1 npm run demo` on a new
+  file). Everything shown is marked TEST. The script refuses to open anything inside `data/`.
 - **The demo password** is passed in `DEMO_PW`; it is never written in these files.
 - Needs Playwright with Chromium and ffmpeg on the computer that records. Neither is part of the system.
 
