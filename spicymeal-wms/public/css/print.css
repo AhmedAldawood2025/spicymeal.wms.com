@@ -4,6 +4,9 @@
   :root { --bg: #fff; --panel: #fff; --panel-2: #fff; --sunk: #f3f1ee; --head: #f3f1ee; --line: #bbb; --line-2: #999; --ink: #000; --ink-2: #222; --ink-3: #555; }
   html, body { background: #fff !important; color: #000; }
   body { background-image: none !important; }
+  body::before, .intro, .ph-gem { display: none !important; }
+  .ph-t { min-height: 0; padding-inline-start: 0; }
+  .tile, .card, .app-card { box-shadow: none !important; transform: none !important; }
 
   /* the frame and everything that only makes sense on a screen */
   .hud, .rail, .pop-menu, .skip, .no-print, #toasts, .actionbar, .peek-bar, .help-bg, .quick-bg, .me-menu, .bell-panel, .pop-notice, .modal-bye, .tt-pill, .scan-back, .updated { display: none !important; }

@@ -9,19 +9,19 @@
      a code that copies itself (.tt-copy); the "Nothing matches" row (tr.tt-none);
      and, on a phone, a wide table as a list of cards (table.tt-cards).
    The look of the table itself (cells, lines, hover) is in components.css.
-   Light only. Table chrome is neutral — ink for what is switched on, hairlines and light greys for the
-   rest; the brand red is not used here. Logical properties, so Arabic mirrors by itself. Motion is
+   Light only. The chrome is quiet: a switched-on tool is a plate of onyx with an edge of gold; crimson
+   marks what is sorted and what is counted; gold marks what is picked or ticked. Logical properties, so Arabic mirrors by itself. Motion is
    opacity and transform only, 120–180 ms, and is switched off for people who asked for less motion. */
 
 /* ───────── the tool bar ───────── */
-.tt { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--panel); scroll-margin-top: calc(var(--hud-h) + var(--rail-h) + var(--sp-2)); }
+.tt { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); background: var(--satin) #fff; scroll-margin-top: calc(var(--hud-h) + var(--rail-h) + var(--sp-2)); }
 .stack > .tt, .tt:first-child { border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); }
 .tt > .grow { flex: 1 1 0; min-width: 0; }
 @media (min-width: 641px) { .tt.tt-phone { display: none; } } /* a bar that is only there to sort the cards of a phone */
 
 .tt-find { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 0; max-width: 340px; }
 .tt-find svg { position: absolute; inset-inline-start: 10px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.tt-find .input { width: 100%; height: 32px; padding-inline: 33px 10px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--sunk); color: var(--ink); font-size: var(--t-sm); }
+.tt-find .input { width: 100%; height: 32px; padding-inline: 33px 12px; border: 1px solid transparent; border-radius: var(--r-full); background: var(--sunk); color: var(--ink); font-size: var(--t-sm); box-shadow: inset 0 1px 2px rgba(52, 38, 22, .12); }
 .tt-find .input::placeholder { color: var(--ink-3); }
 .tt-find .input:hover { border-color: var(--line-2); }
 .tt-find .input:focus { background: var(--panel); }
@@ -33,10 +33,10 @@
 .tt .tt-b { position: relative; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--r-md); color: var(--ink-2); font-size: var(--t-sm); }
 .tt .tt-b svg { flex: none; width: 15px; height: 15px; }
 .tt .tt-b:hover { color: var(--ink); }
-.tt .btn.tt-b[aria-pressed="true"], .tt .btn.tt-b[aria-pressed="true"]:hover { border-color: var(--ink); background: var(--ink); color: #fff; }
+.tt .btn.tt-b[aria-pressed="true"], .tt .btn.tt-b[aria-pressed="true"]:hover { border-color: transparent; background: var(--onyx); color: var(--on-onyx); box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .5), inset 0 1px 0 rgba(255, 255, 255, .14), var(--sh-sm); }
 .tt .btn.tt-b[aria-expanded="true"] { border-color: var(--line-3); background: var(--sunk); color: var(--ink); }
 .tt .tt-b:focus-visible, .tt-bulk .btn:focus-visible, .tt-pager .btn:focus-visible, .tt-menu-all:focus-visible, .tt-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.tt-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); background: var(--ink); color: #fff; font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.tt-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); background: var(--lacquer); color: #fff; font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* Sort by: only on a phone, where the headings of a card table are not shown */
 .tt-sort { position: relative; display: none; align-items: center; min-width: 0; }
@@ -45,20 +45,20 @@
 
 /* the Columns menu */
 .tt-pop { position: relative; display: inline-flex; }
-.tt-menu { position: absolute; z-index: 30; inset-block-start: calc(100% + 6px); inset-inline-end: 0; display: flex; flex-direction: column; gap: 1px; min-width: 220px; max-width: min(320px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-lg); animation: ttRise var(--dur-2) var(--ease-out); }
+.tt-menu { position: absolute; z-index: 30; inset-block-start: calc(100% + 6px); inset-inline-end: 0; display: flex; flex-direction: column; gap: 1px; min-width: 220px; max-width: min(320px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow-y: auto; padding: 6px; border: 0; border-radius: var(--r-lg); background: var(--gold-edge) top center / 70% 1px no-repeat, var(--satin) #fff; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--edge), var(--sh-lg); animation: ttRise var(--dur-2) var(--ease-out); }
 .tt-menu-h { padding: 6px 8px 4px; color: var(--ink-3); font-size: var(--t-xs); font-weight: 600; }
 .tt-opt { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 8px; border-radius: var(--r-md); color: var(--ink); font-size: var(--t-sm); font-weight: 400; cursor: pointer; }
-.tt-opt:hover { background: var(--sunk); }
+.tt-opt:hover { background: var(--gold-tint); }
 .tt-opt:has(input:disabled) { color: var(--ink-3); cursor: default; }
 .tt-opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-.tt-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: inherit; }
+.tt-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: inherit; }
 .tt-opt input:focus-visible { outline: none; }
 .tt-opt span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tt-menu-all { margin-top: 4px; padding: 9px 8px 5px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink-2); font-size: var(--t-sm); font-weight: 500; text-align: start; cursor: pointer; }
 .tt-menu-all:hover { color: var(--ink); }
 
 /* Select: the bar that says how many rows are ticked */
-.tt-bulk { display: flex; align-items: center; flex-wrap: wrap; flex: 1 0 100%; gap: var(--sp-2); padding-block: 6px; padding-inline: 12px 6px; border-radius: var(--r-md); background: var(--sunk); animation: ttRise var(--dur-2) var(--ease-out); }
+.tt-bulk { display: flex; align-items: center; flex-wrap: wrap; flex: 1 0 100%; gap: var(--sp-2); padding-block: 6px; padding-inline: 12px 6px; border-radius: var(--r-md); background: var(--gold-tint); box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .4); animation: ttRise var(--dur-2) var(--ease-out); }
 .tt-bulk > .grow { flex: 1 1 0; min-width: 0; }
 .tt-bulk-n { color: var(--ink); font-size: var(--t-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tt-bulk .btn { height: 28px; border-radius: var(--r-md); font-size: var(--t-sm); }
@@ -70,21 +70,21 @@
    pointing up for A–Z / smallest first. With several columns sorted, data-ord puts 1, 2, 3 beside it.
    The chevron is cut out of an ink square with a mask, so it takes its colour from the token. */
 .t th.tt-s { cursor: pointer; user-select: none; -webkit-user-select: none; transition: none; }
-.t th.tt-s:hover { background: var(--sunk); color: var(--ink); }
+.t th.tt-s:hover { background: linear-gradient(180deg, #fbf5e6, #f1e7d2); color: var(--ink); }
 .t th.tt-s:is([aria-sort="ascending"], [aria-sort="descending"]) { color: var(--ink); }
 .t th.tt-s:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .t th.tt-s::after {
   --tt-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   content: attr(data-ord); display: inline-block; box-sizing: content-box; width: auto; min-width: 0; height: 12px; margin-inline-start: 4px; padding-inline-start: 11px;
-  color: var(--ink); font-size: 10px; font-weight: 600; line-height: 12px; font-variant-numeric: tabular-nums; vertical-align: -1px;
-  background: linear-gradient(var(--ink), var(--ink)) 0 0 / 10px 100% no-repeat;
+  color: var(--accent); font-size: 10px; font-weight: 600; line-height: 12px; font-variant-numeric: tabular-nums; vertical-align: -1px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 0 / 10px 100% no-repeat;
   -webkit-mask: var(--tt-chev) 0 50% / 10px 10px no-repeat, linear-gradient(#000, #000) 11px 0 / 100% 100% no-repeat;
   mask: var(--tt-chev) 0 50% / 10px 10px no-repeat, linear-gradient(#000, #000) 11px 0 / 100% 100% no-repeat;
   opacity: 0; transition: opacity var(--dur-1) var(--ease-out);
 }
 .t th.tt-s:hover::after { opacity: .35; }
-.t th.tt-s[aria-sort="descending"]::after { content: attr(data-ord); color: var(--ink); opacity: 1; }
-.t th.tt-s[aria-sort="ascending"]::after { --tt-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); content: attr(data-ord); color: var(--ink); opacity: 1; }
+.t th.tt-s[aria-sort="descending"]::after { content: attr(data-ord); color: var(--accent); opacity: 1; }
+.t th.tt-s[aria-sort="ascending"]::after { --tt-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E"); content: attr(data-ord); color: var(--accent); opacity: 1; }
 [dir="rtl"] .t th.tt-s::after { background-position: 100% 0; -webkit-mask-position: 100% 50%, -11px 0; mask-position: 100% 50%, -11px 0; }
 
 /* ───────── rows and cells ───────── */
@@ -100,17 +100,19 @@ table.tt-finding tr.total, table.tt-finding tfoot { display: none; } /* totals w
 
 /* Select: the tick box column */
 .t .tt-selc { width: 1%; padding-inline: var(--cell-x) 0; text-align: center; cursor: pointer; }
-.t .tt-selc input { display: block; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
-.t.tt-sel tbody tr.tt-on:not(.cat):not(.sec) > td { background: var(--sunk); }
+.t .tt-selc input { display: block; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.t.tt-sel tbody tr.tt-on:not(.cat):not(.sec) > td { background: var(--gold-tint); }
+.t.tt-sel tbody tr.tt-on:not(.cat):not(.sec) > td:first-child { box-shadow: inset 3px 0 0 var(--p-gold-400); }
+[dir="rtl"] .t.tt-sel tbody tr.tt-on:not(.cat):not(.sec) > td:first-child { box-shadow: inset -3px 0 0 var(--p-gold-400); }
 
 /* Add up */
 body.tt-adding .t td.tt-n, body.tt-adding .t thead th { cursor: cell; }
-body.tt-adding .t td.tt-n:hover { box-shadow: inset 0 0 0 2px var(--line-3); }
-.t td.tt-pk { background: var(--sunk) !important; box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
-.tt-pill { position: fixed; z-index: 55; inset-block-end: calc(18px + env(safe-area-inset-bottom, 0px)); inset-inline: 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; padding-block: 8px; padding-inline: 16px 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-lg); transform: none; animation: ttRise var(--dur-2) var(--ease-out); }
+body.tt-adding .t td.tt-n:hover { box-shadow: inset 0 0 0 2px rgba(212, 175, 55, .6); }
+.t td.tt-pk { background: var(--gold-tint) !important; box-shadow: inset 0 0 0 2px var(--p-gold-500); color: var(--ink); }
+.tt-pill { position: fixed; z-index: 55; inset-block-end: calc(18px + env(safe-area-inset-bottom, 0px)); inset-inline: 0; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; padding-block: 8px; padding-inline: 16px 8px; border: 0; border-radius: var(--r-xl); background: var(--gold-edge) top center / 70% 1px no-repeat, var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--edge), var(--sh-xl); transform: none; animation: ttRise var(--dur-2) var(--ease-out); }
 .tt-pill.out { animation: ttSink var(--dur-2) var(--ease-out) forwards; }
 .tt-pill-n { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: var(--t-sm); }
-.tt-pill-n svg { flex: none; width: 16px; height: 16px; color: var(--ink); }
+.tt-pill-n svg { flex: none; width: 16px; height: 16px; color: var(--gold); }
 .tt-pill-v { display: inline-flex; flex-direction: column; line-height: 1.1; }
 .tt-pill-v small { color: var(--ink-3); font-size: var(--t-2xs); font-weight: 500; }
 .tt-pill-v b { direction: ltr; unicode-bidi: isolate; font-size: var(--t-md); font-variant-numeric: tabular-nums; }
@@ -120,7 +122,7 @@ body.tt-adding .t td.tt-n:hover { box-shadow: inset 0 0 0 2px var(--line-3); }
 
 /* a code that copies itself with a click */
 .tt-copy { border-radius: var(--r-xs); cursor: copy; transition: none; }
-.tt-copy:hover { background: var(--sunk); }
+.tt-copy:hover { background: var(--gold-tint); }
 .tt-copy.flash { animation: ttBlink var(--dur-2) var(--ease-out); }
 
 /* ───────── the pager under a long table ───────── */

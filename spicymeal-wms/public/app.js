@@ -241,7 +241,7 @@ async function router(quiet) {
   window.scrollTo(0, 0);
   if (main?.isConnected) {
     // the glide already brought the finished screen in; when the screen came later, its parts rise in as before
-    if (!covered) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 500); }
+    if (!covered) { main.classList.add('enter'); setTimeout(() => main.classList.remove('enter'), 900); }
     countUp(main);
   }
   helpSync();
@@ -463,6 +463,7 @@ async function liveCheck() {
 // keyboard users: the first Tab on any screen offers a jump past the bar and the tabs
 document.addEventListener('click', (e) => { if (e.target.closest('#skip')) $('#main')?.focus(); });
 function stampUpdated(main) {
+  pageJewel(main);
   const h = main.querySelector('.page-head');
   if (!h || main.querySelector('.updated')) return;
   const el = document.createElement('div');
@@ -686,7 +687,7 @@ function renderShell(path) {
     $('#app').innerHTML = `<div class="shell">
       <button type="button" class="skip" id="skip">Skip to content</button>
       <header class="hud" id="hud">
-        <a class="hud-logo" href="#/panel" title="All applications" aria-label="All applications"><img src="/logo.png" alt=""><span class="hud-word" data-noi18n>SpicyMeal<small>ERP</small></span></a>
+        <a class="hud-logo" href="#/panel" title="All applications" aria-label="All applications"><span class="hud-mark"><img src="/logo.png" alt=""></span><span class="hud-word" data-noi18n>SpicyMeal<small>ERP</small></span></a>
         <button type="button" class="hud-app" id="app-btn" aria-haspopup="menu" aria-expanded="false" title="Change application" hidden></button>
         <nav class="hud-crumb" id="crumb" aria-label="Where you are"></nav>
         <span class="grow"></span>
@@ -700,12 +701,13 @@ function renderShell(path) {
       <nav class="rail" id="nav" aria-label="Screens of this application" hidden></nav>
       <main class="main" id="main" tabindex="-1"></main>
     </div>`;
-    const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; cm.reorder = null; location.hash = ''; renderLogin(); };
+    const out = async () => { clearInterval(cm.timer); await api('POST', '/api/logout', {}).catch(() => {}); state.me = null; state.items = null; state.sources = null; state.mmeta = null; cm.reorder = null; location.hash = ''; window.fxIntroReset?.(); renderLogin(); };
     $('#logout').onclick = out;
     $('#me-btn').onclick = (e) => { e.stopPropagation(); meMenu(); };
     $('#app-btn').onclick = () => appMenu();
     commsShell();
     helpButtons();
+    window.fxIntro?.(); // the opening: once after signing in (fx.js)
   }
   const cur = onPanel ? null : nav.find((n) => isOn(n[0]));
   const app = cur ? appOf(me, cur[0]) : null;
@@ -721,7 +723,7 @@ function renderShell(path) {
 function renderLogin() {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art">
-      <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
+      <span class="login-medal"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo"></span>
       <div><h1><span>SpicyMeal</span><br>ERP System</h1></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="lf" autocomplete="on">
@@ -752,7 +754,7 @@ function renderLogin() {
 function renderFirstPassword() {
   $('#app').innerHTML = `<div class="login">
     <div class="login-art">
-      <img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
+      <span class="login-medal"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo"></span>
       <div><h1><span>SpicyMeal</span><br>ERP System</h1><p>Welcome, ${esc(state.me.name)}. You signed in with a temporary password. Choose your own to continue.</p></div>
     </div>
     <div class="login-form">${langSwitch()}<form id="fp" autocomplete="on">
@@ -855,7 +857,7 @@ async function reloadKeeping(except) {
 // The server could not be reached at start: say so plainly (not a sign-in page), with a button to try again.
 function renderOffline(retry) {
   $('#app').innerHTML = `<div class="login">
-    <div class="login-art"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo">
+    <div class="login-art"><span class="login-medal"><img class="login-logo" src="/logo.png" alt="SpicyMeal logo"></span>
       <div><h1><span>SpicyMeal</span><br>ERP System</h1></div></div>
     <div class="login-form"><div class="stack">
       <div><h2 style="margin:0 0 4px">Can't reach the SpicyMeal server</h2><div class="muted">Check the internet or Wi-Fi connection, then try again. Nothing you saved before is lost.</div></div>

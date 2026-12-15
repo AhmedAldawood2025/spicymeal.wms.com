@@ -326,7 +326,18 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
   the top bar; what does not fit is under **More**, and Finance has a button to change section. The name of
   the open application in the top bar is a menu of all applications; the logo brings you back to Home. The
   same three parts are used on a computer, a tablet and a phone. There is no side menu and no drawer.
-* **Light colours only** — one light look, in the brand's red, white, black and a little metallic gold.
+* **Light colours only, with depth** — one light look in the brand's colours: a warm ivory page, satin-white
+  cards with a line of gold light on their top edge, a black top bar, and deep red "lacquer" for the one main
+  button of a screen, the open tab and the Home stage. Gold is drawn as metal (a lit edge, a ring, a figure),
+  never as a flat yellow block. There is no dark mode and no switch.
+* **A colour for every application** — each application has its own jewel (a small raised icon tile). You see
+  the same jewel on Home, in the top bar, in the applications menu and beside every page title.
+* **Home has depth** — with a mouse, the application cards lean toward the pointer, their icon lifts and a gold
+  light follows the edge; the logo medal on the red stage shifts a little as you move. The first number tile of
+  a dashboard is black with its figure in gold. On a phone or tablet nothing tilts and nothing depends on
+  hovering. The first time you sign in, a short red curtain with the logo lifts (about a second, once).
+* **Buttons answer you** — the main button shows a moving band of light while it saves, a gold ring when the
+  save worked and a short shake when it was refused. Charts draw themselves once when they appear.
 * **Go to…** (Ctrl K / ⌘ K) — type a few letters to jump to any screen of your menu, start a request, change
   the language, or open Help.
 * **Smooth changes** — screens glide into each other: forward when you open something (a list → one item),

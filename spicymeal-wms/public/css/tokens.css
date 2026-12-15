@@ -1,10 +1,12 @@
-/* SpicyMeal ERP — design tokens (v28, "premium enterprise, SpicyMeal identity").
-   Light only: there is no dark set and no switch. White pages, very light neutral surfaces, charcoal
-   type, the red of the SpicyMeal logo for the one main action and the open tab, and a metallic gold
-   used sparingly (favourites, a hairline here and there). Everything else is neutral.
+/* SpicyMeal ERP — design tokens (v29, "crimson lacquer and champagne gold").
+   Light only: there is no dark set and no switch. The page is warm ivory lit from above; cards are satin
+   white and float over it; the top bar is onyx; the main action, the open tab and the launcher's stage
+   are crimson lacquer; gold is a metal (several stops with highlights — never one flat yellow) and is used
+   for edges, rings, favourites and the numbers on dark surfaces. Dark surfaces are accents only.
    Three layers:
      1. primitives  — the raw palette, type, space, radius, shadow and motion scales (--p-*, --t-*, --sp-*, --r-*, --sh-*);
-     2. semantic    — what a colour is for (--bg, --panel, --ink, --accent, --ok …). Screens use only these;
+     2. semantic    — what a colour or a material is for (--bg, --panel, --ink, --accent, --lacquer, --gold-metal …).
+                      Screens use only these;
      3. component   — sizes of the parts (--hud-h, --btn-h, --field-h …).
    The screens' own code uses a few of these names inline (--line, --gold, --warn, --ink, --ink-3,
    --s1…--s3), so those names are kept.
@@ -24,18 +26,18 @@
 
 :root {
   /* ── 1. primitives ── */
-  /* SpicyMeal red: 600 is the red of the logo, measured from the file */
-  --p-red-50: #fef1f3; --p-red-100: #fde3e7; --p-red-200: #fac5cd; --p-red-300: #f597a5; --p-red-400: #ee5a70;
-  --p-red-500: #ec2f4a; --p-red-600: #e71937; --p-red-700: #c8102e; --p-red-800: #a50d27; --p-red-900: #7f0c20; --p-red-950: #46040f;
-  /* metallic gold: the premium second accent, used sparingly */
-  --p-gold-50: #fdfaf2; --p-gold-100: #f8f1df; --p-gold-200: #efe0b8; --p-gold-300: #e2c98a; --p-gold-400: #cfae5e;
-  --p-gold-500: #b08733; --p-gold-600: #9a7528; --p-gold-700: #7a5a16; --p-gold-800: #5f4612; --p-gold-900: #4a370f;
+  /* SpicyMeal red: 600 is the bright red of the logo, 700 the rich red of buttons, 900 the wine of deep shade */
+  --p-red-50: #fff1f3; --p-red-100: #ffe1e6; --p-red-200: #fdc4cd; --p-red-300: #f995a5; --p-red-400: #f05a73;
+  --p-red-500: #e9304e; --p-red-600: #e31837; --p-red-700: #c8102e; --p-red-800: #a50f25; --p-red-900: #7e1022; --p-red-950: #4a0612;
+  /* gold, from pale champagne to antique: always used several stops at a time (see the metals below) */
+  --p-gold-50: #fdf9ee; --p-gold-100: #f9f0d9; --p-gold-200: #f3e5ab; --p-gold-300: #e7cf7c; --p-gold-400: #d4af37;
+  --p-gold-500: #c9a227; --p-gold-600: #aa8236; --p-gold-700: #8c6b2f; --p-gold-800: #6b5123; --p-gold-900: #4d3a18;
   /* amber: only for warnings */
-  --p-amber-50: #fff8eb; --p-amber-100: #fdecc8; --p-amber-500: #c77700; --p-amber-700: #8f5300;
-  /* neutral greys (kept under the old "stone" names that a few screens use) */
-  --p-stone-0: #ffffff; --p-stone-25: #fbfbfd; --p-stone-50: #f5f5f7; --p-stone-100: #efeff2; --p-stone-150: #e8e8ed;
-  --p-stone-200: #d2d2d7; --p-stone-300: #b9b9bf; --p-stone-400: #86868b; --p-stone-500: #6e6e73; --p-stone-600: #515154;
-  --p-stone-700: #424245; --p-stone-800: #2c2c2e; --p-stone-850: #232325; --p-stone-900: #1d1d1f; --p-stone-950: #111113;
+  --p-amber-50: #fff7e8; --p-amber-100: #fdecc8; --p-amber-500: #c77700; --p-amber-700: #8a4f00;
+  /* warm neutrals, ivory to onyx (kept under the old "stone" names that a few screens use) */
+  --p-stone-0: #ffffff; --p-stone-25: #fdfcfa; --p-stone-50: #f8f5f0; --p-stone-100: #f1ede6; --p-stone-150: #e9e3da;
+  --p-stone-200: #dcd5ca; --p-stone-300: #c2b9ac; --p-stone-400: #8f877c; --p-stone-500: #6b635a; --p-stone-600: #524b44;
+  --p-stone-700: #3f3a35; --p-stone-800: #2a2623; --p-stone-850: #1f1c1a; --p-stone-900: #171412; --p-stone-950: #0d0b0a;
   /* the indigo of the logo's outline, for the warehouse tag */
   --p-navy-500: #382880;
 
@@ -44,78 +46,110 @@
   --font-display: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --font: var(--font-ui);
-  --t-2xs: 11px; --t-xs: 12px; --t-sm: 13px; --t-base: 14px; --t-md: 15px; --t-lg: 17px; --t-xl: 20px; --t-2xl: 24px; --t-3xl: 28px; --t-4xl: 34px; --t-5xl: 44px;
-  --track-tight: -.022em; --track-snug: -.012em;
+  --t-2xs: 11px; --t-xs: 12px; --t-sm: 13px; --t-base: 14px; --t-md: 15px; --t-lg: 17px; --t-xl: 20px; --t-2xl: 24px; --t-3xl: 30px; --t-4xl: 36px; --t-5xl: 46px;
+  --track-tight: -.024em; --track-snug: -.012em; --track-caps: .08em;
   /* space (4-point) */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
   /* radius */
-  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 20px; --r-full: 999px;
-  /* shadow: soft and layered, only for things that float (menus, pop-ups, a card under the pointer) */
-  --sh-xs: 0 1px 2px rgba(0, 0, 0, .04);
-  --sh-sm: 0 1px 3px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
-  --sh-md: 0 6px 20px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .05);
-  --sh-lg: 0 14px 36px rgba(0, 0, 0, .12), 0 2px 8px rgba(0, 0, 0, .06);
-  --sh-xl: 0 28px 70px rgba(0, 0, 0, .2), 0 6px 16px rgba(0, 0, 0, .08);
-  /* motion: quick for small things, a little longer for things that travel */
-  --dur-1: 120ms; --dur-2: 180ms; --dur-3: 260ms; --dur-4: 420ms;
-  --ease-out: cubic-bezier(.25, .1, .25, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-spring: cubic-bezier(.32, .72, 0, 1); --ease-io: cubic-bezier(.45, 0, .2, 1);
+  --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-2xl: 24px; --r-3xl: 32px; --r-full: 999px;
+  /* depth: warm, layered shadows. Each step is a contact shadow plus a wider, softer one. */
+  --sh-xs: 0 1px 2px rgba(52, 38, 22, .07);
+  --sh-sm: 0 1px 2px rgba(52, 38, 22, .07), 0 3px 8px -2px rgba(52, 38, 22, .07);
+  --sh-md: 0 2px 4px rgba(52, 38, 22, .06), 0 12px 26px -6px rgba(52, 38, 22, .14);
+  --sh-lg: 0 4px 10px -2px rgba(52, 38, 22, .08), 0 24px 52px -10px rgba(52, 38, 22, .22);
+  --sh-xl: 0 8px 18px -4px rgba(40, 28, 16, .12), 0 44px 96px -16px rgba(40, 28, 16, .36);
+  /* motion: a scale of times and four curves. Small things are quick; things that travel take longer;
+     leaving is quicker than arriving. --ease-spring settles without passing its mark (sheets, panels);
+     --ease-bounce passes it a little (tiles, icons, buttons). */
+  --dur-0: 90ms; --dur-1: 140ms; --dur-2: 220ms; --dur-3: 340ms; --dur-4: 520ms; --dur-5: 800ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-in: cubic-bezier(.55, 0, 1, .45); --ease-io: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.32, .72, 0, 1); --ease-bounce: cubic-bezier(.3, 1.4, .5, 1);
 
   /* ── 2. semantic ── */
-  --bg: var(--p-stone-0);            /* the page is white */
-  --panel: var(--p-stone-0);         /* cards, menus, pop-ups */
-  --panel-2: var(--p-stone-25);      /* a hovered row, a quiet box */
-  --sunk: var(--p-stone-50);         /* the light neutral surface: tiles, tool bars, category rows */
-  --head: var(--p-stone-25);         /* table and calendar headings */
-  --chip: var(--p-stone-100);        /* neutral chips and badges */
-  --gold-tint: var(--p-gold-50);     /* rows with something entered, today's column */
-  --line: var(--p-stone-150);        /* hairlines */
-  --line-2: var(--p-stone-200);      /* field borders */
+  --bg: #f7f3ed;                     /* the page: warm ivory (the light on it is drawn in base.css) */
+  --panel: var(--p-stone-0);         /* cards, menus, pop-ups: satin white */
+  --panel-2: #fdfaf6;                /* a hovered row, a quiet box */
+  --sunk: #f4efe8;                   /* a surface set into the page: tracks, wells, category rows */
+  --head: #faf6f0;                   /* table and calendar headings */
+  --chip: #f0ebe3;                   /* neutral chips and badges */
+  --gold-tint: #fcf6e6;              /* rows with something entered, today's column */
+  --line: #ebe4d9;                   /* hairlines */
+  --line-2: #dcd4c7;                 /* field borders */
   --line-3: var(--p-stone-300);
-  --ink: var(--p-stone-900);
+  --ink: #14110f;                    /* deep black type */
   --ink-2: var(--p-stone-700);
-  --ink-3: var(--p-stone-500);       /* 5.1:1 on white */
+  --ink-3: var(--p-stone-500);       /* 5.4:1 on the ivory page */
   --ink-4: var(--p-stone-400);       /* placeholders, disabled */
   --brand-red: var(--p-red-600);
   --brand-red-dark: var(--p-red-700);
   --brand-red-deep: var(--p-red-900);
-  --accent: var(--p-red-600);        /* the main button, the open tab — the only loud colour */
+  --accent: var(--p-red-700);        /* the main action, the open tab */
   --accent-hover: #d51531;
-  --accent-press: var(--p-red-700);
-  --accent-2: var(--p-red-700);      /* red text on white (5.9:1) */
+  --accent-press: var(--p-red-800);
+  --accent-2: #b00e28;               /* red words on white (6.9:1) */
   --accent-soft: var(--p-red-50);
   --on-accent: #fff;
-  --gold: var(--p-gold-500);         /* metallic gold: favourites, premium hairlines */
-  --gold-dark: var(--p-gold-600);
-  --gold-ink: var(--p-gold-700);     /* gold words on white or gold-soft */
+  --link: var(--p-red-800);
+  --gold: var(--p-gold-600);         /* gold as one colour: an icon, a small mark (3.5:1 on white) */
+  --gold-dark: var(--p-gold-700);
+  --gold-ink: #7d5d22;               /* gold words on white or gold-soft (6:1) */
   --gold-soft: var(--p-gold-100);
-  --gold-grad: linear-gradient(135deg, #c9a24a 0%, #ecd698 38%, #b08733 64%, #8f6b1f 100%);
   --navy: var(--p-navy-500); --navy-soft: #efedf8;
-  --ok: #1a7f37; --ok-soft: #e9f6ec;
+  --ok: #1a7f37; --ok-soft: #e8f5eb;
   --warn: var(--p-amber-700); --warn-soft: var(--p-amber-50);
   --bad: #c4122b; --bad-soft: var(--p-red-50);
-  --info: #0066cc; --info-soft: #eaf3fd;
+  --info: #0b5cad; --info-soft: #eaf2fb;
   --violet: #5b45c9; --violet-soft: #f0edfb;
   --teal: #0f7285; --teal-soft: #e6f4f6;
-  --focus: #0071e3;
-  --ring: 0 0 0 4px rgba(0, 113, 227, .16);
-  --scrim: rgba(0, 0, 0, .36);
-  --shadow: none;                    /* cards lie flat: a hairline is enough */
+  --focus: var(--p-gold-600);        /* the keyboard ring and the edge of a field being typed in */
+  --ring: 0 0 0 4px rgba(201, 162, 39, .22);
+  --scrim: rgba(20, 14, 10, .46);
+
+  /* materials */
+  /* gold as a metal: brushed (two highlights across the grain), an edge that catches the light, and words */
+  --gold-metal: linear-gradient(135deg, #8c6b2f 0%, #c9a227 16%, #f3e5ab 34%, #d4af37 48%, #aa8236 64%, #f3e5ab 82%, #c9a227 100%);
+  --gold-grad: var(--gold-metal);
+  --gold-edge: linear-gradient(90deg, rgba(170, 130, 54, 0) 0%, #aa8236 14%, #f3e5ab 38%, #d4af37 50%, #f3e5ab 62%, #aa8236 86%, rgba(170, 130, 54, 0) 100%);
+  --gold-text: linear-gradient(180deg, #fdf6da 0%, #f3e5ab 30%, #d9b949 58%, #c9a227 64%, #ecd88f 100%);       /* on dark */
+  --gold-text-ink: linear-gradient(180deg, #b8912f 0%, #8c6b2f 48%, #6b5123 54%, #a37d2c 100%);                 /* on light */
+  --gold-text-lit: linear-gradient(180deg, #fffbe9 0%, #f8edc4 34%, #e7cf7c 58%, #f3e5ab 100%);                 /* on crimson */
+  /* crimson lacquer: a lit top, the rich red, a shaded foot */
+  --lacquer: linear-gradient(180deg, #ea2c49 0%, #d3152f 40%, #b40f29 100%);
+  --lacquer-hover: linear-gradient(180deg, #f03752 0%, #dc1835 40%, #bf102c 100%);
+  --lacquer-press: linear-gradient(180deg, #b40f29 0%, #c11030 100%);
+  --lacquer-stage: radial-gradient(120% 150% at 10% -10%, #f2395a 0%, #d51531 26%, #a50f25 58%, #6b0c1c 100%);
+  /* onyx: warm black, lit from above */
+  --onyx: linear-gradient(180deg, #25201d 0%, #171311 52%, #0d0b0a 100%);
+  --onyx-flat: #171311;
+  --on-onyx: #f6efe2;
+  --on-onyx-2: rgba(246, 239, 226, .68);
+  --onyx-line: rgba(255, 255, 255, .1);
+  --onyx-hover: rgba(255, 255, 255, .09);
+  /* satin white: a card. A light edge on top, a warm hairline, a soft shadow under it */
+  --satin: linear-gradient(180deg, #ffffff 0%, #fdfbf8 100%);
+  --hi: inset 0 1px 0 rgba(255, 255, 255, .95);
+  --edge: rgba(70, 50, 26, .11);     /* the hairline drawn round a floating panel, as a 1px shadow */
+  --shadow: 0 1px 2px rgba(52, 38, 22, .05), 0 12px 28px -14px rgba(52, 38, 22, .2);     /* a card at rest */
+  --shadow-up: 0 3px 6px rgba(52, 38, 22, .06), 0 26px 48px -18px rgba(52, 38, 22, .32); /* a card under the pointer */
   --shadow-lg: var(--sh-lg);
-  --glass: rgba(255, 255, 255, .8);  /* the top bar only: white, a little see-through */
-  --glass-line: rgba(0, 0, 0, .08);
-  --edge: rgba(0, 0, 0, .06);                 /* the hairline drawn round a floating panel, as a 1px shadow */
-  --brand-grad: var(--accent);       /* kept as names so older rules still work: no gradients */
-  --warm-grad: var(--accent);
+  --glow-red: 0 8px 22px -8px rgba(200, 16, 46, .62);
+  --glow-gold: 0 8px 24px -8px rgba(170, 130, 54, .6);
+  /* frosted glass: only where something floats over other content (dock, sticky bars, the scrim) */
+  --glass: rgba(255, 255, 255, .72);
+  --glass-line: rgba(255, 255, 255, .7);
+  --glass-blur: saturate(170%) blur(18px);
+  --brand-grad: var(--lacquer);
+  --warm-grad: var(--lacquer);
 
   /* ── 3. component ── */
-  --hud-h: 52px;
-  --rail-h: 44px;
+  --hud-h: 60px;
+  --rail-h: 48px;
   --main-max: 1400px;
   --main-pad: 28px;
-  --btn-h: 34px; --btn-h-sm: 28px; --btn-h-lg: 44px;
-  --field-h: 34px;
-  --cell-x: 14px; --cell-y: 9px;
-  --radius: var(--r-lg);             /* cards */
+  --btn-h: 36px; --btn-h-sm: 30px; --btn-h-lg: 46px;
+  --field-h: 36px;
+  --cell-x: 14px; --cell-y: 10px;
+  --radius: var(--r-xl);             /* cards */
   --peek-w: clamp(460px, 44vw, 760px);
   color-scheme: light;
 }
@@ -124,5 +158,5 @@
   :root { --main-pad: 20px; }
 }
 @media (max-width: 860px) {
-  :root { --hud-h: calc(52px + env(safe-area-inset-top, 0px)); --main-pad: 16px; --cell-x: 12px; --btn-h: 40px; --btn-h-sm: 34px; --field-h: 42px; }
+  :root { --hud-h: calc(54px + env(safe-area-inset-top, 0px)); --rail-h: 46px; --main-pad: 16px; --cell-x: 12px; --btn-h: 40px; --btn-h-sm: 34px; --field-h: 42px; --radius: var(--r-lg); }
 }

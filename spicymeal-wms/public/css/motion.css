@@ -1,7 +1,19 @@
-/* SpicyMeal ERP — motion: every named animation in one place, the screen-to-screen glide (view transitions),
-   the soft arrival of a screen and the "less motion" setting.
-   Motion is short and purposeful: it shows where a thing came from and where it went. Nothing bounces,
-   spins or moves on its own (except a loading mark). */
+/* SpicyMeal ERP — motion: every named animation in one place, the opening sequence, the screen-to-screen
+   glide (view transitions), the arrival of a screen, and the "less motion" and "light device" settings.
+
+   The rules of movement:
+   - Time (tokens.css): 90 ms a press · 140 ms a hover · 220 ms a small change · 340 ms a panel, a lift ·
+     520 ms a tilt settling, a tile arriving · 800 ms a chart drawing, the opening.
+   - Curves: --ease-out for anything arriving or answering; --ease-in for anything leaving (and leaving is
+     always quicker than arriving); --ease-spring (no overshoot) for sheets, pop-ups and panels;
+     --ease-bounce (a small overshoot) for small objects: a tile, a jewel, a chip, a point on a chart.
+   - Only transform and opacity move (a line being drawn and a bar of light are the exceptions), so
+     nothing causes the page to be laid out again while it moves.
+   - Arriving: a thing rises a few pixels and fades in; a tile tips up from lying back; a pop-up tips
+     forward from a little below. Hover: a thing lifts and its shadow deepens. Press: it sinks, at once.
+   - Nothing moves on its own except a thing that is loading. A chart draws itself once, a number counts
+     up once. The pointer's light and tilt (fx.js) exist only where there is a mouse.
+   - "Less motion" on the device turns all of it off; a light device keeps the motion but drops the blur. */
 
 @property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
@@ -22,13 +34,27 @@
 @keyframes hudLoad { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 @keyframes skel { to { background-position: -200% 0; } }
 @keyframes scanSweep { from { transform: translateY(-36px); } to { transform: translateY(36px); } }
-@keyframes numBump { 12% { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--info) 12%, transparent); } }
-@keyframes vizGrow { from { transform: scaleY(0); } }
+@keyframes numBump { 12% { box-shadow: inset 0 0 0 999px rgba(212, 175, 55, .22); } }
 
-/* ───────── pop-ups, messages, panels ───────── */
-@keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }
-@keyframes modalOut { to { opacity: 0; transform: translateY(8px) scale(.97); } }
-@keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+/* ───────── buttons: a streak of light on hover, a band of light while working, a ring of gold when the
+   work is done, a short shake when it could not be done (fx.js adds .is-done and .is-off) ───────── */
+@keyframes sheen { from { transform: translateX(-160%) skewX(-20deg); } to { transform: translateX(300%) skewX(-20deg); } }
+@keyframes busyRun { from { transform: translateX(-110%); } to { transform: translateX(200%); } }
+@keyframes doneRing { 0% { outline: 2px solid rgba(212, 175, 55, .95); outline-offset: 0; } 100% { outline: 2px solid rgba(212, 175, 55, 0); outline-offset: 12px; } }
+@keyframes nudge { 20% { transform: translateX(-5px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+/* ───────── charts and bars ───────── */
+@keyframes vizGrow { from { transform: scaleY(0); } }
+@keyframes barGrow { from { transform: scaleX(0); } }
+@keyframes lineDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes dotPop { from { opacity: 0; transform: scale(0); } }
+@keyframes tipIn { from { opacity: 0; transform: translateY(5px) scale(.96); } }
+
+/* ───────── pop-ups, messages, panels ─────────
+   A pop-up tips forward into place (its backdrop sets the depth); it leaves by sinking, quicker. */
+@keyframes modalIn { from { opacity: 0; transform: translateY(28px) rotateX(-10deg) scale(.94); } }
+@keyframes modalOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(18px) scale(.9); } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(6px) scale(.97); } }
 @keyframes slidein { from { opacity: 0; transform: translateX(40px); } }
 @keyframes slideout { to { opacity: 0; transform: translateX(40px); } }
@@ -49,36 +75,70 @@
 @keyframes slideoutR { to { opacity: 0; transform: translateX(-40px); } }
 
 /* ───────── menus and the launcher ───────── */
-@keyframes menuIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-@keyframes menuOut { to { opacity: 0; transform: translateY(-3px) scale(.985); } }
-@keyframes lxUp { from { opacity: 0; transform: translateY(10px); } }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@keyframes menuOut { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes lxUp { from { opacity: 0; transform: translateY(14px); } }
+@keyframes lxStage { from { opacity: 0; transform: translateY(16px) scale(.975); } }
+@keyframes medalIn { from { opacity: 0; transform: translateY(-20px) scale(.55) rotate(-28deg); } }
+/* a tile lies back and below, then tips up into place (the same list of moves as the tile at rest, so the
+   way between them is a straight one) */
+@keyframes lxTile { from { opacity: 0; translate: 0 34px; scale: .94; transform: perspective(1000px) rotateX(-26deg) rotateY(0deg); } }
+@keyframes tileIn { from { opacity: 0; translate: 0 14px; transform: rotateX(-18deg) rotateY(0deg); } }
 
-/* ───────── every screen arrives softly ───────── */
-@keyframes pageIn { from { opacity: 0; transform: translateY(6px); } }
-.main.enter > * { animation: pageIn .26s var(--ease-out) backwards; }
+/* ───────── the opening (fx.js): once after signing in ─────────
+   The stage of crimson, the logo dropping onto its plate, the ring of gold turning once to catch the
+   light, the name rising; then the stage lifts away and the launcher arrives under it. About 1.4 s,
+   and it never takes a click: the pointer passes through it. */
+.intro { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; pointer-events: none; background: radial-gradient(120% 120% at 50% 30%, #f2395a 0%, #d51531 24%, #a50f25 56%, #5d0a18 100%); animation: introOut .5s var(--ease-in) .95s forwards; }
+.intro::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 30%), radial-gradient(46% 44% at 50% 44%, rgba(255, 214, 150, .34), rgba(255, 214, 150, 0) 70%), repeating-radial-gradient(circle at 50% 44%, rgba(255, 255, 255, .05) 0 1px, rgba(255, 255, 255, 0) 1px 34px), radial-gradient(100% 70% at 50% 124%, rgba(30, 2, 8, .8), rgba(30, 2, 8, 0) 70%); }
+.intro-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 30px; }
+.intro .login-medal { width: 136px; animation: medalIn .8s var(--ease-bounce) both; }
+.intro .login-medal::before { animation: spin 1.3s var(--ease-out) both; }
+.intro-word { font-size: 21px; font-weight: 600; letter-spacing: .32em; text-indent: .32em; text-transform: uppercase; background: var(--gold-text-lit); -webkit-background-clip: text; background-clip: text; color: transparent; animation: lxUp .5s var(--ease-out) .3s both; }
+@keyframes introOut { to { opacity: 0; transform: scale(1.08); visibility: hidden; } }
+/* while the opening plays, the launcher under it holds its first frame */
+html.intro-on .lx-in :is(.lx-hero, .lx-copy > *, .lx-medal, .lx-dock, .lx-h, .app-card), html.intro-on .main.enter > *, html.intro-on .main.enter .tiles > .tile { animation-play-state: paused; }
+
+/* ───────── every screen arrives softly; its number tiles tip up one after another ───────── */
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } }
+.main.enter > * { animation: pageIn .3s var(--ease-out) backwards; }
 .main.enter > .lx { animation: none; }
+.main.enter .tiles > .tile { animation: tileIn .52s var(--ease-out) backwards; }
+.main.enter .tiles > .tile:nth-child(2) { animation-delay: 45ms; }
+.main.enter .tiles > .tile:nth-child(3) { animation-delay: 90ms; }
+.main.enter .tiles > .tile:nth-child(4) { animation-delay: 135ms; }
+.main.enter .tiles > .tile:nth-child(5) { animation-delay: 180ms; }
+.main.enter .tiles > .tile:nth-child(6) { animation-delay: 225ms; }
+.main.enter .tiles > .tile:nth-child(n + 7) { animation-delay: 270ms; }
 
-/* a number on a tile that changed while you were looking glows for a moment */
+/* a number on a tile that changed while you were looking glows gold for a moment */
 .bump { border-radius: var(--r-sm); animation: numBump 1.5s ease-out; }
 
 /* a closed pop-up fades and sinks away instead of vanishing (ui.js popGone) */
 .modal-bye { animation: vtFadeOut .2s ease-in forwards; }
 .modal-bye .modal { animation: modalOut .18s var(--ease-in) forwards; }
 
+/* where there is no mouse, a touched thing must not stay lifted or lit (the launcher's tiles answer a
+   pointer only under (hover: hover), in screens.css) */
+@media (hover: none) {
+  .btn:hover, .lx-chip:hover { transform: none; }
+  .tile:hover::before { opacity: 0; }
+}
 /* ───────── screen to screen (view transitions in the router) ─────────
    While a screen changes, the top bar, the messages in the corner, the help panel and the panel beside the
-   list stay still; the screen itself glides. Deeper (a list → one item) goes forward; back goes backward;
-   Arabic reads the other way, so the slide does too. */
+   list stay still; the screen itself moves. The old one sinks back a little and fades; the new one rises.
+   Deeper (a list → one item) goes forward; back goes backward; Arabic reads the other way, so the slide
+   does too. */
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) .hud { view-transition-name: hud; }
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) #toasts { view-transition-name: toasts; }
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) .help-panel { view-transition-name: help; }
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"], [data-vt="same"]) .peek { view-transition-name: peek; }
 ::view-transition-group(hud), ::view-transition-group(toasts), ::view-transition-group(help), ::view-transition-group(peek) { animation-duration: .2s; }
-::view-transition-group(rail) { animation-duration: .22s; animation-timing-function: var(--ease-out); }
+::view-transition-group(rail) { animation-duration: .26s; animation-timing-function: var(--ease-out); }
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-old(root),
 html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-new(root) { mix-blend-mode: normal; }
-html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-old(root) { animation: vtFadeOut .12s var(--ease-in) both; }
-html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-new(root) { animation: vtRise .22s var(--ease-out) .03s both; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-old(root) { animation: vtSink .14s var(--ease-in) both; }
+html:is([data-vt="in"], [data-vt="out"], [data-vt="side"])::view-transition-new(root) { animation: vtRise .32s var(--ease-out) .04s both; }
 html[data-vt="in"]::view-transition-old(root) { animation-name: vtLeaveStart; }
 html[data-vt="in"]::view-transition-new(root) { animation-name: vtEnterEnd; }
 html[data-vt="out"]::view-transition-old(root) { animation-name: vtLeaveEnd; }
@@ -89,17 +149,28 @@ html[dir="rtl"][data-vt="out"]::view-transition-old(root) { animation-name: vtLe
 html[dir="rtl"][data-vt="out"]::view-transition-new(root) { animation-name: vtEnterEnd; }
 html[data-vt="same"]::view-transition-old(root), html[data-vt="same"]::view-transition-new(root) { animation-duration: .16s; }
 @keyframes vtFadeOut { to { opacity: 0; } }
-@keyframes vtRise { from { opacity: 0; transform: translateY(6px); } }
-@keyframes vtLeaveStart { to { opacity: 0; transform: translateX(-12px); } }
-@keyframes vtLeaveEnd { to { opacity: 0; transform: translateX(12px); } }
-@keyframes vtEnterEnd { from { opacity: 0; transform: translateX(18px); } }
-@keyframes vtEnterStart { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes vtSink { to { opacity: 0; transform: scale(.988); } }
+@keyframes vtRise { from { opacity: 0; transform: translateY(12px) scale(.994); } }
+@keyframes vtLeaveStart { to { opacity: 0; transform: translateX(-16px) scale(.992); } }
+@keyframes vtLeaveEnd { to { opacity: 0; transform: translateX(16px) scale(.992); } }
+@keyframes vtEnterEnd { from { opacity: 0; transform: translateX(26px); } }
+@keyframes vtEnterStart { from { opacity: 0; transform: translateX(-26px); } }
+
+/* ───────── a light device (fx.js marks it): the same look without live blur ───────── */
+html.fx-lite :is(.lx-dock, .lx-search input, .actionbar, .modal-bg, .modal-bye, .quick-bg, .tt-pill) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.fx-lite .lx-dock, html.fx-lite .actionbar, html.fx-lite .tt-pill { background: rgba(255, 255, 255, .96); }
+html.fx-lite body::before { position: absolute; }
 
 /* ───────── less motion (a setting on the phone or computer) ───────── */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .live-dot, .hud.busy .hud-load, .scan-line, .rp-step.now .rp-dot { animation: none !important; }
-  .app-go, .app-card { transform: none !important; }
-  .btn.is-busy::after { animation: spin .8s linear infinite !important; animation-duration: .8s !important; animation-iteration-count: infinite !important; }
+  .live-dot, .hud.busy .hud-load, .scan-line, .rp-step.now .rp-dot, .boot-mark::before { animation: none !important; }
+  .intro { display: none !important; }
+  .app-card, .app-card :is(.app-ic, .app-t, .app-mark, .app-aura), .tile, .lx-medal, .lx-hero::before, .btn, .lx-chip { transform: none !important; translate: none !important; }
+  .app-go { transform: none !important; }
+  [dir="rtl"] .app-go { transform: scaleX(-1) !important; }
+  /* a button at work shows a still band of light instead of a moving one */
+  .btn.is-busy { opacity: .78; }
+  .btn.is-busy::after { width: 100%; transform: none; animation: none !important; opacity: .55; }
 }

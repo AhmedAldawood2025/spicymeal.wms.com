@@ -696,6 +696,59 @@ The brief: an Apple-inspired premium enterprise look in SpicyMeal's own identity
 
 **Checked:** every screen of every role (209 screen loads) in English, Arabic and at phone width with no error and no sideways scroll; picture sets at 1440, 820 and 390 px in both languages; pop-ups, forms, search, help and menus on desktop and phone; the new styles against 21st's design rules (no errors or warnings). The tour video on file still shows the earlier look; its script (`scripts/tour-video`) follows the new screens.
 
+## 41. Crimson lacquer and champagne gold: depth, light and motion — v29.0
+
+The brief: the v28 look was judged too plain ("an ordinary admin dashboard"). This pass keeps everything v28 decided about *structure* (applications, no sidebar, light only, the launcher as the first screen, English and Arabic) and replaces the *surface*: materials, light, depth and motion. Again only the screens changed. No server route, table, calculation, permission or integration was touched; the 77 server tests pass unchanged; no figure on any screen is invented.
+
+**Art direction.** A warm ivory room lit from above, with three materials that each have one job:
+
+| Material | Where | Why |
+| --- | --- | --- |
+| **Satin white** (white card, inset top highlight, a line of gold light on the top edge, a soft warm shadow, a 3 px "lip") | cards, number tiles, forms, menus, tables | the working surface; text stays black on white for reading |
+| **Onyx** (near-black, lit from above, gold hairline) | the top bar, toasts, chart tooltips, the pressed state of a toggle, the lead number tile of a dashboard | selected dark accents on a light application (there is still no dark mode and no switch) |
+| **Crimson lacquer** (deep red gradient with a gloss and an inner highlight) | the one main action of a screen, the open tab, the launcher stage, the sign-in stage, the opening, count badges | the brand's red, used where the eye should go |
+| **Gold as metal** (multi-stop gradients: champagne → gold → antique gold → champagne; never one flat yellow) | edge light on cards and the top bar, the ring round the logo and your initials, the favourite star, focus rings, the lead figure on a dashboard, a chart's line, the best row of a ranking | a thin, lit edge; it is never a filled rectangle |
+| **Glass** (frosted, blurred) | only things that float over content: the favourites dock, the action bar, the add-up pill, the scrim behind a pop-up | so it reads as "above"; it is *not* used for ordinary cards |
+
+The page itself carries a fixed ambient light layer (`body::before` in `base.css`): crimson from the top start corner, champagne from the top end corner, gold from the foot, mirrored in Arabic.
+
+**Tokens** (`public/css/tokens.css`). Red scale from the brief (`#c8102e` main, `#e31837` bright, `#a50f25` deep, `#7e1022` darkest); gold scale (`#f3e5ab`, `#d4af37`, `#c9a227`, `#aa8236`, `#8c6b2f`) plus the metal gradients `--gold-metal`, `--gold-edge`, `--gold-text` (for figures on onyx) and `--gold-text-lit` (for words on crimson); warm neutrals (`--bg #f7f3ed`); materials `--lacquer`, `--lacquer-stage`, `--onyx`, `--satin`, `--glass`; the motion scale below. The logo file is used unchanged, on a white plate with a gold ring.
+
+**Every application has a tone.** `TONE` in `public/launcher.js` gives each application a jewel colour (wine, onyx, gold, bronze, champagne, ruby, graphite, ivory, sand, steel). The same jewel (`.gem`, a small dimensional icon tile) appears on the launcher tile, in the top bar, in the application menu and beside every page title (`pageJewel`), so a screen always says which application it belongs to. Tones are a look only; names, order and permissions still come from `APPS` and the server's menu.
+
+**Depth and 3D — CSS only.** The decision asked for in the brief: CSS 3D transforms were tried first and were enough, so **no WebGL and no 3D library** was added (a WebGL scene would cost GPU, battery and a large download for an effect a tilted card does not need).
+
+- **Launcher tiles** (`.app-card`) stand in perspective and lean up to 8° toward the pointer; the icon jewel lifts off the tile (`translateZ`), a gold ring lights the edge nearest the pointer, a soft light follows it, and each tile throws a shadow in its own tone.
+- **The launcher stage** (`.lx-hero`): a crimson lacquer panel with engraved rings and a lamp; the logo medal and the rings shift slightly with the pointer (parallax).
+- **Number tiles** lean up to 3.5° and carry a pointer light. The first tile of a dashboard's first row is the onyx "lead" tile with its figure in gold.
+- **Pop-ups** tip into place in perspective; on phones they are still bottom sheets.
+
+One small file drives all of this, `public/fx.js` (no dependency): a single passive `pointermove` listener, throttled to one paint per frame, writes six CSS variables (`--mx --my --rx --ry --px --py`) on the one element under the pointer; CSS does the rest. Only `transform` and `opacity` are animated. It is switched off for touch (tiles do not tilt under a finger), for `prefers-reduced-motion`, and it marks weak devices (`html.fx-lite`: 2 cores or 2 GB, or a touch device with ≤ 4 cores / ≤ 3 GB), where background blur is dropped.
+
+**Motion system** (`public/css/motion.css` documents it at the top).
+
+- **Library choice.** Framer Motion and React Spring need React; this application is plain JavaScript, so they do not apply. GSAP would have to be copied into the project (the security policy allows no outside script) and nothing here needs a timeline engine. The architecture is therefore: CSS keyframes and transitions, the browser's View Transitions for screen changes (already in use), CSS variables set by `fx.js` for pointer effects. No dependency was added.
+- **Time scale.** `--dur-0` 90 ms (press), `--dur-1` 140, `--dur-2` 220 (hover, focus), `--dur-3` 340 (menus, cards), `--dur-4` 520 (pop-ups, entrances), `--dur-5` 800 (the launcher stage, chart drawing).
+- **Curves.** `--ease-out` (arrive), `--ease-in` (leave; leaving is always quicker than arriving), `--ease-io`, `--ease-spring` (pop-ups, toasts), `--ease-bounce` (a tile lifting).
+- **A. Opening.** Once per sign-in session a crimson curtain with the logo medal and "SpicyMeal ERP" lifts off the launcher (about a second; it never blocks a click and is skipped with reduced motion or a hidden tab). The launcher then builds: stage, greeting, medal, dock, tiles one after another.
+- **B. Between screens.** Opening an application or a tab: the old screen sinks and fades, the new one rises (View Transitions); back mirrors it. The top bar and tab row stay still. The page jewel settles beside the title.
+- **C. Cards.** Number tiles rise in a short stagger; hover lifts and lights.
+- **D. Buttons.** The main button has a sheen that crosses it on hover and sinks on press. While a save is running it shows a moving light band instead of a spinner (`.is-busy`). When the answer arrives the button that was pressed answers too: a gold ring opens outward on success, a short shake on a refusal (`fx.js` listens to the existing `toast()` — no form was rewritten).
+- **E. Pop-ups.** Scrim blurs in; the panel tips forward into place and leaves faster than it came.
+- **F. Charts.** Columns grow from the baseline in sequence, the line draws itself, dots pop, ranked bars extend — once, when the chart appears, never in a loop. Columns are crimson and onyx with a top highlight, the line is antique gold with a soft glow, the tooltip is an onyx plate with a gold edge, and the column under the pointer gets a champagne band.
+- **G. Waiting.** Skeleton blocks with a champagne shimmer and the button light band; there is no spinning circle.
+- **Reduced motion.** With the device setting on: no opening, no tilt, no parallax, no stagger; states still change, instantly.
+
+**Tables and forms** keep every function from v28 (find, sort, several sort columns, columns, pages, select, export, add-up, phone cards). New surface only: ivory header with a gold hairline, row hover with a gold start bar, selected rows in champagne, a satin tool bar, an onyx pressed toggle, crimson sort marks; fields get a gold focus ring and an inset; notes are ivory with a gold bar (warnings and errors keep their own colours).
+
+**Phones and tablets.** Same three parts, no sidebar and no drawer. On a phone the launcher stage becomes one column with the medal in the corner, tiles become rows, hover effects are off (`@media (hover: hover)` guards them) and tilt is off. Nothing scrolls sideways.
+
+**Sources actually used.** UI UX Pro Max: its design-system generator and the style, colour, UX and chart searches (guidance taken: one dominant accent, elevation by layered shadow, 150–300 ms micro-interactions, motion only on `transform`/`opacity`, reduced-motion support, charts animate once). 21st.dev: searched for tilt cards, metallic buttons, launchers and dashboards; two components were read and re-made in plain CSS/JS in this system's own colours — **Tilt Card** (21st.dev/@tom_ui/components/tilt-card) for the pointer-driven lean and light, and **Metallic Button** (21st.dev/@starc007/components/button-metallic) for the multi-stop metal gradient with an inner highlight. No code was copied as a dependency, and nothing was published to 21st.
+
+**Not done on purpose:** no dark mode, no sidebar, no new command palette (the existing Ctrl K "Go to…" box is unchanged), no new module (still no Sales, Attendance or Payroll), no sample figures.
+
+**Checked:** the 77 server tests; every screen of every role (209 screen loads) in English, in Arabic (no English left) and at phone width — no error, no sideways scroll; 189 of 190 table checks (the one difference is a row count that depends on today's date in the sample data, not on the look); picture sets at 1440, 820 and 390 px in both languages, plus states (menus, search, pop-ups with wrong entries, toasts, help, bell) and effects (opening frames, tile tilt, pointer light, chart drawing, tooltips); the new motion code against 21st's design rules (no errors or warnings). **Not checked:** real phones and tablets (only a simulated browser), and how the blur and tilt feel on an old device — `fx-lite` is the safety net. The tour video on file still shows the v28 look; its script still follows the screens.
+
 ## 30. Recommendations — NOT built (flagged per brief)
 
 * Cutting yields (expected cuts per chicken) and decimal/kg quantities for the factory — to discuss.

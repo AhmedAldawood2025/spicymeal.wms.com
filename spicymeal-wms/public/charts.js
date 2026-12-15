@@ -4,10 +4,13 @@
      a line). Point at a month (or tap it, or move to it with Tab) and a card shows every value for it;
      click it to open that period. The y-axis starts at zero and shows negative values below it.
    - Ranked bars: one bar per name, the biggest first, with the amount written at the end of each bar.
-   The colours are three tested colours that colour-blind readers can tell apart (in light and dark),
-   and every chart sits next to a table with the same numbers, so no number is only in a picture.
+   The series differ by shape as well as colour (columns of onyx, columns of brushed gold, a line of
+   crimson), so colour-blind readers can tell them apart, and every chart sits next to a table with the
+   same numbers, so no number is only in a picture. A chart draws itself once when it arrives: the
+   columns grow from the axis, the line is drawn from its start, its points land one after another.
    Chart labels are app text (names of months, branches, series), written in with textContent. */
 
+let vizSeq = 0; // each chart's gradients need names of their own
 const vizCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vizSAR = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** A month 'YYYY-MM' as a short and a long label, in the screen's language. */
@@ -76,7 +79,7 @@ function vizColumns(host, o) {
   plot.append(tip);
   fig.append(plot);
   host.replaceChildren(fig);
-  const n = o.cats.length;
+  const n = o.cats.length, uid = `vz${++vizSeq}`;
   let geo = null, active = -1, touch = false, before = -1, drawnW = 0, grown = false;
 
   const show = (i, focus) => {
@@ -112,6 +115,9 @@ function vizColumns(host, o) {
     geo = { x0: left, band, top };
     const lw = Math.max(...o.cats.map((c) => (c.short || c.label).length)) * 6.4 + 8, every = Math.max(1, Math.ceil(lw / band));
     let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-noi18n style="direction:ltr">`;
+    // each column is lit from above: a lighter head, a deeper foot; the line has a soft glow under it
+    s += `<defs>${o.bars.map((b, j) => `<linearGradient id="${uid}-${j + 1}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--s${j + 1}a)"/><stop offset=".5" style="stop-color:var(--s${j + 1})"/><stop offset="1" style="stop-color:var(--s${j + 1}b)"/></linearGradient>`).join('')}`
+      + `<linearGradient id="${uid}-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--s${o.bars.length + 1});stop-opacity:.2"/><stop offset="1" style="stop-color:var(--s${o.bars.length + 1});stop-opacity:0"/></linearGradient></defs>`;
     s += `<rect class="viz-band" x="${left}" y="${top}" width="${band}" height="${H - top - bot}" rx="6" style="opacity:0"/>`;
     for (const t of ticks) s += `<line class="viz-grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="viz-tick" x="${left - 8}" y="${y(t)}" dy="0.32em" text-anchor="end">${esc(af(t))}</text>`;
     s += '<g class="viz-bars">';
@@ -120,15 +126,17 @@ function vizColumns(host, o) {
       const x = cx(i) - (k * bw + (k - 1) * gap) / 2 + j * (bw + gap), yt = y(v), h = Math.abs(yt - y0), r = Math.min(4, bw / 2, h);
       const d = v > 0 ? `M${x},${y0}V${yt + r}Q${x},${yt} ${x + r},${yt}H${x + bw - r}Q${x + bw},${yt} ${x + bw},${yt + r}V${y0}Z`
         : `M${x},${y0}V${yt - r}Q${x},${yt} ${x + r},${yt}H${x + bw - r}Q${x + bw},${yt} ${x + bw},${yt - r}V${y0}Z`;
-      s += `<path class="viz-bar ${v < 0 ? 'neg' : ''}" style="fill:var(--s${j + 1});--d:${i * 28}ms" d="${d}"/>`;
+      s += `<path class="viz-bar ${v < 0 ? 'neg' : ''}" style="fill:url(#${uid}-${j + 1});--d:${i * 28}ms" d="${d}"/>`;
     }));
     s += `</g><line class="viz-axis" x1="${left}" x2="${W - right}" y1="${y0}" y2="${y0}"/>`;
     if (o.line) {
       const pts = o.line.values.map((v, i) => [cx(i), y(v)]);
-      s += `<path class="viz-line" style="stroke:var(--s${k + 1})" d="M${pts.map((p) => p.join(',')).join('L')}"/>`;
-      s += pts.map(([px, py]) => `<circle class="viz-dot" style="fill:var(--s${k + 1})" cx="${px}" cy="${py}" r="4"/>`).join('');
+      if (n > 1) s += `<path class="viz-area" fill="url(#${uid}-a)" d="M${pts[0][0]},${y0}L${pts.map((p) => p.join(',')).join('L')}L${pts[n - 1][0]},${y0}Z"/>`;
+      s += `<path class="viz-line" pathLength="1" style="stroke:var(--s${k + 1})" d="M${pts.map((p) => p.join(',')).join('L')}"/>`;
+      s += pts.map(([px, py], i) => `<circle class="viz-dot" style="fill:var(--s${k + 1});--d:${i * 36}ms" cx="${px}" cy="${py}" r="4"/>`).join('');
       const [lx, ly] = pts[n - 1], last = o.line.values[n - 1]; // the latest value, written at the end of the line
-      s += `<text class="viz-end" x="${lx}" y="${ly + (last < 0 ? 18 : -10)}" text-anchor="${n > 1 ? 'end' : 'middle'}">${esc(af(last))}</text>`;
+      const low = last < 0 && ly + 18 > H - bot - 2; // a lowest point at the foot of the plot: keep its figure off the month names
+      s += `<text class="viz-end" x="${low && n > 1 ? lx - 10 : lx}" y="${low ? H - bot - 5 : ly + (last < 0 ? 18 : -10)}" text-anchor="${n > 1 ? 'end' : 'middle'}">${esc(af(last))}</text>`;
     }
     o.cats.forEach((c, i) => { if (i % every === 0 || i === n - 1 && (n - 1) % every >= every / 2) s += `<text class="viz-x" x="${cx(i)}" y="${H - 8}" text-anchor="middle">${esc(c.short || c.label)}</text>`; });
     o.cats.forEach((c, i) => {
@@ -139,7 +147,7 @@ function vizColumns(host, o) {
     const old = plot.querySelector('svg');
     plot.insertAdjacentHTML('afterbegin', s);
     old?.remove();
-    if (!grown && !vizCalm()) { plot.classList.add('grow'); setTimeout(() => plot.classList.remove('grow'), 1400); } // the columns grow once, not on every resize
+    if (!grown && !vizCalm()) { plot.classList.add('grow'); setTimeout(() => plot.classList.remove('grow'), 1900); } // the chart draws itself once, not on every resize
     grown = true;
     if (active >= 0) show(active);
   };

@@ -2561,7 +2561,7 @@ const AR = {
   // ── the launcher, the applications and the top bar (v28) ──
   'How to use this screen': 'طريقة استخدام هذه الشاشة',
   'Skip to content': 'تخطَّ إلى المحتوى',
-  'All applications': 'كل التطبيقات', 'Applications': 'التطبيقات', 'Favourites': 'المفضلة', 'Recent': 'الأخيرة', 'Screens': 'الشاشات',
+  '{n} screens': 'الشاشات: {n}', 'All applications': 'كل التطبيقات', 'Applications': 'التطبيقات', 'Favourites': 'المفضلة', 'Recent': 'الأخيرة', 'Screens': 'الشاشات',
   'Search applications and screens': 'ابحث في التطبيقات والشاشات', 'Change application': 'تغيير التطبيق',
   'Sections of this application': 'أقسام هذا التطبيق', 'Screens of this application': 'شاشات هذا التطبيق', 'Where you are': 'مكانك الآن',
   'Add to favourites': 'أضف إلى المفضلة', 'Remove from favourites': 'أزل من المفضلة',

@@ -1,11 +1,11 @@
-/* SpicyMeal ERP — base: the page, type, links, focus and the small helpers every screen uses. */
+/* SpicyMeal ERP — base: the page and the light on it, type, links, focus and the small helpers every screen uses. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
 body {
   font: 400 var(--t-base)/1.5 var(--font-ui);
   color: var(--ink);
-  background: var(--bg);
+  background: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -13,17 +13,26 @@ body {
   font-feature-settings: "cv11", "ss03";
 }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* The light on the page: a warm glow of crimson from the top corner where reading starts, champagne from
+   the other, and a little gold rising from the foot. One fixed layer behind everything, so scrolling
+   never repaints it. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(52% 46% at 0% 0%, rgba(227, 24, 55, .115), transparent 70%),
+    radial-gradient(48% 42% at 100% 0%, rgba(212, 175, 55, .24), transparent 72%),
+    radial-gradient(80% 50% at 50% 118%, rgba(170, 130, 54, .11), transparent 70%); }
+[dir="rtl"] body::before { transform: scaleX(-1); }
 img, svg, video { max-width: 100%; }
 h1, h2, h3 { font-family: var(--font-display); color: var(--ink); }
-h1 { font-size: var(--t-3xl); font-weight: 600; line-height: 1.14; letter-spacing: var(--track-tight); }
+h1 { font-size: var(--t-3xl); font-weight: 650; line-height: 1.12; letter-spacing: var(--track-tight); }
 h2 { font-size: var(--t-lg); font-weight: 600; line-height: 1.3; letter-spacing: var(--track-snug); }
 h3 { font-size: var(--t-md); font-weight: 600; line-height: 1.3; }
 [dir="rtl"] :is(h1, h2, h3) { letter-spacing: 0; }
 p { margin: 0 0 var(--sp-3); }
-a { color: var(--info); text-underline-offset: 2px; text-decoration-thickness: from-font; }
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: from-font; }
 a:hover { text-decoration-color: currentColor; }
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-4) 0; }
-::selection { background: color-mix(in srgb, var(--focus) 20%, transparent); color: inherit; }
+::selection { background: rgba(212, 175, 55, .34); color: inherit; }
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent; }
 [hidden] { display: none !important; }
 
@@ -32,7 +41,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-4) 0; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-xs); }
 
 /* helpers */
-.boot { display: grid; place-items: center; min-height: 100vh; color: var(--ink-3); font-weight: 600; letter-spacing: .02em; }
+/* while the system starts: the logo on its plate with a ring of gold turning round it */
+.boot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 100vh; color: var(--ink-3); font-weight: 600; letter-spacing: .02em; }
+.boot-mark { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: var(--satin); box-shadow: var(--hi), var(--sh-md); }
+.boot-mark::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; padding: 3px; background: conic-gradient(from var(--ang), rgba(170, 130, 54, 0) 0deg, #aa8236 90deg, #f3e5ab 200deg, #d4af37 270deg, rgba(170, 130, 54, 0) 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: angSpin 1.4s linear infinite; }
+.boot-mark img { width: 50px; height: auto; }
 .row { display: flex; gap: var(--sp-2) 10px; align-items: center; flex-wrap: wrap; }
 .row.nowrap, .nowrap { flex-wrap: nowrap; }
 .grow { flex: 1; }
@@ -42,13 +55,13 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--sp-4) 0; }
 .num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .ar { font-size: 13px; color: var(--ink-2); unicode-bidi: plaintext; text-align: left; }
 .code, code { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); }
-code { background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
+code { background: var(--sunk); padding: 1px 6px; border-radius: 6px; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pos { color: var(--ok); font-weight: 600; }
 .neg { color: var(--bad); font-weight: 600; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .print-only { display: none; }
-kbd { font: 500 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-3); white-space: nowrap; }
+kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--satin); color: var(--ink-3); white-space: nowrap; }
 details > summary { cursor: pointer; font-weight: 600; }
 .arr { display: inline-block; color: var(--ink-3); }
 
@@ -67,6 +80,6 @@ ul.checklist li { display: flex; gap: 10px; align-items: flex-start; }
 [dir="rtl"] .arr, [dir="rtl"] .out-btn svg { transform: scaleX(-1); }
 
 /* "Skip to content": out of sight until the keyboard reaches it */
-.skip { position: fixed; top: 8px; inset-inline-start: 8px; z-index: 100; height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-md); background: var(--ink); color: #fff; font: 600 13px/1 var(--font-ui); cursor: pointer; transform: translateY(-64px); transition: transform var(--dur-1); }
+.skip { position: fixed; top: 8px; inset-inline-start: 8px; z-index: 100; height: 38px; padding: 0 16px; border: 0; border-radius: var(--r-md); background: var(--onyx); color: var(--on-onyx); font: 600 13px/1 var(--font-ui); box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .5), var(--sh-lg); cursor: pointer; transform: translateY(-64px); transition: transform var(--dur-1); }
 .skip:focus-visible { transform: none; }
 main:focus { outline: none; }

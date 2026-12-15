@@ -2,8 +2,10 @@
 /* SpicyMeal ERP — the applications, the launcher and the navigation that hangs from the top bar.
 
    There is no side bar anywhere. Getting around works in three steps:
-     1. the launcher (#/panel), the first screen after signing in: the logo, a welcome line, a search
-        box, the person's favourites and recent screens, and one card per application they may open;
+     1. the launcher (#/panel), the first screen after signing in: a stage with the logo and a welcome
+        line, a search box, the person's favourites and recent screens on a dock, and one tile per
+        application they may open. Every application has a tone (TONE below): the colour of its jewel,
+        of the light on its tile and of its mark in the menus;
      2. the bar at the top of every screen: the logo (back to the launcher), the application you are
         in (a menu to change to another), where you are, search, notifications, language, your account;
      3. the row under the bar: the screens of the application as tabs. What does not fit goes under
@@ -56,6 +58,9 @@ function appList(me) {
   if (rest.length) add({ id: 'more', name: 'More', icon: 'grid', desc: 'Other screens you can open.' }, [[null, rest]]);
   return out;
 }
+/** The tone of each application: a class of the jewel (.gem) and of the tile. Crimson when not named. */
+const TONE = { orders: 'wine', inventory: 'onyx', purchasing: 'gold', production: 'bronze', finance: 'champagne', payments: 'ruby', maintenance: 'graphite', reports: 'ivory', staff: 'sand', admin: 'steel', more: 'ivory' };
+const toneOf = (id) => (TONE[id] ? ` t-${TONE[id]}` : '');
 const appOf = (me, href) => appList(me).find((a) => a.screens.some((n) => n[0] === href));
 /** The little red counts that ride on a link: messages waiting, items to reorder. */
 const navCount = (h) => (h === '#/inventory' ? '<span class="badge count" data-reorder hidden></span>' : h === '#/inbox' ? '<span class="badge count" data-msgs hidden></span>' : '');
@@ -70,21 +75,29 @@ async function Launcher(main) {
   const hijri = now.toLocaleDateString(ar ? 'ar-SA-u-ca-islamic-umalqura-nu-latn' : 'en-GB-u-ca-islamic-umalqura', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'long', year: 'numeric' });
   const who = [me.name === roleLabel(me) ? '' : tr(roleLabel(me)), me.branch_name || ''].filter(Boolean);
   const pins = pinnedScreens(), recent = recentScreens().filter((n) => !pins.some((p) => p[0] === n[0])).slice(0, 6);
-  const card = (a, i) => `<a class="app-card" href="${a.screens[0][0]}" data-app="${a.id}"${a.single ? ` data-key="${esc(a.screens[0][0].slice(2))}"` : ''} style="--i:${Math.min(i, 14)}">
-      <span class="app-ic" aria-hidden="true">${icon(a.icon)}</span>
+  // a tile: its light and its mark lie on a layer of their own (clipped to the tile); the jewel, the words
+  // and the arrow stand above it, so they can lift off the surface when the tile leans
+  const card = (a, i) => `<a class="app-card${toneOf(a.id)}" href="${a.screens[0][0]}" data-app="${a.id}"${a.single ? ` data-key="${esc(a.screens[0][0].slice(2))}"` : ''} style="--i:${Math.min(i, 14)}">
+      <span class="app-bg" aria-hidden="true"><i class="app-aura"></i><i class="app-mark">${icon(a.icon)}</i><i class="app-shine"></i></span>
+      <span class="gem app-ic${toneOf(a.id)}" aria-hidden="true">${icon(a.icon)}</span>
       <span class="app-t"><b class="app-n">${esc(a.name)}</b><span class="app-d">${esc(a.desc)}</span></span>
-      ${a.screens.map((n) => navCount(n[0])).join('')}<span class="app-go" aria-hidden="true">${icon('chevR')}</span></a>`;
+      ${a.screens.map((n) => navCount(n[0])).join('')}<span class="app-f"><span class="app-c">${a.single ? '' : `${a.screens.length} screens`}</span><span class="app-go" aria-hidden="true">${icon('chevR')}</span></span></a>`;
   const chip = ([h, l, ic], fav) => `<a class="lx-chip${fav ? ' fav' : ''}" href="${h}" data-key="${esc(h.slice(2))}">${icon(fav ? 'star' : ic)}<span>${esc(l)}</span></a>`;
   main.innerHTML = `<div class="lx${quiet || deckCalm() ? '' : ' lx-in'}">
       <header class="lx-hero">
-        <img class="lx-logo" src="/logo.png" alt="SpicyMeal">
-        <h1 class="lx-hi" data-noi18n>${esc(tr(hello))}${ar ? '،' : ','} <b>${esc(me.name)}</b></h1>
-        <p class="lx-meta" data-noi18n>${[...who, greg, hijri].map((x) => `<span>${esc(x)}</span>`).join('')}</p>
-        <label class="lx-search">${icon('search')}<input type="search" id="lx-q" placeholder="Search applications and screens" aria-label="Search applications and screens" autocomplete="off" spellcheck="false" enterkeyhint="go"><kbd data-noi18n aria-hidden="true">/</kbd></label>
+        <div class="lx-copy">
+          <p class="lx-eyebrow" data-noi18n>SpicyMeal ERP</p>
+          <h1 class="lx-hi" data-noi18n>${esc(tr(hello))}${ar ? '،' : ','} <b>${esc(me.name)}</b></h1>
+          <p class="lx-meta" data-noi18n>${[...who, greg, hijri].map((x) => `<span>${esc(x)}</span>`).join('')}</p>
+          <label class="lx-search">${icon('search')}<input type="search" id="lx-q" placeholder="Search applications and screens" aria-label="Search applications and screens" autocomplete="off" spellcheck="false" enterkeyhint="go"><kbd data-noi18n aria-hidden="true">/</kbd></label>
+        </div>
+        <div class="lx-medal"><img class="lx-logo" src="/logo.png" alt="SpicyMeal"></div>
       </header>
       <div class="lx-body" id="lx-home">
-        ${pins.length ? `<section class="lx-sec"><h2 class="lx-h">Favourites</h2><div class="lx-chips">${pins.map((n) => chip(n, true)).join('')}</div></section>` : ''}
-        ${recent.length ? `<section class="lx-sec"><h2 class="lx-h">Recent</h2><div class="lx-chips">${recent.map((n) => chip(n, false)).join('')}</div></section>` : ''}
+        ${pins.length || recent.length ? `<div class="lx-dock">
+          ${pins.length ? `<section class="lx-sec"><h2 class="lx-h">Favourites</h2><div class="lx-chips">${pins.map((n) => chip(n, true)).join('')}</div></section>` : ''}
+          ${recent.length ? `<section class="lx-sec"><h2 class="lx-h">Recent</h2><div class="lx-chips">${recent.map((n) => chip(n, false)).join('')}</div></section>` : ''}
+        </div>` : ''}
         <section class="lx-sec"><h2 class="lx-h">Applications</h2><div class="lx-grid">${apps.map(card).join('')}</div></section>
       </div>
       <div class="lx-body" id="lx-found" hidden></div>
@@ -103,7 +116,7 @@ async function Launcher(main) {
     const hitScreens = apps.flatMap((a) => (a.single ? [] : a.screens.filter((n) => has(n[1], w)).map((n) => [n, a])));
     found.innerHTML = !hitApps.length && !hitScreens.length ? `<p class="lx-none">Nothing matches — try another word.</p>`
       : `${hitApps.length ? `<section class="lx-sec"><h2 class="lx-h">Applications</h2><div class="lx-grid">${hitApps.map(card).join('')}</div></section>` : ''}
-         ${hitScreens.length ? `<section class="lx-sec"><h2 class="lx-h">Screens</h2><div class="lx-hits">${hitScreens.map(([[h, l, ic], a]) => `<a class="lx-hit" href="${h}"><span class="app-ic sm" aria-hidden="true">${icon(ic)}</span><b>${esc(l)}</b><small>${esc(a.name)}</small><span class="app-go" aria-hidden="true">${icon('chevR')}</span></a>`).join('')}</div></section>` : ''}`;
+         ${hitScreens.length ? `<section class="lx-sec"><h2 class="lx-h">Screens</h2><div class="lx-hits">${hitScreens.map(([[h, l, ic], a]) => `<a class="lx-hit" href="${h}"><span class="gem sm${toneOf(a.id)}" aria-hidden="true">${icon(ic)}</span><b>${esc(l)}</b><small>${esc(a.name)}</small><span class="app-go" aria-hidden="true">${icon('chevR')}</span></a>`).join('')}</div></section>` : ''}`;
     if (cm.last) applyCounts(cm.last);
     applyReorder();
   };
@@ -121,6 +134,17 @@ document.addEventListener('keydown', (e) => {
   const q = $('#lx-q');
   if (q) { e.preventDefault(); q.focus(); }
 });
+
+/** The jewel beside the title of a screen: the picture of the screen in the tone of its application.
+    app.js calls this as soon as a screen is drawn (and drawn again), before it is shown. */
+function pageJewel(main) {
+  const h1 = main?.classList?.contains('main') ? $('.page-head h1', main) : null;
+  if (!h1 || !deck.last || !state.me || $('.ph-gem', main)) return;
+  const app = appOf(state.me, deck.last), cur = app?.screens.find((n) => n[0] === deck.last);
+  if (!app) return;
+  h1.parentElement.classList.add('ph-t');
+  h1.parentElement.insertAdjacentHTML('afterbegin', `<span class="gem ph-gem${toneOf(app.id)}" aria-hidden="true">${icon(cur?.[2] || app.icon)}</span>`);
+}
 
 /** The app.js router calls this when a screen has been drawn: a page inside a screen (one order,
     one invoice) gets its own title at the end of the path in the top bar. */
@@ -195,8 +219,8 @@ document.addEventListener('scroll', (e) => { if (popOpen && !popOpen.m.contains(
 /** The menu of applications, from the name of the open one in the top bar. */
 function appMenu() {
   const btn = $('#app-btn');
-  popMenu(btn, `<a class="pm-all" role="menuitem" href="#/panel"><span class="pm-ic">${icon('grid')}</span><span>All applications</span></a><div class="pm-sep" role="separator"></div>`
-    + appList(state.me).map((a) => `<a role="menuitem" href="${a.screens[0][0]}"${a.id === btn.dataset.app ? ' class="on" aria-current="true"' : ''}><span class="pm-ic">${icon(a.icon)}</span><span>${esc(a.name)}</span></a>`).join(''), 'app-menu');
+  popMenu(btn, `<a class="pm-all" role="menuitem" href="#/panel"><span class="gem t-onyx" aria-hidden="true">${icon('grid')}</span><span>All applications</span></a><div class="pm-sep" role="separator"></div>`
+    + appList(state.me).map((a) => `<a role="menuitem" href="${a.screens[0][0]}"${a.id === btn.dataset.app ? ' class="on" aria-current="true"' : ''}><span class="gem${toneOf(a.id)}" aria-hidden="true">${icon(a.icon)}</span><span>${esc(a.name)}</span></a>`).join(''), 'app-menu');
 }
 
 // ───────────────────────── the top bar and the row of tabs ─────────────────────────
@@ -206,7 +230,7 @@ function shellBar(app, cur, top, deep) {
   const b = $('#app-btn');
   b.hidden = !app;
   b.dataset.app = app ? app.id : '';
-  if (app) b.innerHTML = `<span class="hud-app-ic" aria-hidden="true">${icon(app.icon)}</span><span class="hud-app-n">${esc(app.name)}</span><span class="hud-app-v" aria-hidden="true">${icon('chevD')}</span>`;
+  if (app) b.innerHTML = `<span class="gem${toneOf(app.id)}" aria-hidden="true">${icon(app.icon)}</span><span class="hud-app-n">${esc(app.name)}</span><span class="hud-app-v" aria-hidden="true">${icon('chevD')}</span>`;
   const label = cur ? cur[1] : PAGE_LABEL[top] || '';
   const sep = (hid) => `<span class="crumb-s" aria-hidden="true"${hid ? ' hidden' : ''}>${icon('chevR')}</span>`;
   const here = !label || (cur && (app?.single || app?.name === label)) ? '' : deep && cur ? `<a class="crumb-a" href="${cur[0]}">${esc(label)}</a>` : `<b>${esc(label)}</b>`;

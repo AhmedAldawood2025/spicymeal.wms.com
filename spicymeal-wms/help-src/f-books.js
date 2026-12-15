@@ -9,7 +9,7 @@ H('books', 'ACCOUNTANT CFO ADMIN', {
     ['Nothing has to be entered: every delivery, branch order, count, payment, bank line, petty cash record, customer invoice and asset is booked by itself.', 'لا يلزم إدخال شيء: كل توريد وطلب فرع وجرد ودفعة وحركة بنكية وعهدة نقدية وفاتورة عميل وأصل يُقيَّد تلقائيًا.'],
     ['Press a tile to open the statement or list behind it.', 'اضغط أي مربع لفتح القائمة أو الكشف الذي خلفه.'],
     ['In **The last 12 months**, point at a month in the chart (or tap it on a phone) to see its income, costs and result; click it (or tap again) to open that month\'s Profit & Loss.', 'في **آخر 12 شهرًا**، أشر إلى شهر في الرسم (أو اضغطه على الجوال) لترى إيراداته وتكاليفه ونتيجته؛ واضغطه (أو اضغط مرة ثانية) لفتح الأرباح والخسائر لذلك الشهر.', '#bk-trend'],
-    ['Gold tiles need attention: journals waiting, petty cash waiting, payments the books cannot tie to a bank, and the books check of last month.', 'المربعات الذهبية تحتاج انتباهًا: قيود بانتظار الاعتماد، وعهدة بانتظار الترحيل، ومدفوعات لم تُربط ببنك، وفحص دفاتر الشهر الماضي.'],
+    ['Tiles lit in red need attention: journals waiting, petty cash waiting, payments the books cannot tie to a bank, and the books check of last month.', 'المربعات المضاءة بالأحمر تحتاج انتباهًا: قيود بانتظار الاعتماد، وعهدة بانتظار الترحيل، ومدفوعات لم تُربط ببنك، وفحص دفاتر الشهر الماضي.'],
     ['**Bring the books up to date** books the latest records at once (the system also does it every hour).', 'زر **تحديث الدفاتر الآن** يقيّد آخر السجلات فورًا (والنظام يفعل ذلك كل ساعة أيضًا).', '#bk-refresh'],
   ],
   tips: [
