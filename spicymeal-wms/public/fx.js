@@ -80,15 +80,33 @@
   window.fxIntroReset = () => { try { sessionStorage.removeItem(KEY); } catch { /* no storage: no opening */ } };
 
   // ───────── a button answers: a ring of gold when its work is done, a short shake when it is refused ─────────
-  let pressed = null, at = 0;
-  document.addEventListener('click', (e) => { const b = e.target.closest?.('.btn'); if (b) { pressed = b; at = performance.now(); } }, true);
-  const answer = (cls, ms) => {
-    const b = pressed;
-    if (!b || !b.isConnected || performance.now() - at > 8000 || calm.matches) return;
+  let pressed = null, at = 0, sig = null;
+  const plain = (b) => b.className.replace(/\s*\bis-[a-z]+/g, '');
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('.btn'); if (b) { pressed = b; at = performance.now(); sig = { id: b.id, text: b.textContent.trim(), cls: plain(b) }; } }, true);
+  // A save usually draws the screen again, so the button that was pressed is gone. Its answer goes to the
+  // same button on the new screen: the one with its id, or the only one with its words and its look.
+  const twin = () => {
+    if (sig.id) return document.getElementById(sig.id);
+    const same = [...document.querySelectorAll('.btn')].filter((x) => x.textContent.trim() === sig.text && plain(x) === sig.cls);
+    return same.length === 1 ? same[0] : null;
+  };
+  const mark = (b, cls, ms) => {
     b.classList.remove('is-done', 'is-off');
     void b.offsetWidth; // start the animation again when the same button is answered twice
     b.classList.add(cls);
     setTimeout(() => b.classList.remove(cls), ms);
+  };
+  const answer = (cls, ms) => {
+    if (!pressed || performance.now() - at > 8000 || calm.matches) return;
+    let b = pressed.isConnected ? pressed : twin();
+    if (b) mark(b, cls, ms);
+    const t0 = performance.now();
+    const follow = () => { // for a little under a second, in case the screen is drawn again
+      if (performance.now() - t0 > 900) return;
+      if (!b || !b.isConnected) { const n = twin(); if (n && n !== b) { pressed = b = n; mark(n, cls, ms); return; } }
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
   };
   const say = window.toast;
   if (typeof say === 'function') {

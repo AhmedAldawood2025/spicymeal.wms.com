@@ -12,6 +12,12 @@
 
 let vizSeq = 0; // each chart's gradients need names of their own
 const vizCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A chart draws itself the first time it is on screen, not while it still waits further down the page.
+const vizSeen = (el, run) => {
+  if (!('IntersectionObserver' in window)) return run();
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); run(); } }, { rootMargin: '0px 0px -14% 0px' }); // a little way into the window, whatever its height
+  io.observe(el);
+};
 const vizSAR = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** A month 'YYYY-MM' as a short and a long label, in the screen's language. */
 function vizMonth(ym, withYear) {
@@ -80,7 +86,11 @@ function vizColumns(host, o) {
   fig.append(plot);
   host.replaceChildren(fig);
   const n = o.cats.length, uid = `vz${++vizSeq}`;
-  let geo = null, active = -1, touch = false, before = -1, drawnW = 0, grown = false;
+  let geo = null, active = -1, touch = false, before = -1, drawnW = 0;
+  if (!vizCalm()) { // held empty until it is on screen, then it draws itself once (never again on a resize)
+    plot.classList.add('wait');
+    vizSeen(plot, () => { plot.classList.replace('wait', 'grow'); setTimeout(() => plot.classList.remove('grow'), 1900); });
+  }
 
   const show = (i, focus) => {
     if (!geo || i < 0 || i >= n) return hide();
@@ -147,8 +157,6 @@ function vizColumns(host, o) {
     const old = plot.querySelector('svg');
     plot.insertAdjacentHTML('afterbegin', s);
     old?.remove();
-    if (!grown && !vizCalm()) { plot.classList.add('grow'); setTimeout(() => plot.classList.remove('grow'), 1900); } // the chart draws itself once, not on every resize
-    grown = true;
     if (active >= 0) show(active);
   };
 
@@ -216,6 +224,6 @@ function vizRanked(host, o) {
   });
   fig.append(list, tip);
   host.replaceChildren(fig);
-  if (!vizCalm()) requestAnimationFrame(() => fig.classList.add('grow'));
+  if (!vizCalm()) vizSeen(fig, () => requestAnimationFrame(() => fig.classList.add('grow')));
   else fig.classList.add('grow', 'calm');
 }

@@ -463,6 +463,7 @@ table.sp-br tbody th { width: 15%; font-size: 11px; text-align: start; }
 .viz-end { fill: var(--ink); font-size: var(--t-xs); font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
 .viz-line { fill: none; stroke-width: 2.75; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 1px var(--panel)) drop-shadow(0 3px 5px rgba(170, 130, 54, .55)); }
 .viz-area { pointer-events: none; }
+.viz-plot.wait :is(.viz-bar, .viz-line, .viz-dot, .viz-area, .viz-end) { opacity: 0; }
 .viz-plot.grow .viz-area { animation: fade .7s .8s both; }
 .viz-dot { stroke: var(--panel); stroke-width: 2; transform-box: fill-box; transform-origin: 50% 50%; }
 .viz-band { fill: #d4af37; fill-opacity: .13; pointer-events: none; transition: opacity .15s, x .18s var(--ease-out); }

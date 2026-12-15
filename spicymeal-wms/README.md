@@ -336,8 +336,8 @@ until all of this is done — it needs the owner's approval and a WhatsApp Busin
   light follows the edge; the logo medal on the red stage shifts a little as you move. The first number tile of
   a dashboard is black with its figure in gold. On a phone or tablet nothing tilts and nothing depends on
   hovering. The first time you sign in, a short red curtain with the logo lifts (about a second, once).
-* **Buttons answer you** — the main button shows a moving band of light while it saves, a gold ring when the
-  save worked and a short shake when it was refused. Charts draw themselves once when they appear.
+* **Buttons answer you** — a button shows a moving band of light while it saves, a gold ring when the save
+  worked and a short shake when it was refused. Charts draw themselves once, when you scroll to them.
 * **Go to…** (Ctrl K / ⌘ K) — type a few letters to jump to any screen of your menu, start a request, change
   the language, or open Help.
 * **Smooth changes** — screens glide into each other: forward when you open something (a list → one item),

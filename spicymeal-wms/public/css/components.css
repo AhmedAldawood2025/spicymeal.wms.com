@@ -117,6 +117,7 @@ a.tile:hover::after { opacity: 1; transform: translateX(3px) rotate(45deg); }
 .btn.is-busy { overflow: hidden; pointer-events: none; cursor: progress; }
 .btn.is-busy::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 55%; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .6), rgba(255, 255, 255, 0)); transform: translateX(-110%); animation: busyRun 1s linear infinite; }
 .btn:not(.primary, .dark).is-busy::after { background: linear-gradient(90deg, rgba(212, 175, 55, 0), rgba(212, 175, 55, .45), rgba(212, 175, 55, 0)); }
+.btn.is-busy:disabled { opacity: .86; cursor: progress; }
 .btn.is-done { animation: doneRing .8s var(--ease-out); }
 .btn.is-off { animation: nudge .4s var(--ease-out); }
 

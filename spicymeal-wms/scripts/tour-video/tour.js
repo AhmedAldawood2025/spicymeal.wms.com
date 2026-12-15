@@ -1,5 +1,5 @@
 'use strict';
-// SpicyMeal ERP — the new look (v28). Records the tour video in three parts: en (desktop, English),
+// SpicyMeal ERP — the luxury look (v29: crimson lacquer, champagne gold, depth and motion). Records the tour video in three parts: en (desktop, English),
 // phone (driver, English) and ar (desktop, Arabic), on a COPY of the demo database (TEST data only).
 // See README.md in this folder. Needs Playwright with Chromium (not a dependency of the system).
 //   DEMO_PW=<demo password> node tour.js <copy-of-demo.db> <outdir> [en phone ar]
@@ -21,23 +21,23 @@ const INIT = ({ lang }) => {
   #__cur{position:fixed;left:0;top:0;opacity:0;transition:opacity .3s}
   #__cur svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
   @media (pointer: coarse){#__cur{display:none}}
-  .__rip{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #e71937;animation:__rip .6s ease-out forwards}
+  .__rip{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #e31837;animation:__rip .6s ease-out forwards}
   @keyframes __rip{from{transform:scale(.25);opacity:1}to{transform:scale(1.5);opacity:0}}
-  .__spot{position:fixed;border:2px solid #b08733;border-radius:14px;box-shadow:0 0 0 5px rgba(176,135,51,.18),0 10px 28px rgba(176,135,51,.16);animation:__spot var(--d,2.4s) ease forwards}
+  .__spot{position:fixed;border:2px solid #d4af37;border-radius:18px;box-shadow:0 0 0 5px rgba(212,175,55,.2),0 0 26px rgba(212,175,55,.42);animation:__spot var(--d,2.4s) ease forwards}
   @keyframes __spot{0%{opacity:0;transform:scale(1.04)}14%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
-  #__cap{position:fixed;inset-inline-start:24px;bottom:24px;max-width:640px;padding:13px 20px 15px;border-radius:14px;background:rgba(29,29,31,.95);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.26);border-inline-start:3px solid #c9a24d;opacity:0;transform:translateY(16px);transition:opacity .35s ease,transform .35s ease}
+  #__cap{position:fixed;inset-inline-start:24px;bottom:24px;max-width:640px;padding:13px 20px 15px;border-radius:14px;background:linear-gradient(180deg,rgba(46,38,33,.97),rgba(20,17,15,.97));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(212,175,55,.3),0 18px 44px rgba(30,10,6,.36);border-inline-start:3px solid #d4af37;opacity:0;transform:translateY(16px);transition:opacity .35s ease,transform .35s ease}
   #__cap.on{opacity:1;transform:none}
-  #__cap i{font-style:normal;display:block;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#d9b872;margin-bottom:3px}
+  #__cap i{font-style:normal;display:block;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#e7cf7c;margin-bottom:3px}
   #__cap b{display:block;font-family:"SM Inter","SM Plex Arabic",sans-serif;font-size:22px;font-weight:600;letter-spacing:-.015em;line-height:1.25}
   #__cap span{display:block;margin-top:4px;font-size:15.5px;line-height:1.45;color:#d2d2d7}
   #__cap span:empty{display:none}
-  #__card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:#fff;color:#1d1d1f;opacity:0;transition:opacity .45s ease}
+  #__card{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(120% 120% at 50% 30%,#f2395a 0%,#d51531 24%,#a50f25 56%,#5d0a18 100%);color:#fff;opacity:0;transition:opacity .45s ease}
   #__card.on{opacity:1}
-  #__card img{width:124px;height:auto;margin-bottom:18px}
-  #__card i{font-style:normal;font-size:14px;font-weight:600;letter-spacing:.28em;color:#b08733;text-transform:uppercase}
+  #__card img{box-sizing:border-box;width:136px;height:136px;object-fit:contain;padding:22px;margin-bottom:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #d4af37,0 0 0 4px rgba(255,255,255,.55),0 0 0 15px rgba(243,229,171,.14),0 26px 54px -18px rgba(40,0,8,.85)}
+  #__card i{font-style:normal;font-size:14px;font-weight:600;letter-spacing:.28em;color:#f3e5ab;text-transform:uppercase}
   #__card b{display:block;font-family:"SM Inter","SM Plex Arabic",sans-serif;font-size:62px;font-weight:600;letter-spacing:-.035em;margin:10px 0 22px;line-height:1.08}
-  #__card b::after{content:"";display:block;width:44px;height:3px;border-radius:2px;background:#e71937;margin:22px auto 0}
-  #__card span{display:block;font-size:21px;color:#6e6e73;max-width:820px;line-height:1.55;white-space:pre-line}
+  #__card b::after{content:"";display:block;width:72px;height:3px;border-radius:2px;background:linear-gradient(90deg,#aa8236,#f3e5ab,#d4af37,#aa8236);margin:22px auto 0}
+  #__card span{display:block;font-size:21px;color:rgba(255,255,255,.88);max-width:820px;line-height:1.55;white-space:pre-line}
   #__card.on img,#__card.on i{animation:__up .7s cubic-bezier(.2,.8,.2,1) both}
   #__card.on b{animation:__up .7s .08s cubic-bezier(.2,.8,.2,1) both}
   #__card.on span{animation:__up .7s .18s cubic-bezier(.2,.8,.2,1) both}
@@ -45,7 +45,8 @@ const INIT = ({ lang }) => {
   #__tour.__ar #__cap b,#__tour.__ar #__card b{font-family:"SM Plex Arabic","SM Inter",sans-serif;letter-spacing:0}
   #__tour.__ar #__cap i,#__tour.__ar #__card i{letter-spacing:0;font-size:13.5px}
   #__tour.__ar #__cap span{font-size:16.5px;line-height:1.6}
-  @keyframes __up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}`;
+  @keyframes __up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+  .pop-notice{display:none!important}`; // a reminder that slides in at its own time would land under the pointer in the middle of a click
   const mount = () => {
     if (document.getElementById('__tour')) return;
     const st = document.createElement('style'); st.textContent = css; document.documentElement.appendChild(st);
@@ -159,6 +160,12 @@ const INIT = ({ lang }) => {
     };
     const scroll = async (y, ms = 900) => { await p.evaluate((d) => window.scrollBy({ top: d, behavior: 'smooth' }), y); await sleep(ms); };
     const top = async (ms = 500) => { await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await sleep(ms); };
+    const lean = async (loc, ms = 260) => {
+      if (!(await loc.count())) { mark('!! nothing to lean on'); return; }
+      await loc.first().evaluate((e) => e.scrollIntoView({ block: 'nearest', behavior: 'smooth' })).catch(() => {}); await sleep(250);
+      const bb = await loc.first().boundingBox(); if (!bb) return;
+      for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.28], [0.8, 0.26], [0.82, 0.76], [0.22, 0.78], [0.5, 0.5]]) { await glide(bb.x + bb.width * fx, bb.y + bb.height * fy, 14); await sleep(ms); }
+    };
     const sweep = async (sel, n = 3, ms = 260) => {
       const items = p.locator(sel).filter({ visible: true }); const c = Math.min(n, await items.count());
       for (let i = 0; i < c; i++) { const bb = await items.nth(i).boundingBox(); if (!bb || bb.y > 760 || bb.y < 70) continue; await glide(bb.x + bb.width * 0.45, bb.y + bb.height / 2, 14); await sleep(ms); }
@@ -182,7 +189,7 @@ const INIT = ({ lang }) => {
       await p.waitForSelector('[name=email]'); await signIn(u, false); await top(0);
       await sleep(hold); await capOff(); await cardOff(); await sleep(800);
     };
-    return { p, sleep, cap, capOff, card, cardOff, spot, glide, settle, vis, tap, go, scroll, top, sweep, openBeside, peekBtn, signIn, switchTo, mark, shot, wipe };
+    return { p, sleep, cap, capOff, card, cardOff, spot, glide, settle, vis, tap, go, scroll, top, sweep, lean, openBeside, peekBtn, signIn, switchTo, mark, shot, wipe };
   }
 
   const DESK = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
@@ -190,27 +197,32 @@ const INIT = ({ lang }) => {
 
   // ───────────────────────── English, desktop ─────────────────────────
   if (want('en')) await record('en', DESK, { lang: 'en' }, async (h) => {
-    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, openBeside, peekBtn, signIn, switchTo, vis, tap, settle, wipe } = h;
+    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, lean, openBeside, peekBtn, signIn, switchTo, vis, tap, settle, wipe } = h;
     const hoverChart = async (sel, n = 4) => { await p.locator(sel + ' .viz').first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await sleep(900); const bars = p.locator(sel + ' .viz-hit').filter({ visible: true }); const c = await bars.count(); if (!c) { h.mark('!! no chart ' + sel); return; }
       for (let i = Math.max(0, c - n); i < c; i++) { const bb = await bars.nth(i).boundingBox(); if (bb) { await glide(bb.x + bb.width / 2, bb.y + bb.height * 0.6, 12); await sleep(620); } } };
     await p.goto(B); await p.waitForSelector('[name=email]'); await glide(1200, 730, 2);
-    await card('The new look', 'SpicyMeal ERP', 'A short tour: English first, then Arabic.\nEverything you see is TEST demo data.');
+    await card('The luxury look', 'SpicyMeal ERP', 'A short tour: English first, then Arabic.\nEverything you see is TEST demo data.');
     await sleep(4200); await cardOff(); await sleep(500);
-    await cap('Sign in', 'A calm sign-in page', 'Your logo and one form. Everyone has their own login.');
-    await sleep(900); await signIn('warehouse', true);
+    await cap('Sign in', 'Signing in, in your colours', 'Your logo on a red stage and one form. Everyone has their own login.');
+    await sleep(1100); await signIn('warehouse', true);
+    await cap('Opening', 'A short opening, each time you sign in', 'The red curtain lifts and your applications arrive one after another.');
+    await sleep(2700);
 
     // home: the applications
-    await cap('Home', 'Your applications, and nothing else', 'One card for each part of the system you may open. No dashboard to read first.');
-    await spot('.lx-hero', 2200); await sweep('a.app-card', 4, 300); await sleep(300);
+    await cap('Home', 'Your applications, each in its own colour', 'One card for each part of the system you may open. No dashboard to read first.');
+    await spot('.lx-hero', 2200); await lean(vis('.lx-hero'), 300); await sleep(200);
+    await cap('Home · Depth', 'Cards lean toward the pointer', 'The icon lifts off the card and a line of gold light follows its edge.');
+    for (const i of [0, 1, 2]) await lean(p.locator('a.app-card').nth(i), 250);
+    await sleep(300);
     await cap('Home · Search', 'Type to find any screen', 'Screens you star and the ones you opened last also wait here.');
     await tap(vis('#lx-q'), 120); await p.keyboard.type('count', { delay: 120 }); await sleep(1700);
     await wipe('#lx-q'); await sleep(400);
 
     // an application: top bar and tabs
     await go('#/orders', 450);
-    await cap('Navigation', 'No side menu, on any screen', 'The screens of an application are a row of tabs under the top bar.');
+    await cap('Navigation', 'No side menu, on any screen', 'The screens of an application are a row of tabs under the black top bar.');
     await spot('#nav', 2300); await sleep(2500);
-    await cap('Navigation', 'Change application from the top bar', 'The open application is named beside the logo. Click it to jump to another.');
+    await cap('Navigation', 'Change application from the top bar', 'The open application sits beside the logo with its own icon and colour. Click it to jump to another.');
     await tap(vis('#app-btn'), 200); await sleep(700); await sweep('.pop-menu a', 4, 260); await sleep(1100);
     await p.keyboard.press('Escape'); await sleep(350);
 
@@ -281,10 +293,16 @@ const INIT = ({ lang }) => {
     await cap('Accounts · Supplier Invoices', 'Check an invoice beside the list', 'Prices and quantities are compared with what was really received.');
     await openBeside(ROW('invoices'), 500); await sleep(1700); await peekBtn('next', 1100); await p.keyboard.press('Escape'); await settle(300);
     await go('#/books', 700);
+    await cap('Accounts · The books', 'The lead figure in gold, alerts lit in red', 'Number tiles lean a little under the pointer. Every figure is worked out from the books.');
+    await lean(p.locator('#main .tiles .tile').first(), 300); await lean(vis('#main .tile.hot'), 300); await sleep(400);
+    await cap('Accounts · Buttons answer you', 'A band of light while it works, a gold ring when it is done', 'Here the accountant brings the books up to date.');
+    // (the answer is held back for a moment, only in this recording, so the band of light can be seen)
+    await p.route('**/api/gl/refresh', async (r) => { await new Promise((k) => setTimeout(k, 1100)); const got = await r.fetch(); await r.fulfill({ response: got }); });
+    await tap(vis('#bk-refresh'), 600); await sleep(3000); await p.unroute('**/api/gl/refresh'); await settle(300);
     await cap('Accounts · The books', 'A big application keeps its screens in sections', 'Statements, Bookkeeping and Closing sit in one menu beside the tabs.');
     await tap(vis('#sec-btn'), 200); await sleep(800); await sweep('.pop-menu .pm-col a', 5, 230); await sleep(1300);
     await p.keyboard.press('Escape'); await sleep(350);
-    await cap('Accounts · The books', 'Charts you can point at', 'The books keep themselves from every payment. Point at a month to read it.');
+    await cap('Accounts · The books', 'Charts draw themselves, then you can point at them', 'The books keep themselves from every payment. Point at a month to read it.');
     await hoverChart('#bk-trend', 4); await sleep(500);
 
     // CFO
@@ -348,14 +366,19 @@ const INIT = ({ lang }) => {
 
   // ───────────────────────── Arabic, desktop ─────────────────────────
   if (want('ar')) await record('ar', DESK, { lang: 'ar' }, async (h) => {
-    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, openBeside, peekBtn, signIn, vis, tap, settle } = h;
+    const { p, sleep, cap, capOff, card, cardOff, spot, glide, go, scroll, top, sweep, lean, openBeside, peekBtn, signIn, vis, tap, settle } = h;
     await p.goto(B); await p.waitForSelector('[name=email]'); await glide(80, 730, 2);
     await card('العربية', 'النظام نفسه بالعربية', 'من اليمين إلى اليسار، مع التاريخ الهجري.\nكل ما يظهر بيانات تجريبية (TEST).');
     await sleep(4200); await cardOff(); await sleep(500);
     await cap('تسجيل الدخول', 'صفحة الدخول بالعربية', 'كل شخص يختار لغته، ويحفظها النظام له.');
     await sleep(1000); await signIn('cfo', true);
-    await cap('الرئيسية', 'تطبيقاتك في مكان واحد', 'بطاقة لكل جزء من النظام مسموح لك، مع البحث والمفضلة والشاشات الأخيرة.');
-    await spot('.lx-hero', 2200); await sweep('a.app-card', 4, 330); await sleep(700);
+    await cap('الافتتاحية', 'افتتاحية قصيرة عند كل دخول', 'ترتفع الستارة الحمراء وتظهر تطبيقاتك واحدًا تلو الآخر.');
+    await sleep(2700);
+    await cap('الرئيسية', 'تطبيقاتك في مكان واحد، ولكل تطبيق لونه', 'بطاقة لكل جزء من النظام مسموح لك، مع البحث والمفضلة والشاشات الأخيرة.');
+    await spot('.lx-hero', 2200); await lean(vis('.lx-hero'), 300); await sleep(200);
+    await cap('الرئيسية · العمق', 'البطاقة تميل نحو المؤشر', 'ترتفع الأيقونة عن البطاقة ويضيء حدّها بخط ذهبي.');
+    for (const i of [0, 1, 2]) await lean(p.locator('a.app-card').nth(i), 260);
+    await sleep(400);
     await go('#/requests', 600);
     await cap('التنقل', 'بلا قائمة جانبية في أي شاشة', 'شاشات كل تطبيق صف من التبويبات تحت الشريط العلوي، واسم التطبيق المفتوح بجانب الشعار.');
     await spot('#nav', 2300); await sleep(2600);
@@ -366,7 +389,9 @@ const INIT = ({ lang }) => {
     await peekBtn('next', 1100); await peekBtn('next', 1100); await spot('#peek .peek-bar', 2000); await sleep(1500);
     await p.keyboard.press('Escape'); await settle(400);
     await go('#/books', 800);
-    await cap('لوحة الدفاتر', 'رسوم بيانية تفاعلية', 'الدفاتر تُسجَّل وحدها من كل دفعة. مرّر المؤشر على أي شهر لترى أرقامه.');
+    await cap('لوحة الدفاتر', 'الرقم الأهم بالذهبي، والتنبيهات مضاءة بالأحمر', 'كل الأرقام محسوبة من الدفاتر نفسها.');
+    await lean(p.locator('#main .tiles .tile').first(), 300); await lean(vis('#main .tile.hot'), 300); await sleep(400);
+    await cap('لوحة الدفاتر', 'رسوم بيانية ترسم نفسها ثم تتفاعل معك', 'الدفاتر تُسجَّل وحدها من كل دفعة. مرّر المؤشر على أي شهر لترى أرقامه.');
     await p.locator('#bk-trend').first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'smooth' })).catch(() => {}); await sleep(900);
     { const bars = p.locator('#bk-trend .viz-hit').filter({ visible: true }); const c = await bars.count(); if (!c) h.mark('!! no chart');
       for (let i = Math.max(0, c - 4); i < c; i++) { const bb = await bars.nth(i).boundingBox(); if (bb) { await glide(bb.x + bb.width / 2, bb.y + bb.height * 0.6, 12); await sleep(650); } } }
@@ -382,7 +407,7 @@ const INIT = ({ lang }) => {
     await go('#/panel', 500);
     await sweep('a.app-card', 3, 380); await sleep(1600);
     await capOff();
-    await card('شكراً', 'SpicyMeal ERP', 'بالعربية والإنجليزية · على الكمبيوتر والجوال\nالمظهر الجديد · بيانات تجريبية فقط');
+    await card('شكراً', 'SpicyMeal ERP', 'بالعربية والإنجليزية · على الكمبيوتر والجوال\nالمظهر الفاخر الجديد · بيانات تجريبية فقط');
     await sleep(4400);
   });
 

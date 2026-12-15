@@ -1,7 +1,8 @@
 # Tour video
 
-Records the tour of SpicyMeal ERP in the v28 look (applications on the home page, top bar, tabs; light only):
-about 4¾ minutes in all — 3 minutes in English on a desktop, a driver on a phone, then 1¼ minutes in Arabic —
+Records the tour of SpicyMeal ERP in the v29 look (crimson lacquer, champagne gold, depth and motion; applications
+on the home page, top bar, tabs; light only): about 6 minutes in all — just under 4 minutes in English on a desktop, a driver
+on a phone, then just under 2 minutes in Arabic —
 with captions on screen and no sound. The mouse goes from screen to screen the way a person does: the card on the
 home page or the application menu in the top bar, then the tab. The video file itself is not kept in the repository.
 

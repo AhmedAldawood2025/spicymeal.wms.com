@@ -33,8 +33,10 @@ async function api(method, path, body) {
   try {
     res = await fetch(path, {
       method, credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      // the server refuses anything that changes data unless it is sent as JSON (other websites cannot do that),
+      // so a request with nothing to say still sends an empty object
+      headers: sending ? { 'Content-Type': 'application/json' } : {},
+      body: sending ? JSON.stringify(body === undefined ? {} : body) : undefined,
     });
   } catch (x) {
     // no answer at all: the connection or the server is down (not a refusal by the server)
@@ -71,8 +73,10 @@ async function modal({ title, body, ok = 'Confirm', okClass = 'primary', cancel 
 }
 
 async function busy(btn, fn) {
+  const lit = btn?.classList?.contains('btn') ? btn : null; // a button also shows the band of light; a list or a tick box is only locked
   if (btn) btn.disabled = true;
-  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; }
+  lit?.classList.add('is-busy');
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; lit?.classList.remove('is-busy'); }
 }
 
 const ICON = {

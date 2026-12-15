@@ -49,6 +49,8 @@
 
   /* charts */
   .viz-tip { display: none; }
+  .viz-plot.wait :is(.viz-bar, .viz-line, .viz-dot, .viz-area, .viz-end) { opacity: 1 !important; }
+  .viz-ranked .vr-bar { transform: none !important; }
   .vr-bar { transform: none; transition: none; }
 
   /* product labels: one per label, no frame */
