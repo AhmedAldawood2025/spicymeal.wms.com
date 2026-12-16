@@ -5,6 +5,8 @@ warehouse accepts them, assigns drivers and dispatches, branches confirm what
 they received, and accountants look up accepted quantities. Stock is always
 calculated from a transaction ledger.
 
+A plain list of everything the system does is in [`FEATURES.md`](FEATURES.md).
+
 The design document is in [`docs/DESIGN.md`](docs/DESIGN.md). It covers the
 architecture, schema, permissions, workflow, screens, inventory logic, status
 flow, sample data, open assumptions, and recommendations that were not built.
