@@ -583,29 +583,42 @@ function serveStatic(req, res, pathname) {
   fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }
 
-function createServer({ dbFile }) {
+// timers: false on Vercel, where the hourly and per-minute jobs are called by a schedule (GET /api/cron/hourly, /api/cron/minute)
+function createServer({ dbFile, timers = true }) {
   const { db, seeded, migrated } = openDb(dbFile);
   const failedLogins = new Map(); // per server: see /api/login
-  // photos live in an uploads folder next to the database (a temporary folder for an in-memory test database)
-  db.uploadsDir = dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
+  // photos live in an uploads folder next to the database (a temporary folder for an in-memory test database); on Postgres, in the database
+  db.uploadsDir = db.isPostgres ? null : dbFile === ':memory:' ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wms-uploads-')) : path.join(path.dirname(dbFile), 'uploads');
   const tick = () => { try { M.generateDue(db); } catch (e) { console.error('Maintenance schedule check failed:', e.message); }
     try { RC.generateAll(db); } catch (e) { console.error('Recurring payments check failed:', e.message); }
     // the books: bank rules, then the automatic entries (so statements open fast), then the daily reminders
     try { GL.applyRules(db); GL.sync(db); } catch (e) { console.error('Books update failed:', e.message); }
     try { GR.reminders(db); } catch (e) { console.error('Books reminders failed:', e.message); } };
   let changes = 0; const boot = Date.now().toString(36);
-  route('GET', '/api/changes', [], () => ({ v: `${boot}-${changes}` }));
-  tick();
-  const timer = setInterval(() => { tick(); changes += 1; }, 3600e3);
-  timer.unref();
+  // open screens re-check when this moves; on Postgres several servers share the database, so it comes from the database
+  route('GET', '/api/changes', [], ({ db: d }) => ({ v: d.isPostgres ? `pg-${d.prepare('SELECT total_changes() n').get().n}` : `${boot}-${changes}` }));
   // every minute: reminders (requests due, calendar, morning summary) and WhatsApp messages waiting to go out
   const minute = async () => {
     try { const r = N.runReminders(db); if (r.requests || r.events || r.digests) changes += 1; } catch (e) { console.error('Reminder check failed:', e.message); }
     try { await WA.processOutbox(db); } catch (e) { console.error('WhatsApp sending failed:', e.message); }
   };
-  const minuteTimer = setInterval(minute, 60e3);
-  minuteTimer.unref();
-  const server = http.createServer(async (req, res) => {
+  if (timers) {
+    tick();
+    const timer = setInterval(() => { tick(); changes += 1; }, 3600e3);
+    timer.unref();
+    const minuteTimer = setInterval(minute, 60e3);
+    minuteTimer.unref();
+  }
+  // the same jobs, called by a schedule (Vercel Cron or Supabase pg_cron) with the CRON_SECRET
+  route('GET', '/api/cron/:job', null, async ({ req, params }) => {
+    const secret = process.env.CRON_SECRET;
+    const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (!secret || given.length !== secret.length || !require('node:crypto').timingSafeEqual(Buffer.from(given), Buffer.from(secret))) throw new S.AppError(401, 'Not allowed');
+    if (params.job === 'hourly') { tick(); changes += 1; return { ok: true, job: 'hourly' }; }
+    if (params.job === 'minute') { await minute(); return { ok: true, job: 'minute' }; }
+    throw new S.AppError(404, 'Not found');
+  });
+  const handler = async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -656,9 +669,10 @@ function createServer({ dbFile }) {
       const query = Object.fromEntries(url.searchParams);
       const out = await r.handler({ db, user, body, query, params, token, req, res, failedLogins });
       if (req.method !== 'GET' && r.pattern !== '/api/login' && r.pattern !== '/api/logout') changes += 1; // open screens re-check only when this moves
-      if (out && out.file) { // a stored photo or document; documents open on their own, sandboxed
+      if (out && (out.file || out.data)) { // a stored photo or document; documents open on their own, sandboxed
         res.writeHead(200, { 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=3600',
           'Content-Disposition': out.name ? `inline; filename*=UTF-8''${encodeURIComponent(out.name)}` : 'inline', ...(out.name ? { 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'self'" } : {}) });
+        if (out.data) return res.end(out.data);
         return fs.createReadStream(out.file).on('error', () => res.destroy()).pipe(res);
       }
       if (out && typeof out.text === 'string' && Object.keys(out).length === 1) { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(out.text); }
@@ -669,22 +683,23 @@ function createServer({ dbFile }) {
       console.error(e);
       send(500, { error: 'Unexpected server error' });
     }
-  });
-  return { server, db, seeded, migrated };
+  };
+  const server = http.createServer(handler);
+  return { server, handler, db, seeded, migrated, jobs: { tick, minute } };
 }
 
 module.exports = { createServer };
 
 if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
-  const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db');
+  const dbFile = process.env.DATABASE_URL || process.env.DB_FILE || path.join(__dirname, '..', 'data', 'wms.db');
   const { server, db, seeded, migrated } = createServer({ dbFile });
   // Accounts still on a shared default password get their own temporary password. Checking every
   // account takes a few seconds, so it runs only until no default passwords are left (or after an upgrade).
   const checked = db.prepare("SELECT 1 FROM app_meta WHERE key='accounts.defaults_cleared'").get();
   const issued = checked && !seeded && !migrated ? [] : A.issueTempPasswords(db);
   db.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('accounts.defaults_cleared', ?)").run(new Date().toISOString());
-  const sheet = issued.length ? A.writePasswordSheet(path.dirname(dbFile), issued) : null;
+  const sheet = issued.length ? A.writePasswordSheet(dbFile.includes('://') ? path.join(__dirname, '..', 'data') : path.dirname(dbFile), issued) : null;
   // Daily backup: at start, then checked every hour (one copy per day).
   const backupDir = process.env.BACKUP_DIR || path.join(path.dirname(dbFile), 'backups');
   const backup = () => { try { const f = backupNow(db, backupDir); if (f) console.log(`Backup saved: ${f}`); } catch (e) { console.error('Backup failed:', e.message); } };
