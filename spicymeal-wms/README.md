@@ -28,6 +28,12 @@ warehouse, factory, maintenance, tech1, driver1 or any branch and see what each 
 again from scratch, close the window, delete the `data\demo` folder and double-click the file again. The real
 system and the demo can run at the same time.
 
+**On a Mac:** double-click **`Start SpicyMeal (Mac).command`** for the system (http://localhost:3000), or
+**`Start SpicyMeal DEMO (Mac).command`** for the sample data (http://127.0.0.1:3001, kept in `data/demo` and
+answering on that Mac only). Node.js must be installed first: the LTS version from https://nodejs.org. The first
+time, macOS may ask whether to open the file: choose **Open**, or right-click the file and choose **Open**. Keep its
+window open while you use the system; closing it stops the system.
+
 **Other computers:**
 
 ```bash
