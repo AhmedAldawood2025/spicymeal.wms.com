@@ -93,7 +93,7 @@ CREATE OR REPLACE FUNCTION date(t text) RETURNS text LANGUAGE sql IMMUTABLE AS $
 -- total_changes(): a number that moves whenever any table is written (the books use it to skip work when nothing changed)
 CREATE OR REPLACE FUNCTION total_changes() RETURNS bigint LANGUAGE plpgsql AS $$ BEGIN RETURN (SELECT last_value FROM wms_changes); END $$;
 CREATE OR REPLACE FUNCTION wms_count_change() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN PERFORM nextval('wms_changes'); RETURN NULL; END $$;
+BEGIN PERFORM nextval(quote_ident(TG_TABLE_SCHEMA) || '.wms_changes'); RETURN NULL; END $$;
 
 -- SUM(condition) counts the rows where it holds, as in SQLite
 CREATE OR REPLACE FUNCTION xsum_bool(s bigint, v boolean) RETURNS bigint LANGUAGE sql IMMUTABLE AS $$ SELECT CASE WHEN v IS NULL THEN s ELSE COALESCE(s, 0) + v::int END $$;
