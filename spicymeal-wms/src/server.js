@@ -33,6 +33,8 @@ const PC = require('./pettycash');
 const AR = require('./receivables');
 const FX = require('./fixedassets');
 const VT = require('./vat');
+const SL = require('./sales');
+const CC = require('./cashcollect');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -366,6 +368,31 @@ route('POST', '/api/vat/returns', [CFO], ({ db, user, body }) => VT.fileReturn(d
 route('POST', '/api/vat/returns/:id/pay', [CFO], ({ db, user, params, body }) => VT.payReturn(db, user, params.id, body));
 route('POST', '/api/vat/returns/:id/cancel', [CFO], ({ db, user, params, body }) => VT.cancelReturn(db, user, params.id, body));
 route('PUT', '/api/vat/period', [CFO], ({ db, user, body }) => VT.setPeriodKind(db, user, body));
+// Till sales and till closings from LazyWait: the CFO and the administrator only (role checks are repeated inside sales.js)
+const TILLS = [CFO, ADM];
+route('GET', '/api/lazywait', TILLS, ({ db, user, query }) => SL.overview(db, user, query));
+route('GET', '/api/lazywait/items', TILLS, ({ db, user, query }) => SL.items(db, user, query));
+route('GET', '/api/lazywait/report', TILLS, ({ db, user, query }) => SL.report(db, user, query));
+route('PUT', '/api/lazywait/groups', TILLS, ({ db, user, body }) => SL.saveGroups(db, user, body));
+route('GET', '/api/lazywait/closings', [CFO, ADM, ACC], ({ db, user, query }) => SL.listClosings(db, user, query));
+route('GET', '/api/lazywait/cashiers', [CFO, ADM, ACC], ({ db, user, query }) => SL.cashiers(db, user, query));
+route('PUT', '/api/lazywait/closings/review', [CFO, ADM, ACC], ({ db, user, body }) => SL.reviewClosing(db, user, body));
+route('GET', '/api/lazywait/imports', TILLS, ({ db, user }) => SL.listImports(db, user));
+route('POST', '/api/lazywait/import', TILLS, ({ db, user, body }) => SL.importSales(db, user, body), { maxBody: 8e6 });
+route('GET', '/api/lazywait/settings', TILLS, ({ db, user }) => SL.getSettings(db, user));
+route('PUT', '/api/lazywait/settings', [CFO], ({ db, user, body }) => SL.saveSettings(db, user, body));
+route('PUT', '/api/lazywait/branches', TILLS, ({ db, user, body }) => SL.saveBranches(db, user, body));
+route('POST', '/api/lazywait/push-key', TILLS, ({ db, user }) => SL.newPushKey(db, user));
+// the automatic daily push: no sign-in, a key made on the settings screen instead
+// cash collection: the branches' till cash to the bank (the cash collector; accountants see it)
+const CASHC = 'CASH_COLLECTOR';
+route('GET', '/api/cash', [CASHC, CFO, ADM, ACC], ({ db, user, query }) => CC.view(db, user, query));
+route('GET', '/api/cash/handovers/:id', [CASHC, CFO, ADM, ACC], ({ db, user, params }) => CC.handoverClosings(db, user, params.id));
+route('POST', '/api/cash/handovers', [CASHC, CFO, ADM], ({ db, user, body }) => CC.receive(db, user, body));
+route('POST', '/api/cash/handovers/:id/undo', [CASHC, CFO, ADM], ({ db, user, params }) => CC.undoReceive(db, user, params.id));
+route('POST', '/api/cash/deposits', [CASHC, CFO, ADM], ({ db, user, body }) => CC.deposit(db, user, body));
+route('POST', '/api/cash/deposits/:id/undo', [CASHC, CFO, ADM], ({ db, user, params }) => CC.undoDeposit(db, user, params.id));
+route('POST', '/api/lazywait/push', null, ({ db, body, req }) => SL.push(db, req.headers.authorization, body), { maxBody: 8e6 });
 
 // Recurring payments: cost centers, expense categories, the register and its due periods (role checks are inside recurring.js)
 const RSEE = [ACC, CFO, ADM];

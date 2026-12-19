@@ -16,7 +16,8 @@ Each person has their own login and sees only the applications and screens their
 | Warehouse Manager | Accepts branch orders, assigns drivers, buys from suppliers, keeps the stock |
 | Factory Manager | The same for the factory, plus production, recipes and labels |
 | Driver | Sees today's loads and stops on a phone, marks them loaded and delivered, does tasks |
-| Accountant | Checks invoices, prepares payments, keeps the books |
+| Accountant | Checks invoices, prepares payments, keeps the books, reviews till closings |
+| Cash Collector (part time) | Receives the cash from each branch, counts it against the till closings, deposits it in the bank |
 | CFO | Approves and pays, sets budgets, closes the months |
 | Maintenance Supervisor | Runs maintenance jobs, schedules, licenses, vehicles and equipment |
 | Technician | Sees and finishes their own jobs |
@@ -144,6 +145,29 @@ Each person has their own login and sees only the applications and screens their
   gain or loss.
 - **VAT Return.** Worked out from the books, with every document behind each box. The CFO records it as filed
   and paid.
+- **Till Sales (LazyWait), CFO and administrator only.** Each branch's daily sales (net, VAT, gross, orders)
+  and every till closing (cash expected and counted, cards, other payments, the shortage or extra and the
+  cashier's reason) are brought in from a LazyWait file, or sent each day by an automatic push with a key.
+  Loading the same day again replaces it, never counts it twice. LazyWait branches are matched to ours and each
+  payment type (Geidea, Locate, Mada…) is given the account it is paid into. Once the CFO switches booking on,
+  the sales, VAT, till cash, payments awaiting the bank and cash shortages go into the books by themselves, and
+  the Profit & Loss, Branch Results and VAT Return include them.
+- **Branch sales report (CFO and administrator).** Any date range, each branch and all branches together:
+  orders, net, VAT, gross, refunds and voids, split by how it was paid (cash, Geidea, Locate, online card,
+  coupons), where the order came from (till, call centre, Locate app, online) and order type (pickup, delivery,
+  dine in, delivery by our own drivers), with a day-by-day table. The CFO can change the groups in Setup.
+- **Menu items (CFO and administrator).** Best and weakest items for a date range and branch: units, net
+  sales, share of sales, how many items make 80% of sales, average price, and the change against the period
+  before. Each branch's top three items side by side.
+- **Till closings review (CFO, administrator, accountants).** Accountants mark each closing as fine or send it
+  to HR with a note. A Cashiers view shows each cashier's closings, shortages and a flag when shortages repeat.
+  HR records its action (for example a warning) on the closing; once it does, the review can't be changed.
+- **Cash collection.** A Cash Collector login sees only the cash waiting at each branch (from the till
+  closings), records the cash received with the counted amount (a note is required when it differs), and
+  records each bank deposit with its slip number. Accounts, the CFO and the administrator see the same screen.
+  When booking is on, received cash moves from the branch till to "Branch cash with the cash collector", any
+  difference goes to cash differences, and a deposit moves to "Cash deposited, not yet on the bank statement"
+  until the bank line arrives.
 - **Bank Lines to Book.** Bank lines that are not a regular payment are booked to an account, with rules that
   book similar lines by themselves next time.
 - **Books Check.** A list of what is still open before closing a month.
@@ -286,7 +310,7 @@ stored.
 
 ## Not built yet
 
-- Restaurant sales and till closings from LazyWait. The statements say so until that link is set up.
+- Pulling LazyWait sales directly from LazyWait's own servers (today a file is brought in, or a scheduled job pushes it).
 - Payroll, leave and attendance.
 - A separate HR login and a read-only General Manager login.
 - Sending e-invoices to ZATCA.
