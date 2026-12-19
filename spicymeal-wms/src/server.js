@@ -33,6 +33,7 @@ const PC = require('./pettycash');
 const AR = require('./receivables');
 const FX = require('./fixedassets');
 const VT = require('./vat');
+const SL = require('./sales');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const SESSION_HOURS = 12;
@@ -374,6 +375,18 @@ route('POST', '/api/vat/returns', [CFO], ({ db, user, body }) => VT.fileReturn(d
 route('POST', '/api/vat/returns/:id/pay', [CFO], ({ db, user, params, body }) => VT.payReturn(db, user, params.id, body));
 route('POST', '/api/vat/returns/:id/cancel', [CFO], ({ db, user, params, body }) => VT.cancelReturn(db, user, params.id, body));
 route('PUT', '/api/vat/period', [CFO], ({ db, user, body }) => VT.setPeriodKind(db, user, body));
+// Till sales and till closings from LazyWait: the CFO and the administrator only (role checks are repeated inside sales.js)
+const TILLS = [CFO, ADM];
+route('GET', '/api/lazywait', TILLS, ({ db, user, query }) => SL.overview(db, user, query));
+route('GET', '/api/lazywait/closings', TILLS, ({ db, user, query }) => SL.listClosings(db, user, query));
+route('GET', '/api/lazywait/imports', TILLS, ({ db, user }) => SL.listImports(db, user));
+route('POST', '/api/lazywait/import', TILLS, ({ db, user, body }) => SL.importSales(db, user, body), { maxBody: 8e6 });
+route('GET', '/api/lazywait/settings', TILLS, ({ db, user }) => SL.getSettings(db, user));
+route('PUT', '/api/lazywait/settings', [CFO], ({ db, user, body }) => SL.saveSettings(db, user, body));
+route('PUT', '/api/lazywait/branches', TILLS, ({ db, user, body }) => SL.saveBranches(db, user, body));
+route('POST', '/api/lazywait/push-key', TILLS, ({ db, user }) => SL.newPushKey(db, user));
+// the automatic daily push: no sign-in, a key made on the settings screen instead
+route('POST', '/api/lazywait/push', null, ({ db, body, req }) => SL.push(db, req.headers.authorization, body), { maxBody: 8e6 });
 
 // Recurring payments: cost centers, expense categories, the register and its due periods (role checks are inside recurring.js)
 const RSEE = [ACC, CFO, ADM];
