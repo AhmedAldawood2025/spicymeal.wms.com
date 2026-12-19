@@ -398,6 +398,8 @@ SB.buildSchedule(db, admin, { kind: 'CALLCENTER', base_id: oc.base_id, start: oc
   GL.applyRules(db); GL.sync(db, { force: true });
 }
 }
+// test branch only: sample data for the changes waiting for review
+for (const line of require('./demo-extras')(db)) console.log(`  ${line}`);
 console.log('Demo data loaded.');
 
 // Demo starter only (DEMO_LOGIN=1): every account gets the same new random password, so you can sign in
