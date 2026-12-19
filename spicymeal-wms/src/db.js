@@ -1643,6 +1643,9 @@ const LATE_COLUMNS = {
   // a new recurring payment added by accounts: PENDING while the CFO decides, NOT_APPROVED after a rejection or withdrawal
   // (kept on record, switched off, no due periods); empty once approved — and for every payment added before this rule
   recurring_payments: ["approval TEXT CHECK (approval IS NULL OR approval IN ('PENDING','NOT_APPROVED'))"],
+  // money received that a bank statement line proves: the line, whether the receipt was made from it, and the account it had before
+  cust_receipts: ['bank_line_id INTEGER REFERENCES bank_lines(id)', 'bank_made INTEGER NOT NULL DEFAULT 0', 'pre_bank_account_id INTEGER REFERENCES gl_accounts(id)'],
+  bank_accounts: ['import_layout TEXT'],   // the column layout of the last statement imported into this account (JSON), offered again next time
 };
 function ensureLateColumns(db) {
   let changed = false;
@@ -1822,6 +1825,7 @@ function openDb(file) {
   if (existing && ensureLateColumns(db)) migrated = true;
   db.exec(SCHEMA);
   ensureLateColumns(db);
+  db.exec('CREATE INDEX IF NOT EXISTS ix_custrec_bankline ON cust_receipts(bank_line_id)');
   widenCalendarRepeat(db);
   widenChangeRequests(db);
   hashSessionTokens(db);
