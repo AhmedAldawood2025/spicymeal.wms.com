@@ -43,6 +43,8 @@ const AR: Record<string, string> = {
   'Offline. Changes will be sent when you are back online.': 'لا يوجد اتصال. سيتم إرسال التغييرات عند عودة الاتصال.',
   'Waiting to send: {n}': 'بانتظار الإرسال: {n}',
   'Showing what was saved at {t}': 'يعرض ما تم حفظه الساعة {t}',
+  'Not sent': 'لم يُرسل',
+  'Task is already cancelled': 'المهمة ملغاة مسبقًا',
   'Saved on the phone. It will be sent when you are back online.': 'حُفظ على الهاتف. سيتم إرساله عند عودة الاتصال.',
   // other roles, until their screens are in the app
   'Open the website': 'افتح الموقع',

@@ -3,7 +3,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import NetInfo from '@react-native-community/netinfo';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { api, ApiError, setOnSignedOut, setToken, type User } from './api';
 import { translate, type Lang } from './i18n';
 import { enqueue, flush, type QueuedAction } from './queue';
@@ -49,6 +49,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState<QueuedAction[]>([]);
   const syncing = useRef(false);
+  const langRef = useRef<Lang>('en');
+  langRef.current = lang;
   const qc = useQueryClient();
 
   const t = useCallback((p: string, v?: Record<string, string | number>) => translate(lang, p, v), [lang]);
@@ -58,9 +60,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await secure.clearToken();
     await cache.clear();
     await prefs.set('user', '');
+    qc.clear(); // the next person to sign in on this phone must not see this person's screens
     setPending([]);
     setUser(null);
-  }, []);
+  }, [qc]);
 
   const loadMe = useCallback(async () => {
     const me = await api<User>('GET', '/api/me');
@@ -111,6 +114,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const r = await flush(queueStore, (a) => api(a.method, a.path, a.body).then(() => undefined));
       if (r.sent.length || r.refused.length) await qc.invalidateQueries();
+      if (r.refused.length) {
+        Alert.alert(translate(langRef.current, 'Not sent'), r.refused.map((x) => `${x.action.label}: ${translate(langRef.current, x.message)}`).join('\n'));
+      }
     } finally {
       setPending(await queueStore.get());
       syncing.current = false;

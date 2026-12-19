@@ -9,8 +9,10 @@ export interface FlushResult { sent: QueuedAction[]; refused: { action: QueuedAc
 
 // Sends what is waiting, oldest first. Stops at the first action that still cannot reach the server, so
 // "Loaded" always arrives before the "Delivered" that depends on it.
-// A 409 (conflict) means the server already has it, for example "Already marked delivered" after a resend
-// whose first answer was lost: that counts as sent. Other refusals are dropped and reported once.
+// A refusal that says the action is already done ("Already marked delivered" after a resend whose first answer
+// was lost) counts as sent. Any other refusal, including other conflicts such as a cancelled task or an order
+// reassigned to another driver, is dropped and reported so the driver can see it.
+// Only the actions processed here are removed: anything added while this was sending stays in the queue.
 export async function flush(store: Store, send: Send): Promise<FlushResult> {
   const list = await store.get();
   const out: FlushResult = { sent: [], refused: [], left: 0 };
@@ -23,15 +25,19 @@ export async function flush(store: Store, send: Send): Promise<FlushResult> {
     } catch (e) {
       const status = (e as { status?: number }).status ?? 0;
       if (status === 0 || status >= 500) break; // try again later
-      if (status === 409) out.sent.push(a);
+      if (status === 409 && ALREADY_DONE.has((e as Error).message)) out.sent.push(a);
       else out.refused.push({ action: a, message: (e as Error).message });
     }
   }
-  const rest = list.slice(i);
+  const processed = new Set(list.slice(0, i).map((a) => a.id));
+  const rest = (await store.get()).filter((a) => !processed.has(a.id));
   await store.set(rest);
   out.left = rest.length;
   return out;
 }
+
+// Server messages (spicymeal-wms/src/services.js) that mean the action had already been recorded.
+const ALREADY_DONE = new Set(['Already marked delivered', 'Task is already done']);
 
 export async function enqueue(store: Store, a: Omit<QueuedAction, 'id' | 'at'>, now = new Date()): Promise<QueuedAction> {
   const full: QueuedAction = { ...a, id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`, at: now.toISOString() };

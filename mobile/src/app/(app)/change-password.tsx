@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Banner, Button, Card, Field, Screen, T } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -21,6 +22,7 @@ export default function ChangePassword() {
     try {
       await api('POST', '/api/me/password', { current_password: current, new_password: next });
       passwordChanged();
+      router.replace('/');
     } catch (e) { setError(e instanceof ApiError ? e.message : 'Something went wrong'); } finally { setBusy(false); }
   };
 

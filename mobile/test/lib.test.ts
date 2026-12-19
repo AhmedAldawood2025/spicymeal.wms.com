@@ -48,6 +48,31 @@ test('queue: a resend the server already has (409) counts as sent; other refusal
   assert.equal(store.list.length, 0);
 });
 
+test('queue: a conflict that is not "already done" is reported, not counted as sent', async () => {
+  const store = memStore();
+  await enqueue(store, { method: 'POST', path: '/api/driver/tasks/3/done', body: {}, label: 'Task' });
+  await enqueue(store, { method: 'POST', path: '/api/driver/orders/8/delivered', body: {}, label: 'Delivered' });
+  const r = await flush(store, async (a) => {
+    throw err(409, a.path.includes('tasks') ? 'Task is already cancelled' : 'Load this order at the pickup first');
+  });
+  assert.equal(r.sent.length, 0);
+  assert.deepEqual(r.refused.map((x) => x.message), ['Task is already cancelled', 'Load this order at the pickup first']);
+});
+
+test('queue: an action saved while sending is kept, not lost', async () => {
+  const store = memStore();
+  await enqueue(store, { method: 'POST', path: '/a', body: {}, label: 'a' });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const flushing = flush(store, async () => { await gate; });
+  await enqueue(store, { method: 'POST', path: '/b', body: {}, label: 'b' });
+  release();
+  const r = await flushing;
+  assert.equal(r.sent.length, 1);
+  assert.deepEqual(store.list.map((x) => x.path), ['/b']);
+  assert.equal(r.left, 1);
+});
+
 test('waiting actions are shown as already done on the saved route', () => {
   const route = {
     pickups: [{ warehouse_id: 1, order_date: '2026-12-19', order_ids: [7, 8] }],
