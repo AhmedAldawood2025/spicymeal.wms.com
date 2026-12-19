@@ -414,7 +414,7 @@ if (process.env.DEMO_LOGIN === '1') {
   const set = db.prepare('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?');
   const hash = hashPassword(password);
   db.tx(() => users.forEach((u) => set.run(hash, u.id)));
-  const ROLE = { ADMIN: 'Admin - everything, including Staff', CFO: 'CFO - approvals, payments, bank', ACCOUNTANT: 'Accounts - payments, suppliers, bank', WAREHOUSE_MANAGER: 'Warehouse / factory manager', MAINT_SUPERVISOR: 'Maintenance supervisor', TECHNICIAN: 'Maintenance technician', DRIVER: 'Driver - deliveries', BRANCH: 'Branch' };
+  const ROLE = { ADMIN: 'Admin - everything, including Staff', CFO: 'CFO - approvals, payments, bank', ACCOUNTANT: 'Accounts - payments, suppliers, bank', WAREHOUSE_MANAGER: 'Warehouse / factory manager', MAINT_SUPERVISOR: 'Maintenance supervisor', TECHNICIAN: 'Maintenance technician', DRIVER: 'Driver - deliveries', BRANCH: 'Branch', CASH_COLLECTOR: 'Cash collector - branch cash to the bank' };
   const w = Math.max(...users.map((u) => u.email.length));
   const sheet = [
     'SpicyMeal ERP - DEMO sign-ins (sample data only, nothing real)', '',

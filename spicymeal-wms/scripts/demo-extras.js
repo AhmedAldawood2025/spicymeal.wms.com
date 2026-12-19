@@ -35,15 +35,31 @@ module.exports = function demoExtras(db) {
     for (const d of days) for (const [id] of br) {
       k++;
       const net = 4000 + k * 137, vat = Math.round(net * 15) / 100, gross = Math.round((net + vat) * 100) / 100;
-      data.days.push({ branch_id: id, date: d, net_sales: net, vat, gross_sales: gross, discounts: 20, tips: 0, refunds: { count: 1, amount: -25 }, voids: { count: 1, amount: 18 }, order_count: 120 + k });
       const cash = Math.round(gross * 30) / 100, card = Math.round(gross * 50) / 100, other = Math.round((gross - cash - card) * 100) / 100;
+      const r2 = (x) => Math.round(x * 100) / 100, n = 120 + k;
+      data.days.push({ branch_id: id, date: d, net_sales: net, vat, gross_sales: gross, discounts: 20, tips: 0, refunds: { count: 1, amount: -25 }, voids: { count: 1, amount: 18 }, order_count: n,
+        payments: [{ method: 'Cash', kind: 'cash', amount: cash, orders: 40 }, { method: 'Mada', kind: 'card', amount: card, orders: 60 }, { method: 'TEST Delivery app', kind: 'other', amount: other, orders: n - 100 }],
+        sources: [{ source: 'Cashier', orders: n - 40, gross_sales: r2(gross * 0.6), net_sales: r2(net * 0.6) }, { source: 'TEST Delivery app', orders: 40, gross_sales: r2(gross * 0.4), net_sales: r2(net * 0.4) }],
+        order_types: [{ order_type: 'Dine in', orders: 30, gross_sales: r2(gross * 0.25), net_sales: r2(net * 0.25) }, { order_type: 'Takeaway', orders: n - 70, gross_sales: r2(gross * 0.35), net_sales: r2(net * 0.35) }, { order_type: 'Delivery', orders: 40, gross_sales: r2(gross * 0.4), net_sales: r2(net * 0.4) }],
+        items: [['TEST Spicy chicken meal', 90 + k, 0.35], ['TEST Classic burger', 60 + k, 0.25], ['TEST Family box', 20 + k, 0.2], ['TEST Fries large', 110, 0.1], ['TEST Soft drink', 150, 0.1]]
+          .map(([name, units, part], j) => ({ name, units, net_sales: r2(net * part), refunded_units: j === 0 && k === 2 ? 1 : 0 })) });
       const short = k === 4 ? 35 : 0;
       data.closings.push({ branch_id: id, closing_id: `TEST-CL-${k}`, terminal_name: 'TEST iPad 1', opened_at: `${d} 08:00`, closed_at: `${S.addDays(d, 1)} 01:30`, opened_by: 'TEST cashier', closed_by: 'TEST cashier',
         opening_cash: 500, sales_total: gross, cash: { system: cash, counted: cash - short }, cards: { system: card, counted: card }, other: { system: other, counted: other },
         card_brands: [{ brand: 'Mada', amount: card }], other_by_type: [{ name: 'TEST Delivery app', amount: other }], total_difference: -short, difference_reason: short ? 'TEST counted short' : '' });
     }
     SL.importSales(db, cfo, { data, confirm: true, file_name: 'TEST LazyWait sample.json' });
-    note.push('Till Sales: 3 days x 3 branches brought in (one 35 SAR cash shortage)');
+    note.push('Till Sales: 3 days x 3 branches with payments, channels, order types and menu items (one 35 SAR cash shortage)');
+    // closings review: one closing already marked fine by accounts, the rest wait for review
+    SL.reviewClosing(db, acc, { closing_id: 'TEST-CL-1', status: 'OK' });
+    // cash collector: a login of its own; Awjam's first-day cash already received, the rest still with the branches
+    const { hashPassword } = require('../src/crypto');
+    db.prepare("INSERT INTO users (name, email, password_hash, role) VALUES ('TEST Cash collector', 'collector', ?, 'CASH_COLLECTOR')").run(hashPassword(require('node:crypto').randomBytes(12).toString('hex')));
+    const CC = require('../src/cashcollect');
+    const col = user('collector');
+    const c2 = db.prepare("SELECT * FROM lw_closings WHERE closing_id='TEST-CL-2'").get();
+    CC.receive(db, col, { closing_ids: ['TEST-CL-2'], counted: (CC.internal.closingCash(c2) / 100).toFixed(2), received_on: day(-2), note: 'TEST' });
+    note.push('Cash collection: login "collector"; one handover received, the others still to collect');
   } catch (e) { note.push(`(till sales skipped: ${e.message})`); }
 
   // 3) Bank statement: a line that pays an approved supplier payment request, and money in from a customer
