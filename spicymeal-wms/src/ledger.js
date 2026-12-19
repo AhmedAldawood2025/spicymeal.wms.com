@@ -45,6 +45,8 @@ const TEMPLATE = [
   ['1110', 'CASH_HQ', 'ASSET', 'CASH', 'Cash on hand — head office', 'النقدية بالصندوق — المركز الرئيسي'],
   ['1115', 'CLEARING', 'ASSET', 'CASH', 'Payments not yet tied to a bank account', 'مدفوعات لم تُربط بحساب بنكي بعد'],
   ['1116', 'LW_CARDS', 'ASSET', 'RECEIVABLE', 'Card payments at the tills, awaiting the bank', 'مدفوعات الشبكة في نقاط البيع بانتظار البنك'],
+  ['1118', 'CASH_COLLECTOR', 'ASSET', 'CASH', 'Branch cash with the cash collector', 'نقدية الفروع لدى محصّل النقدية'],
+  ['1119', 'CASH_TRANSIT', 'ASSET', 'CASH', 'Cash deposited, not yet on the bank statement', 'نقدية مودعة لم تظهر في كشف البنك بعد'],
   ['1117', 'LW_OTHER', 'ASSET', 'RECEIVABLE', 'Other till payments awaiting settlement (apps, devices)', 'مدفوعات أخرى في نقاط البيع بانتظار التسوية (تطبيقات، أجهزة)'],
   ['1210', 'AR', 'ASSET', 'RECEIVABLE', 'Customers (money owed to us)', 'العملاء (الذمم المدينة)'],
   ['1220', 'SUPPLIER_ADVANCES', 'ASSET', 'OTHER_CURRENT_ASSET', 'Advances paid to suppliers', 'دفعات مقدمة للموردين'],
@@ -532,7 +534,7 @@ function runSync(db, t) {
   buildPayables(ctx);
   buildRecurring(ctx);
   buildBankLines(ctx);
-  for (const mod of ['./pettycash', './receivables', './fixedassets', './vat', './sales']) require(mod).glEntries(ctx);
+  for (const mod of ['./pettycash', './receivables', './fixedassets', './vat', './sales', './cashcollect']) require(mod).glEntries(ctx);
   ctx.refresh();
 
   const locked = lockedMonths(db);
