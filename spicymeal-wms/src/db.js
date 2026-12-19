@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN')),
+  role TEXT NOT NULL CHECK (role IN ('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN','CASH_COLLECTOR')),
   branch_id INTEGER REFERENCES branches(id),
   active INTEGER NOT NULL DEFAULT 1,
   warehouse_id INTEGER REFERENCES warehouses(id),
@@ -1374,6 +1374,10 @@ CREATE TABLE IF NOT EXISTS lw_days (
   refunds_h INTEGER NOT NULL DEFAULT 0, refund_count INTEGER NOT NULL DEFAULT 0,
   voids_h INTEGER NOT NULL DEFAULT 0, void_count INTEGER NOT NULL DEFAULT 0,
   order_count INTEGER NOT NULL DEFAULT 0,
+  payments TEXT,                               -- JSON [{method, kind, amount_h, orders}] from the payments on the orders
+  sources TEXT,                                -- JSON [{name, orders, gross_h, net_h}] where the orders came from (till, call centre, apps…)
+  order_types TEXT,                            -- JSON [{name, orders, gross_h, net_h}] pickup, delivery…
+  items TEXT,                                  -- JSON [{name, units, net_h, refunded}] the day's best-selling menu items (LazyWait's top list)
   import_id INTEGER REFERENCES lw_imports(id),
   updated_at TEXT NOT NULL,
   UNIQUE (lw_branch, business_date)
@@ -1393,6 +1397,46 @@ CREATE TABLE IF NOT EXISTS lw_closings (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_lwc_day ON lw_closings(business_date, lw_branch);
+-- Cash collection: the cash collector takes the cash of a branch's till closings, counts it against what the cashiers reported,
+-- and later puts several handovers into one bank deposit.
+CREATE TABLE IF NOT EXISTS cash_handovers (
+  id INTEGER PRIMARY KEY,
+  lw_branch TEXT NOT NULL REFERENCES lw_branches(lw_id),
+  received_on TEXT NOT NULL,
+  expected_h INTEGER NOT NULL,                 -- the cash the cashiers counted at closing
+  counted_h INTEGER NOT NULL,                  -- the cash the collector counted
+  note TEXT,
+  deposit_id INTEGER REFERENCES cash_deposits(id),
+  received_by INTEGER NOT NULL REFERENCES users(id),
+  received_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cash_handover_closings (
+  closing_id TEXT PRIMARY KEY REFERENCES lw_closings(closing_id),   -- a closing's cash is handed over once
+  handover_id INTEGER NOT NULL REFERENCES cash_handovers(id),
+  expected_h INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_cho_handover ON cash_handover_closings(handover_id);
+CREATE TABLE IF NOT EXISTS cash_deposits (
+  id INTEGER PRIMARY KEY,
+  bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id),
+  deposit_date TEXT NOT NULL,
+  slip_no TEXT,
+  amount_h INTEGER NOT NULL,
+  note TEXT,
+  made_by INTEGER NOT NULL REFERENCES users(id),
+  made_at TEXT NOT NULL
+);
+-- An accountant's look at a till closing: fine, or sent to HR (a cashier who is careless with the till). HR records what it did.
+CREATE TABLE IF NOT EXISTS lw_closing_reviews (
+  closing_id TEXT PRIMARY KEY REFERENCES lw_closings(closing_id),
+  status TEXT NOT NULL CHECK (status IN ('OK','HR')),
+  note TEXT,
+  reviewed_by INTEGER REFERENCES users(id),
+  reviewed_at TEXT NOT NULL,
+  hr_action TEXT,                              -- what HR did (a warning…); filled by the HR module, empty until then
+  hr_by INTEGER REFERENCES users(id),
+  hr_at TEXT
+);
 `;
 
 const DEFAULT_PASSWORD = '1234';
@@ -1600,6 +1644,7 @@ function transaction(db) {
 
 // Columns added after the first release; added to older databases on start.
 const LATE_COLUMNS = {
+  lw_days: ['payments TEXT', 'sources TEXT', 'order_types TEXT', 'items TEXT'],   // the payment, order-source and order-type split of a branch day
   schedules: ['draft INTEGER NOT NULL DEFAULT 0'],   // a draft from the schedule builder, not in use yet
   items: ['reorder_level INTEGER', 'barcode TEXT'],   // barcode printed on the supplier's carton, optional
   suppliers: ['vat_number TEXT', 'cr_number TEXT', 'contact_name TEXT', 'phone TEXT', 'email TEXT', 'address TEXT', 'bank_name TEXT', 'iban TEXT', 'payment_terms_days INTEGER'],
@@ -1629,13 +1674,15 @@ function ensureLateColumns(db) {
   return changed;
 }
 
-// v3 → v4 (CFO), v4 → v5 (maintenance roles), v5 → v6 (ADMIN): the users CHECK constraint needs a rebuild; ids kept.
-const ALL_ROLES = "('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN')";
+// v3 → v4 (CFO), v4 → v5 (maintenance roles), v5 → v6 (ADMIN), then the cash collector: the users CHECK constraint needs a rebuild; ids kept.
+const ALL_ROLES = "('BRANCH','WAREHOUSE_MANAGER','ACCOUNTANT','DRIVER','CFO','MAINT_SUPERVISOR','TECHNICIAN','ADMIN','CASH_COLLECTOR')";
 const USER_COLS = ['id', 'name', 'email', 'password_hash', 'role', 'branch_id', 'active', 'warehouse_id', 'driver_id', 'must_change_password'];
 function migrateUserRoles(db) {
   const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE name='users'").get().sql;
-  if (usersSql.includes("'ADMIN'")) return;
-  const copy = USER_COLS.filter((c) => hasColumn(db, 'users', c)).join(', ');
+  if (usersSql.includes("'CASH_COLLECTOR'")) return;
+  // the later columns (lockout counters…) are carried over too, so nobody's state is lost in the rebuild
+  const late = LATE_COLUMNS.users.filter((c) => hasColumn(db, 'users', c.split(' ')[0]));
+  const copy = [...USER_COLS.filter((c) => hasColumn(db, 'users', c)), ...late.map((c) => c.split(' ')[0]).filter((c) => !USER_COLS.includes(c))].join(', ');
   db.exec('PRAGMA foreign_keys = OFF');
   try {
     transaction(db)(() => {
@@ -1652,6 +1699,7 @@ function migrateUserRoles(db) {
         must_change_password INTEGER NOT NULL DEFAULT 0,
         CHECK (role <> 'BRANCH' OR branch_id IS NOT NULL),
         CHECK (role <> 'DRIVER' OR driver_id IS NOT NULL));
+      ${late.filter((c) => !USER_COLS.includes(c.split(' ')[0])).map((c) => `ALTER TABLE users_new ADD COLUMN ${c};`).join('\n')}
       INSERT INTO users_new (${copy}) SELECT ${copy} FROM users;
       DROP TABLE users;
       ALTER TABLE users_new RENAME TO users;`);
@@ -1776,7 +1824,7 @@ function openDb(file) {
   const existing = hasTable(db, 'items');
   if (version < 2 && existing) { migrateToV2(db); migrated = true; }
   if (version < 3 && existing) { migrateToV3(db); migrated = true; }
-  if (version < 6 && existing) { migrateUserRoles(db); migrated = true; }
+  if (existing && hasTable(db, 'users') && !db.prepare("SELECT sql FROM sqlite_master WHERE name='users'").get().sql.includes("'CASH_COLLECTOR'")) { migrateUserRoles(db); migrated = true; }
   if (existing && ensureLateColumns(db)) migrated = true;
   db.exec(SCHEMA);
   ensureLateColumns(db);

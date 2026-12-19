@@ -146,12 +146,17 @@ test('lazywait: only the CFO and the administrator get in; the push needs its ke
   const call = (c, method, p, body, headers = {}) => fetch(base + p, { method, headers: { cookie: c || '', 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
   try {
     const [br, a, cf, ad] = [await login('jish'), await login('accounts'), await login('cfo'), await login('admin')];
-    for (const p of ['/api/lazywait', '/api/lazywait/closings', '/api/lazywait/settings', '/api/lazywait/imports']) {
+    for (const p of ['/api/lazywait', '/api/lazywait/report', '/api/lazywait/settings', '/api/lazywait/imports']) {
       assert.equal((await call(br, 'GET', p)).status, 403, `branch: ${p}`);
       assert.equal((await call(a, 'GET', p)).status, 403, `accounts: ${p}`);
       assert.equal((await call(cf, 'GET', p)).status, 200, `CFO: ${p}`);
       assert.equal((await call(ad, 'GET', p)).status, 200, `administrator: ${p}`);
     }
+    for (const p of ['/api/lazywait/closings', '/api/lazywait/cashiers']) {
+      assert.equal((await call(br, 'GET', p)).status, 403, `branch: ${p}`);
+      assert.equal((await call(a, 'GET', p)).status, 200, `accounts review the closings: ${p}`);
+    }
+    assert.equal((await call(a, 'PUT', '/api/lazywait/groups', { pay: {} })).status, 403);
     assert.equal((await call(a, 'POST', '/api/lazywait/import', { data: file() })).status, 403);
     assert.equal((await call(ad, 'POST', '/api/lazywait/import', { data: file() })).status, 200);
     assert.equal((await call(ad, 'PUT', '/api/lazywait/settings', { book: true, book_from: D })).status, 403, 'the administrator cannot switch booking on');
@@ -162,4 +167,82 @@ test('lazywait: only the CFO and the administrator get in; the push needs its ke
     assert.equal(r.status, 200);
     assert.equal(db.prepare("SELECT source FROM lw_imports ORDER BY id DESC LIMIT 1").get().source, 'PUSH');
   } finally { server.close(); }
+});
+
+test('lazywait: payments, sources and order types per day; the branch report adds them up by group', () => {
+  const { db, cfo, admin, acc } = setup();
+  const f = file();
+  f.days[0].payments = [{ method: 'CASH', kind: 'cash', amount: 300, orders: 10 }, { method: 'جهاز جيديا', kind: 'other', amount: 500, orders: 20 },
+    { method: 'Gedia POS', kind: 'other', amount: 60, orders: 2 }, { method: 'Locate', kind: 'other', amount: 300, orders: 8 }];
+  f.days[0].sources = [{ source: 'LAZYWAITPOS', orders: 30, gross_sales: 860, net_sales: 750 }, { source: 'Locate', orders: 10, gross_sales: 300, net_sales: 250 }];
+  f.days[0].order_types = [{ order_type: 'pickup', orders: 25, gross_sales: 700, net_sales: 610 }, { order_type: 'delivery', orders: 15, gross_sales: 460, net_sales: 390 }];
+  f.days[1].payments = [{ method: 'CASH', kind: 'cash', amount: 230, orders: 9 }];
+  SL.importSales(db, cfo, { data: f, confirm: true });
+  // the same days again without the detail: the detail is kept, nothing counts as changed
+  const again = SL.importSales(db, cfo, { data: file(), confirm: true });
+  assert.equal(again.summary.changed, 0);
+  assert.ok(db.prepare("SELECT payments FROM lw_days WHERE lw_branch='TEST-LW-JESH'").get().payments, 'the detail is kept');
+  const r = SL.report(db, cfo, { from: D, to: D });
+  assert.equal(r.totals.pay.Cash.amount_h, 53000);
+  assert.equal(r.totals.pay.Geidea.amount_h, 56000, 'جهاز جيديا and Gedia POS are both Geidea');
+  assert.equal(r.totals.pay.Locate.amount_h, 30000);
+  assert.equal(r.totals.type.Delivery.amount_h, 46000);
+  assert.equal(r.totals.source['Locate app'].orders, 10);
+  assert.equal(r.columns.pay[0], 'Geidea', 'the biggest first');
+  assert.equal(r.branches.find((b) => b.lw_branch === 'TEST-LW-SPARE').detail_days, 0);
+  assert.equal(r.totals.detail_days, 2);
+  // the administrator moves "Gedia POS" to a group of its own; an empty group puts it back
+  SL.saveGroups(db, admin, { pay: { 'Gedia POS': 'TEST Geidea 2' } });
+  assert.equal(SL.report(db, cfo, { from: D, to: D }).totals.pay['TEST Geidea 2'].amount_h, 6000);
+  const g = SL.saveGroups(db, cfo, { pay: { 'Gedia POS': '' } });
+  assert.equal(g.pay.find((x) => x.name === 'Gedia POS').group, 'Geidea');
+  assert.throws(() => SL.report(db, acc, {}), /Only the CFO/);
+  assert.throws(() => SL.saveGroups(db, acc, { pay: {} }), /Only the CFO/);
+});
+
+test('lazywait: accountants review each closing and send careless ones to HR; the cashier view shows who is often short', () => {
+  const { db, cfo, acc } = setup();
+  const f = file();
+  const close = (id, counted, by, day = D) => ({ branch_id: 'TEST-LW-NAS', closing_id: id, business_date: day, closed_by: by, sales_total: 100, cash: { system: 100, counted }, cards: { system: 0 }, other: { system: 0 } });
+  f.closings.push(close('TEST-C3', 80, 'TEST careless'), close('TEST-C4', 85, 'TEST careless', S.addDays(D, -1)), close('TEST-C5', 100, 'TEST careful'), close('TEST-C6', 100, 'TEST careful', S.addDays(D, -1)));
+  SL.importSales(db, cfo, { data: f, confirm: true });
+  const c = SL.cashiers(db, acc, { from: S.addDays(D, -1), to: D });
+  const careless = c.rows.find((r) => r.cashier === 'TEST careless'), careful = c.rows.find((r) => r.cashier === 'TEST careful');
+  assert.deepEqual([careless.closings, careless.short_n, careless.short_h, careless.worst_h, careless.big_short_n, careless.watch], [2, 2, -3500, -2000, 2, true]);
+  assert.equal(careful.watch, false);
+  assert.equal(c.rows[0].cashier, 'TEST careless', 'the most short first');
+  assert.equal(SL.listClosings(db, acc, { from: D, to: D, review: 'todo' }).rows.length, 3, 'the moved-over closing with no amounts needs no review');
+  assert.throws(() => SL.reviewClosing(db, acc, { closing_id: 'TEST-C3', status: 'HR' }), /Say why/);
+  SL.reviewClosing(db, acc, { closing_id: 'TEST-C3', status: 'HR', note: 'TEST short twice this week' });
+  SL.reviewClosing(db, acc, { closing_id: 'TEST-C5', status: 'OK' });
+  const hr = SL.listClosings(db, cfo, { from: D, to: D, review: 'HR' });
+  assert.deepEqual(hr.rows.map((r) => [r.closing_id, r.review_note]), [['TEST-C3', 'TEST short twice this week']]);
+  assert.equal(SL.listClosings(db, cfo, { from: D, to: D, cashier: 'TEST careless' }).rows.length, 1);
+  assert.equal(SL.cashiers(db, cfo, { from: D, to: D }).rows.find((r) => r.cashier === 'TEST careless').hr_n, 1);
+  SL.reviewClosing(db, acc, { closing_id: 'TEST-C5', status: null });
+  assert.equal(SL.listClosings(db, cfo, { from: D, to: D, review: 'OK' }).rows.length, 0, 'a review can be taken back');
+  // once HR has acted, the review is fixed
+  db.prepare("UPDATE lw_closing_reviews SET hr_action='TEST warning', hr_at=? WHERE closing_id='TEST-C3'").run(S.now());
+  assert.throws(() => SL.reviewClosing(db, acc, { closing_id: 'TEST-C3', status: 'OK' }), /HR has already acted/);
+});
+
+test('lazywait: menu items — what sells, its share, the change against the period before, and each branch’s best seller', () => {
+  const { db, cfo, acc } = setup();
+  const P = S.addDays(D, -1);
+  const f = file();
+  f.days.push({ branch_id: 'TEST-LW-JESH', date: P, net_sales: 300, vat: 45, gross_sales: 345, order_count: 5, items: [{ name: 'TEST Coral', units: 10, net_sales: 200 }, { name: 'TEST Fries', units: 20, net_sales: 100 }] });
+  f.days[0].items = [{ name: 'TEST Coral', units: 30, net_sales: 600 }, { name: 'TEST Fries', units: 10, net_sales: 50 }, { name: 'TEST Slices', units: 5, net_sales: 150, refunded_units: 1 }];
+  f.days[1].items = [{ name: 'TEST Slices', units: 4, net_sales: 120 }, { name: 'TEST Coral', units: 2, net_sales: 40 }];
+  SL.importSales(db, cfo, { data: f, confirm: true });
+  const r = SL.items(db, cfo, { from: D, to: D });
+  assert.deepEqual(r.items.map((x) => [x.name, x.units, x.net_h, x.branches]), [['TEST Coral', 32, 64000, 2], ['TEST Slices', 9, 27000, 2], ['TEST Fries', 10, 5000, 1]]);
+  assert.equal(r.items[0].avg_h, 2000);
+  assert.equal(r.items[0].change, 64000 / 20000 - 1, 'against the day before');
+  assert.equal(r.items[1].change, null, 'not sold the day before');
+  assert.equal(r.items[1].refunded, 1);
+  assert.equal(r.totals.items_for_80, 2);
+  assert.equal(r.branches.find((b) => b.lw_branch === 'TEST-LW-NAS').top[0].name, 'TEST Slices');
+  assert.equal(r.totals.days_with, 2);
+  assert.equal(SL.items(db, cfo, { from: D, to: D, branch: 'TEST-LW-NAS' }).items.length, 2);
+  assert.throws(() => SL.items(db, acc, {}), /Only the CFO/);
 });
