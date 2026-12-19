@@ -144,6 +144,13 @@ Each person has their own login and sees only the applications and screens their
   gain or loss.
 - **VAT Return.** Worked out from the books, with every document behind each box. The CFO records it as filed
   and paid.
+- **Till Sales (LazyWait), CFO and administrator only.** Each branch's daily sales (net, VAT, gross, orders)
+  and every till closing (cash expected and counted, cards, other payments, the shortage or extra and the
+  cashier's reason) are brought in from a LazyWait file, or sent each day by an automatic push with a key.
+  Loading the same day again replaces it, never counts it twice. LazyWait branches are matched to ours and each
+  payment type (Geidea, Locate, Mada…) is given the account it is paid into. Once the CFO switches booking on,
+  the sales, VAT, till cash, payments awaiting the bank and cash shortages go into the books by themselves, and
+  the Profit & Loss, Branch Results and VAT Return include them.
 - **Bank Lines to Book.** Bank lines that are not a regular payment are booked to an account, with rules that
   book similar lines by themselves next time.
 - **Books Check.** A list of what is still open before closing a month.
@@ -286,7 +293,7 @@ stored.
 
 ## Not built yet
 
-- Restaurant sales and till closings from LazyWait. The statements say so until that link is set up.
+- Pulling LazyWait sales directly from LazyWait's own servers (today a file is brought in, or a scheduled job pushes it).
 - Payroll, leave and attendance.
 - A separate HR login and a read-only General Manager login.
 - Sending e-invoices to ZATCA.

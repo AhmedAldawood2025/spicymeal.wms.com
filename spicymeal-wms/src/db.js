@@ -1346,6 +1346,53 @@ CREATE TABLE IF NOT EXISTS vat_returns (
   cancel_reason TEXT
 );
 CREATE TRIGGER IF NOT EXISTS vat_no_delete BEFORE DELETE ON vat_returns BEGIN SELECT RAISE(ABORT, 'VAT returns are never deleted'); END;
+-- Till sales and till closings brought in from LazyWait (the restaurant tills). Seen by the CFO and the administrator only.
+-- Money is whole halalas. A day or a closing brought in again replaces what was there (the import that last changed it is kept).
+CREATE TABLE IF NOT EXISTS lw_imports (
+  id INTEGER PRIMARY KEY,
+  source TEXT NOT NULL CHECK (source IN ('UPLOAD','PUSH')),
+  file_name TEXT,
+  date_from TEXT, date_to TEXT,
+  day_count INTEGER NOT NULL DEFAULT 0, closing_count INTEGER NOT NULL DEFAULT 0,
+  added_count INTEGER NOT NULL DEFAULT 0, changed_count INTEGER NOT NULL DEFAULT 0, same_count INTEGER NOT NULL DEFAULT 0,
+  imported_by INTEGER REFERENCES users(id),
+  imported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lw_branches (
+  lw_id TEXT PRIMARY KEY,                      -- the branch id in LazyWait
+  name_en TEXT, name_ar TEXT,
+  branch_id INTEGER REFERENCES branches(id),   -- our branch; empty until matched
+  ignored INTEGER NOT NULL DEFAULT 0,          -- a LazyWait branch that is not a restaurant of ours (a spare licence…)
+  seen_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lw_days (
+  id INTEGER PRIMARY KEY,
+  lw_branch TEXT NOT NULL REFERENCES lw_branches(lw_id),
+  business_date TEXT NOT NULL,                 -- LazyWait business day (04:00 to 04:00 Riyadh time)
+  net_h INTEGER NOT NULL, vat_h INTEGER NOT NULL, gross_h INTEGER NOT NULL,
+  discounts_h INTEGER NOT NULL DEFAULT 0, tips_h INTEGER NOT NULL DEFAULT 0,
+  refunds_h INTEGER NOT NULL DEFAULT 0, refund_count INTEGER NOT NULL DEFAULT 0,
+  voids_h INTEGER NOT NULL DEFAULT 0, void_count INTEGER NOT NULL DEFAULT 0,
+  order_count INTEGER NOT NULL DEFAULT 0,
+  import_id INTEGER REFERENCES lw_imports(id),
+  updated_at TEXT NOT NULL,
+  UNIQUE (lw_branch, business_date)
+);
+CREATE TABLE IF NOT EXISTS lw_closings (
+  id INTEGER PRIMARY KEY,
+  closing_id TEXT NOT NULL UNIQUE,             -- the till closing id in LazyWait
+  lw_branch TEXT NOT NULL REFERENCES lw_branches(lw_id),
+  business_date TEXT NOT NULL,                 -- the business day the shift was closed on
+  terminal TEXT, opened_at TEXT, closed_at TEXT, opened_by TEXT, closed_by TEXT,
+  opening_cash_h INTEGER, sales_h INTEGER,     -- money is empty on closings LazyWait moved over from its old system
+  cash_system_h INTEGER, cash_counted_h INTEGER, cards_system_h INTEGER, cards_counted_h INTEGER,
+  other_system_h INTEGER, other_counted_h INTEGER, cash_added_h INTEGER, cash_removed_h INTEGER, cash_end_h INTEGER,
+  difference_h INTEGER, reason TEXT,
+  tenders TEXT,                                -- JSON [{kind: CARD|OTHER, name, amount_h}] as the cashier entered them
+  import_id INTEGER REFERENCES lw_imports(id),
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_lwc_day ON lw_closings(business_date, lw_branch);
 `;
 
 const DEFAULT_PASSWORD = '1234';
