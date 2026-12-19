@@ -73,7 +73,7 @@ const SB_MISSING = { HOME: 'Home branch', SHIFT: 'One kind of shift', DAY_OFF: '
 const SB_FROM = { SHIFTS: 'Shifts', BRANCHES: 'Branches', DAY_OFF: 'Day off' };
 const SB_RULE = {
   off_per_week: ['Days off per week'], no_off_days: ['No days off on'], min_rest_hours: ['Minimum rest between shifts (hours)'], max_days_in_row: ['Most days in a row'],
-  day_before_off: ['Day shift the day before a day off', { NO: 'Not allowed', YES: 'Allowed' }], fair_day: ['Share the day shift fairly', { YES: 'Yes', NO: 'No' }],
+  day_before_off: ['Day shift the day before a day off', { NO: 'Not allowed', YES: 'Allowed' }], fair_day: ['Share the day shift fairly', { YES: 'Yes', STRICT: 'Yes, never the same weekday twice or two in a row', NO: 'No' }],
   double: ['Two shifts in one day', { NO: 'Never', SAME: 'Only at the same branch', YES: 'Allowed' }], kw_cashier: ['Kitchen workers as cashier', { NO: 'Never', NEED_SS: 'Yes, and the branch then needs support', YES: 'Yes' }] };
 const SB_TEXT = { cover_order: 'Who covers a day off, in order', ramadan: 'Ramadan and holidays', other: 'Other rules' };
 const sbWho = (x) => `<a href="#/staff/${x.staff_id}">${scWho(x)}</a>`;
